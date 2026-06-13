@@ -16,6 +16,17 @@
 6. 再读 [06-ops-and-testing.md](06-ops-and-testing.md)：知道如何启动、验证、部署、排障。
 7. 最后读 [07-project-explainer.md](07-project-explainer.md)：把前面的内容整理成一条可以对外讲清楚的项目主线。
 
+## 半天上手路线
+
+如果只安排半天熟悉项目，按下面顺序走：
+
+1. 用 20 分钟读本页和 [01-architecture.md](01-architecture.md)，先知道每个进程负责什么。
+2. 用 60 分钟读 [02-judge-pipeline.md](02-judge-pipeline.md)，只追一次 Submit，不急着理解每个 Redis 恢复分支。
+3. 用 40 分钟读 [03-data-and-problem-modes.md](03-data-and-problem-modes.md)，重点分清 `Problem`、`TestCase`、`Submission`、`TestCaseResult`。
+4. 用 40 分钟读 [05-frontend-tour.md](05-frontend-tour.md)，知道 `main.tsx` 怎么分段看。
+5. 用 30 分钟读 [06-ops-and-testing.md](06-ops-and-testing.md)，把本地启动、最小验收和常见 pending/judging 排障记住。
+6. 最后用 [07-project-explainer.md](07-project-explainer.md) 复述项目，检查自己是否能讲清主链路。
+
 ## 文档目录
 
 | 文件 | 适合解决的问题 |
@@ -36,16 +47,42 @@
 
 读图时注意三条容易混淆的线：API 访问 PostgreSQL 发生在题目查询、提交创建、鉴权、AI 上下文读取等持久化业务里；API 访问 Redis 主要发生在提交调度、worker heartbeat 检查和状态 relay；AI provider 调用由 API 进程里的 `AIService` 发起，Worker 不直接调用 AI。
 
+## 如何用这些文档定位代码
+
+新人读代码时建议先追一条真实请求，不要从文件树逐个点开。最短路径是：
+
+1. 前端工作台 `Workspace` 的 `judge(runOnly)` 发起 Run 或 Submit。
+2. `frontend/src/lib/api.ts` 的 `api.submit` 拼出 `/api/v1/submissions` 或 `/api/v1/submissions/run`。
+3. 后端 route 进入 `SubmissionService`，创建 `Submission` 并决定入队还是 inline fallback。
+4. `QueueService` 把任务写入 Redis Streams，Worker parent/child 消费任务。
+5. `JudgeTask` 调 `SandboxExecutor` 跑 Docker 容器，写 `TestCaseResult`，再经 Redis status relay 推到 WebSocket。
+
+文档里的链接尽量锚到类、函数或关键语句的第一行。行号是当前版本的入口定位，不是稳定 API；如果后续代码移动，优先搜索链接文字里的函数名或类名。
+
+## 术语速查
+
+| 术语 | 在 FastOJ 里是什么意思 |
+| --- | --- |
+| OJ | Online Judge，在线评测系统。 |
+| Run | 公开运行，只跑公开样例或用户自定义公开输入，不触碰隐藏用例。 |
+| Submit | 正式提交，走完整用例集合；隐藏用例只返回聚合结果。 |
+| Worker | 后台判题进程，从 Redis Streams 消费任务并调用 Docker 沙箱。 |
+| Sandbox | Docker 受限容器，用来执行不可信用户代码。 |
+| Function mode | 用户只写函数，后端包装成可执行 stdin/stdout 程序再判题。 |
+| ACM mode | 用户写完整程序，自己处理 stdin/stdout。 |
+| verdict | 最终判题结果，例如 `ac`、`wa`、`tle`、`ce`。 |
+| fallback | 主路径不可用时的备用路径；生产环境不会把判题 fallback 到 API 进程。 |
+
 ## 代码导航
 
-- FastAPI 路由注册：[backend/main.py:91](../../backend/main.py#L91)
-- API 启动时开启 Redis 状态 relay：[backend/main.py:116](../../backend/main.py#L116)
+- FastAPI 路由注册：[backend/main.py:93](../../backend/main.py#L93)
+- API 启动时开启 Redis 状态 relay：[backend/main.py:119](../../backend/main.py#L119)
 - 提交服务入口：[backend/services/submission_service.py:33](../../backend/services/submission_service.py#L33)
 - Redis 队列服务：[backend/services/queue_service.py:15](../../backend/services/queue_service.py#L15)
-- Worker 消费任务：[backend/worker/tasks/consumer.py:111](../../backend/worker/tasks/consumer.py#L111)
+- Worker 消费任务：[backend/worker/tasks/consumer.py:112](../../backend/worker/tasks/consumer.py#L112)
 - 判题执行核心：[backend/worker/tasks/judge_task.py:127](../../backend/worker/tasks/judge_task.py#L127)
 - Docker 沙箱执行：[backend/sandbox/executor.py:92](../../backend/sandbox/executor.py#L92)
-- 前端工作台入口：[frontend/src/main.tsx:1227](../../frontend/src/main.tsx#L1227)
+- 前端工作台入口：[frontend/src/main.tsx:1433](../../frontend/src/main.tsx#L1433)
 
 ## 阅读建议
 
@@ -61,7 +98,7 @@
 
 ## 讲解优先级
 
-必须能讲清楚：
+建议最终能讲清楚：
 
 - 为什么生产判题使用 Docker，不使用宿主机 `subprocess`。
 - 为什么 Redis Streams 比简单队列更适合这个场景。

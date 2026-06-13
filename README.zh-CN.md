@@ -13,6 +13,10 @@ Docker 沙箱判题、React/Monaco 编程工作台、双语界面、管理后台
 样例来研究：判题队列、沙箱执行、异步 Worker、AI Provider 路由、管理后台和
 产品级前端交互都在同一个代码库里。
 
+如果你是第一次读这个仓库，建议先看 [FastOJ 项目深度教学指南](docs/project-guide/README.md)。
+它按新人学习路径组织，从整体架构、判题链路、数据模型、AI 安全、前端导览到运行排障，
+并提供直接可点的代码入口。
+
 ## 为什么有吸引力
 
 - **真实判题链路。** 提交从 FastAPI 进入 Redis Streams，由带 parent/child

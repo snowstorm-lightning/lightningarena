@@ -8,10 +8,11 @@
 
 ```bash
 cp .env.example .env
-docker compose up --build
+docker compose ps
+docker compose up -d postgres redis api worker
 ```
 
-服务拓扑来自 [docker-compose.yml:1](../../docker-compose.yml#L1)。API 默认通过 Compose 设置 `JUDGE_ASYNC=true`，并连接 Compose 内的 PostgreSQL 和 Redis，看 [docker-compose.yml:46](../../docker-compose.yml#L46)。
+服务拓扑来自 [docker-compose.yml:1](../../docker-compose.yml#L1)。API 默认通过 Compose 设置 `JUDGE_ASYNC=true`，并连接 Compose 内的 PostgreSQL 和 Redis，看 [docker-compose.yml:46](../../docker-compose.yml#L46)。常规启动、UI 复查和排障优先复用已有容器和镜像；只有首次环境缺镜像、Dockerfile 变更或明确需要重建时，才使用 `docker compose up --build`。
 
 如果只做后端开发，也可以只启动基础服务，再在宿主机跑 FastAPI：
 
@@ -26,9 +27,22 @@ uv run uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
 
 ```bash
 cd frontend
-npm ci
 npm run dev
 ```
+
+首次 clone 或 `node_modules` 缺失时才需要先安装前端依赖。
+
+## 第一次启动后的最小验收
+
+服务启动后先做最小闭环，不必一开始跑完整矩阵：
+
+1. `docker compose ps` 确认 `postgres`、`redis`、`api`、`worker` 是 running 或 healthy。
+2. 访问 API health：`GET /api/v1/health`，确认 API 进程可用。
+3. 打开前端，进入题库页，确认题目列表能加载。
+4. 选择一题，在工作台点 Run，确认公开用例结果能返回。
+5. 再点 Submit，确认状态会从 pending/judging 进入 finished，且隐藏用例不展示输入、期望输出或实际输出。
+
+如果第 4 步失败，优先看 API 和 Docker judge；如果第 5 步一直 pending，优先看 Worker heartbeat 和 Redis；如果最终结果能出现但页面没有实时进度，优先看 WebSocket relay 和 polling fallback。
 
 ## 配置来源
 
@@ -78,9 +92,12 @@ cd frontend && npm test
 如果改了 Docker、Worker、WebSocket/SSE、沙箱或真实提交流程，还要跑：
 
 ```bash
-docker compose up --build -d api worker
+docker compose ps
+docker compose up -d api worker
 docker compose ps
 ```
+
+如果这类改动确实改变了镜像内容，再把第二条改为 `docker compose up --build -d api worker`。
 
 验收手册在 [docs/ACCEPTANCE_HARNESS.md](../ACCEPTANCE_HARNESS.md)。
 
@@ -135,7 +152,7 @@ docker compose ps
 - Worker 是否能连接 Docker socket。
 - Worker heartbeat 是否存在。相关代码在 [backend/services/queue_service.py:44](../../backend/services/queue_service.py#L44)。
 - Worker active task marker 是否长期不变。可以用 `docker compose exec redis sh -lc 'for key in $(redis-cli --scan --pattern "judge:worker:active-task:*"); do echo "$key"; redis-cli GET "$key"; done'` 查看，里面有 `submission_id`、`message_id`、`last_progress_at` 和 `deadline_at`。
-- 生产环境如果没有 heartbeat 会返回 `503 Judge service unavailable`；只有 `DEBUG=true` 或 `JUDGE_INLINE_FALLBACK=true` 才允许 inline fallback。相关代码在 [backend/services/submission_service.py:136](../../backend/services/submission_service.py#L136)。
+- 生产环境如果没有 heartbeat 会返回 `503 Judge service unavailable`；只有 `DEBUG=true` 或 `JUDGE_INLINE_FALLBACK=true` 才允许 inline fallback。相关代码在 [backend/services/submission_service.py:182](../../backend/services/submission_service.py#L182) 和 [backend/services/submission_service.py:142](../../backend/services/submission_service.py#L142)。
 
 ### 提交一直 judging
 
@@ -152,9 +169,9 @@ docker compose ps
 
 检查：
 
-- API startup 是否创建 relay task：[backend/main.py:116](../../backend/main.py#L116)
+- API startup 是否创建 relay task：[backend/main.py:119](../../backend/main.py#L119)
 - relay 是否订阅状态 channel：[backend/api/websocket/status_relay.py:13](../../backend/api/websocket/status_relay.py#L13)
-- 前端是否调用 `makeJudgeSocket`：[frontend/src/lib/api.ts:564](../../frontend/src/lib/api.ts#L564)
+- 前端是否调用 `makeJudgeSocket`：[frontend/src/lib/api.ts:876](../../frontend/src/lib/api.ts#L876)
 
 ### Docker judge 不可用
 
@@ -181,7 +198,7 @@ Docker 执行入口在 [backend/sandbox/executor.py:92](../../backend/sandbox/ex
 
 当前首屏主入口已经做过组件级 code splitting：Monaco editor、Shiki 代码高亮、React Flow 图谱、xterm 判题时间线、AI 面板、运行结果、认证/设置页都会按需加载。`cd frontend && npm run build` 时如果仍看到 Vite 大 chunk 警告，先看具体 chunk 名：
 
-- `index-*.js`：主入口。当前应约 499.81 kB；如果明显变大，说明又有重依赖被同步 import。
+- `index-*.js`：主入口。如果明显变大，说明可能又有重依赖被同步 import。
 - `editor.api2-*.js`：Monaco editor lazy chunk，只有工作台编辑器加载时需要。
 - `cpp-*.js`：Shiki C++ grammar lazy chunk，只有题解代码块按 C++ 高亮时需要。
 
@@ -191,10 +208,10 @@ Docker 执行入口在 [backend/sandbox/executor.py:92](../../backend/sandbox/ex
 
 - 配置类：[backend/core/config.py:5](../../backend/core/config.py#L5)
 - Compose 拓扑：[docker-compose.yml:1](../../docker-compose.yml#L1)
-- API health：[backend/main.py:104](../../backend/main.py#L104)
-- API startup tasks：[backend/main.py:110](../../backend/main.py#L110)
+- API health：[backend/main.py:106](../../backend/main.py#L106)
+- API startup tasks：[backend/main.py:112](../../backend/main.py#L112)
 - Queue heartbeat：[backend/services/queue_service.py:44](../../backend/services/queue_service.py#L44)
-- Inline fallback：[backend/services/submission_service.py:136](../../backend/services/submission_service.py#L136)
+- Inline fallback：[backend/services/submission_service.py:142](../../backend/services/submission_service.py#L142)
 - Docker sandbox：[backend/sandbox/executor.py:92](../../backend/sandbox/executor.py#L92)
 - Seed 官方题解：[backend/scripts/seed_official_solutions.py](../../backend/scripts/seed_official_solutions.py)
 - Seed 用例增强：[backend/scripts/seed_testcase_augmentation.py](../../backend/scripts/seed_testcase_augmentation.py)

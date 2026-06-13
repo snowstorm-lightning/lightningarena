@@ -15,6 +15,11 @@ platform with a 108-problem seed catalog, and it is a compact systems project
 for studying judge pipelines, sandboxing, async workers, AI provider routing,
 and product-grade frontend workflows.
 
+If this is your first time reading the repository, start with the
+[FastOJ project guide](docs/project-guide/README.md). It gives a newcomer path
+through the architecture, judge pipeline, data model, AI safety boundaries,
+frontend tour, operations, and code entry points.
+
 ## Why It Stands Out
 
 - **Real judge pipeline.** Submissions go from FastAPI to Redis Streams, then to

@@ -10,13 +10,29 @@ FastOJ 的数据模型围绕一个问题展开：如何既支持传统 ACM stdin
 
 核心模型都在 [backend/models/__init__.py](../../backend/models/__init__.py)：
 
-- `User`：[backend/models/__init__.py:46](../../backend/models/__init__.py#L46)，保存账号、角色、状态、语言偏好。
-- `Problem`：[backend/models/__init__.py:63](../../backend/models/__init__.py#L63)，保存题目正文、难度、标签、模式、时间/内存限制、是否公开。
-- `TestCase`：[backend/models/__init__.py:97](../../backend/models/__init__.py#L97)，保存输入、输出、隐藏/样例标记、分数、顺序；`io_metadata_json` 可为同一逻辑用例保存 ACM 和 Function 两种展示/判题视图。
-- `Submission`：[backend/models/__init__.py:113](../../backend/models/__init__.py#L113)，保存用户代码、语言、状态、结果和资源使用。
-- `TestCaseResult`：[backend/models/__init__.py:141](../../backend/models/__init__.py#L141)，保存每个 testcase 的执行结果。
-- `Solution`：[backend/models/__init__.py:159](../../backend/models/__init__.py#L159)，保存官方解法和复杂度。
-- `ProblemDraft`、`AgentRun`、`AgentStep`：[backend/models/__init__.py:199](../../backend/models/__init__.py#L199)，保存 AI 出题/导入草稿、运行轨迹和步骤。导入草稿的 `source_metadata_json` 保存管理员可见的来源信息和原始材料。
+- `User`：[backend/models/__init__.py:56](../../backend/models/__init__.py#L56)，保存账号、角色、状态、语言偏好。
+- `Problem`：[backend/models/__init__.py:77](../../backend/models/__init__.py#L77)，保存题目正文、难度、标签、模式、时间/内存限制、是否公开。
+- `TestCase`：[backend/models/__init__.py:112](../../backend/models/__init__.py#L112)，保存输入、输出、隐藏/样例标记、分数、顺序；`io_metadata_json` 可为同一逻辑用例保存 ACM 和 Function 两种展示/判题视图。
+- `Submission`：[backend/models/__init__.py:129](../../backend/models/__init__.py#L129)，保存用户代码、语言、状态、结果和资源使用。
+- `TestCaseResult`：[backend/models/__init__.py:157](../../backend/models/__init__.py#L157)，保存每个 testcase 的执行结果。
+- `Solution`：[backend/models/__init__.py:175](../../backend/models/__init__.py#L175)，保存官方解法和复杂度。
+- `ProblemDraft`、`AgentRun`、`AgentStep`：[backend/models/__init__.py:246](../../backend/models/__init__.py#L246)，保存 AI 出题/导入草稿、运行轨迹和步骤。导入草稿的 `source_metadata_json` 保存管理员可见的来源信息和原始材料。
+
+## 新字段应该放哪里
+
+做需求时先按数据生命周期判断，不要把所有字段都塞进 `Problem`：
+
+| 数据 | 通常放在 | 原因 |
+| --- | --- | --- |
+| 题目长期公开内容 | `Problem` | 普通用户题目详情需要读取。 |
+| 单个测试输入输出 | `TestCase` | 判题和样例展示都围绕 testcase。 |
+| 一次用户提交的代码和最终状态 | `Submission` | 这是一次 Run/Submit 的生命周期记录。 |
+| 每个用例的执行结果 | `TestCaseResult` | 结果可能有多个，需要和提交分开保存。 |
+| 官方题解和复杂度 | `Solution` | 同一题可以有多语言题解。 |
+| 管理员尚未发布的 AI 草稿 | `ProblemDraft` | 草稿需要校验、修复、批准后才发布。 |
+| Agent 执行轨迹和步骤 | `AgentRun`、`AgentStep` | 用于管理员追踪模型调用、失败原因和重试。 |
+
+如果数据只在管理员导入草稿阶段有意义，例如原始题面材料和来源链接，应留在 `ProblemDraft.source_metadata_json`，不要进入发布后的 `Problem`。
 
 ## 状态和值域
 
@@ -25,7 +41,7 @@ FastOJ 的数据模型围绕一个问题展开：如何既支持传统 ACM stdin
 - `SubmissionStatus`：`pending`、`judging`、`finished`。表示生命周期。
 - `SubmissionResult`：`ac`、`wa`、`tle`、`mle`、`ce`、`re`、`se`。表示最终 verdict。
 
-定义在 [backend/models/__init__.py:20](../../backend/models/__init__.py#L20) 和 [backend/models/__init__.py:26](../../backend/models/__init__.py#L26)。
+定义在 [backend/models/__init__.py:30](../../backend/models/__init__.py#L30) 和 [backend/models/__init__.py:36](../../backend/models/__init__.py#L36)。
 
 ## ACM mode
 
@@ -37,7 +53,7 @@ ACM mode 是传统 OJ 模式：
 4. 沙箱直接执行用户程序。
 5. JudgeTask 比较 stdout 和 testcase.output。
 
-前端 ACM starter 在 [frontend/src/lib/problemModes.ts:148](../../frontend/src/lib/problemModes.ts#L148)。后端不需要额外包装，`SubmissionService._prepare_judge_code` 会直接返回用户代码，看 [backend/services/submission_service.py:126](../../backend/services/submission_service.py#L126)。
+前端 ACM starter 在 [frontend/src/lib/problemModes.ts:173](../../frontend/src/lib/problemModes.ts#L173)。后端不需要额外包装，`SubmissionService._prepare_judge_code` 会直接返回用户代码，看 [backend/services/submission_service.py:132](../../backend/services/submission_service.py#L132)。
 
 ## Function mode
 
@@ -48,9 +64,9 @@ Function mode 更像 LeetCode：
 3. harness 负责解析 testcase input、调用用户函数、格式化返回值。
 4. 沙箱执行的是包装后的完整程序。
 
-包装入口在 [backend/services/function_mode.py:2468](../../backend/services/function_mode.py#L2468)。如果题目有动态 `function_signature`，会优先使用动态包装；否则使用内置 `FUNCTION_ENTRYPOINTS`。
+包装入口在 [backend/services/function_mode.py:4181](../../backend/services/function_mode.py#L4181)。如果题目有动态 `function_signature`，会优先使用动态包装；否则使用内置 [FUNCTION_ENTRYPOINTS](../../backend/services/function_mode.py#L8)。
 
-前端负责生成对应语言 starter，入口是 [frontend/src/lib/problemModes.ts:712](../../frontend/src/lib/problemModes.ts#L712)。题目支持什么模式由 [getProblemMode](../../frontend/src/lib/problemModes.ts#L680) 判断。
+前端负责生成对应语言 starter，入口是 [frontend/src/lib/problemModes.ts:977](../../frontend/src/lib/problemModes.ts#L977)。题目支持什么模式由 [getProblemMode](../../frontend/src/lib/problemModes.ts#L935) 判断。
 
 ## 两种模式如何共存
 
@@ -95,7 +111,7 @@ registry 文案时返回空解释，不由前端生成模板。
 - `kind: "generated"`：原创出题 Agent 生成的草稿。
 - `kind: "imported"`：导入题目 Agent 从管理员粘贴的外部材料生成的草稿。
 
-导入草稿会保存 `source_url`、`raw_material`、`raw_material_length`、`import_notes` 和 `rewrite_policy`。这些字段只通过管理员草稿接口展示，用于追溯和返工；批准发布后的普通 `Problem` 响应不包含导入原文或 source metadata。对应模型字段在 [backend/models/__init__.py:229](../../backend/models/__init__.py#L229)，管理员响应转换在 [backend/api/admin_agent.py:338](../../backend/api/admin_agent.py#L338)。
+导入草稿会保存 `source_url`、`raw_material`、`raw_material_length`、`import_notes` 和 `rewrite_policy`。这些字段只通过管理员草稿接口展示，用于追溯和返工；批准发布后的普通 `Problem` 响应不包含导入原文或 source metadata。对应模型字段在 [backend/models/__init__.py:276](../../backend/models/__init__.py#L276)，管理员响应转换在 [backend/api/admin_agent.py:1022](../../backend/api/admin_agent.py#L1022)。
 
 ## 用例输入格式
 
@@ -106,7 +122,7 @@ Function mode 当前使用 JSON-line 风格输入。例如 Two Sum 可以是：
 9
 ```
 
-包装器按函数参数逐行读取并解析。AI 出题校验中也接受一些常见 AI 生成形状，比如 JSON array 或按参数名的 object，入口在 [backend/services/problem_authoring_agent.py:58](../../backend/services/problem_authoring_agent.py#L58)。
+包装器按函数参数逐行读取并解析。AI 出题校验中也接受一些常见 AI 生成形状，比如 JSON array 或按参数名的 object，入口在 [backend/services/problem_authoring_agent.py:91](../../backend/services/problem_authoring_agent.py#L91)。
 
 ACM mode 则由题目的 `input_format` 和 `output_format` 约定，用户程序自己解析 stdin。
 
@@ -120,31 +136,31 @@ ACM mode 则由题目的 `input_format` 和 `output_format` 约定，用户程�
 
 关键逻辑在：
 
-- Run payload 只保留 input：[backend/services/submission_service.py:118](../../backend/services/submission_service.py#L118)
-- 生成自定义运行用例：[backend/worker/tasks/judge_task.py:360](../../backend/worker/tasks/judge_task.py#L360)
-- 用官方解法生成 expected output：[backend/worker/tasks/judge_task.py:376](../../backend/worker/tasks/judge_task.py#L376)
+- Run payload 只保留 input：[backend/services/submission_service.py:124](../../backend/services/submission_service.py#L124)
+- 生成自定义运行用例：[backend/worker/tasks/judge_task.py:361](../../backend/worker/tasks/judge_task.py#L361)
+- 用官方解法生成 expected output：[backend/worker/tasks/judge_task.py:400](../../backend/worker/tasks/judge_task.py#L400)
 
 ## 隐藏用例的数据边界
 
 隐藏用例可以保存在数据库中，管理员可以管理，但普通提交详情不能返回隐藏输入、期望输出或实际输出。
 
-JudgeTask 写 `TestCaseResult` 时对隐藏用例做了空值处理：[backend/worker/tasks/judge_task.py:219](../../backend/worker/tasks/judge_task.py#L219)。
+JudgeTask 写 `TestCaseResult` 时对隐藏用例做了空值处理：[backend/worker/tasks/judge_task.py:220](../../backend/worker/tasks/judge_task.py#L220)。
 
 普通用户获取提交详情时还会过滤隐藏结果：[backend/api/submissions/__init__.py:85](../../backend/api/submissions/__init__.py#L85)。
 
 ## 代码导航
 
-- SQLAlchemy 模型：[backend/models/__init__.py:46](../../backend/models/__init__.py#L46)
-- Problem 模型：[backend/models/__init__.py:63](../../backend/models/__init__.py#L63)
-- Submission 模型：[backend/models/__init__.py:113](../../backend/models/__init__.py#L113)
-- ProblemDraft source metadata：[backend/models/__init__.py:229](../../backend/models/__init__.py#L229)
+- SQLAlchemy 模型：[backend/models/__init__.py:56](../../backend/models/__init__.py#L56)
+- Problem 模型：[backend/models/__init__.py:77](../../backend/models/__init__.py#L77)
+- Submission 模型：[backend/models/__init__.py:129](../../backend/models/__init__.py#L129)
+- ProblemDraft source metadata：[backend/models/__init__.py:276](../../backend/models/__init__.py#L276)
 - Seed 官方题解：[backend/scripts/seed_official_solutions.py](../../backend/scripts/seed_official_solutions.py)
 - Seed 用例增强：[backend/scripts/seed_testcase_augmentation.py](../../backend/scripts/seed_testcase_augmentation.py)
 - Seed 展示解释：[backend/scripts/seed_explanations.py](../../backend/scripts/seed_explanations.py)
-- Function mode 包装入口：[backend/services/function_mode.py:2468](../../backend/services/function_mode.py#L2468)
-- 前端题目模式判断：[frontend/src/lib/problemModes.ts:680](../../frontend/src/lib/problemModes.ts#L680)
-- 前端 starter 生成：[frontend/src/lib/problemModes.ts:712](../../frontend/src/lib/problemModes.ts#L712)
-- 隐藏结果写入保护：[backend/worker/tasks/judge_task.py:219](../../backend/worker/tasks/judge_task.py#L219)
+- Function mode 包装入口：[backend/services/function_mode.py:4181](../../backend/services/function_mode.py#L4181)
+- 前端题目模式判断：[frontend/src/lib/problemModes.ts:935](../../frontend/src/lib/problemModes.ts#L935)
+- 前端 starter 生成：[frontend/src/lib/problemModes.ts:977](../../frontend/src/lib/problemModes.ts#L977)
+- 隐藏结果写入保护：[backend/worker/tasks/judge_task.py:220](../../backend/worker/tasks/judge_task.py#L220)
 
 ## 讲解口径
 

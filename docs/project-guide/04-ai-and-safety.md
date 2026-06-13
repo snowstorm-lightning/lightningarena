@@ -18,7 +18,16 @@ FastOJ 的 AI 不是简单把数据库里的所有信息发给模型。它的核
    - 校验草稿和用例。
    - 自动修复 validation failed 的草稿，但隐藏内容仍会被过滤。
 
-AI API 路由在 [backend/api/ai.py:22](../../backend/api/ai.py#L22)，业务逻辑在 [backend/ai/service.py:25](../../backend/ai/service.py#L25)。
+AI API 路由在 [backend/api/ai.py:27](../../backend/api/ai.py#L27)，业务逻辑在 [backend/ai/service.py:25](../../backend/ai/service.py#L25)。
+
+## 先分清两条 AI 链路
+
+| 链路 | 使用者 | 入口 | 能看到什么 | 不能看到什么 |
+| --- | --- | --- | --- | --- |
+| 学习者侧 AI | 普通刷题用户 | 工作台右侧 AI Copilot，后端在 `backend/api/ai.py` | 题面、公开样例、用户代码、公开结果、隐藏失败摘要 | 隐藏输入、隐藏期望输出、隐藏实际输出、导入原文 |
+| 管理员出题/导入 Agent | 管理员或内容管理员 | 管理后台 Agent tab，后端在 `backend/api/admin_agent.py` | 管理员提交的草稿材料、公开/隐藏用例的校验摘要、草稿元数据 | 对普通用户公开导入原文；修复 prompt 也不能原样泄露隐藏内容 |
+
+学习者侧 AI 的目标是解释、审查和提示；管理员 Agent 的目标是生成、导入、校验和发布前审查。两条链路复用 provider profile，但安全上下文和 API 权限不同。
 
 ## Provider profile
 
@@ -26,7 +35,7 @@ FastOJ 使用 OpenAI-compatible provider 抽象，不把某一家模型服务写
 
 入口：
 
-- AI profiles API：[backend/api/ai.py:25](../../backend/api/ai.py#L25)
+- AI profiles API：[backend/api/ai.py:30](../../backend/api/ai.py#L30)
 - 服务初始化选择 profile：[backend/ai/service.py:25](../../backend/ai/service.py#L25)
 - AI 配置字段：[backend/core/config.py:57](../../backend/core/config.py#L57)
 - AI 响应语言映射：[backend/core/locales.py:36](../../backend/core/locales.py#L36)
@@ -64,12 +73,12 @@ chat 的 rules 在 [backend/ai/service.py:62](../../backend/ai/service.py#L62)�
 
 关键代码：
 
-- 最大修复次数：[backend/services/problem_authoring_agent.py:36](../../backend/services/problem_authoring_agent.py#L36)
-- 草稿校验器：[backend/services/problem_authoring_agent.py:95](../../backend/services/problem_authoring_agent.py#L95)
-- 创建草稿流程：[backend/services/problem_authoring_agent.py:353](../../backend/services/problem_authoring_agent.py#L353)
-- 导入草稿流程：[backend/services/problem_authoring_agent.py:373](../../backend/services/problem_authoring_agent.py#L373)
+- 最大修复次数配置读取：[backend/services/problem_authoring_agent.py:77](../../backend/services/problem_authoring_agent.py#L77)
+- 草稿校验器：[backend/services/problem_authoring_agent.py:128](../../backend/services/problem_authoring_agent.py#L128)
+- 创建草稿流程：[backend/services/problem_authoring_agent.py:423](../../backend/services/problem_authoring_agent.py#L423)
+- 导入草稿流程：[backend/services/problem_authoring_agent.py:450](../../backend/services/problem_authoring_agent.py#L450)
 - 导入专用 prompt：[backend/ai/prompts/problem_authoring.py:19](../../backend/ai/prompts/problem_authoring.py#L19)
-- 批准草稿发布正式题目：[backend/services/problem_authoring_agent.py:500](../../backend/services/problem_authoring_agent.py#L500)
+- 批准草稿发布正式题目：[backend/services/problem_authoring_agent.py:1681](../../backend/services/problem_authoring_agent.py#L1681)
 
 ## 导入题目 Agent 的边界
 
@@ -81,7 +90,7 @@ chat 的 rules 在 [backend/ai/service.py:62](../../backend/ai/service.py#L62)�
 - 原始材料保存到 `ProblemDraft.source_metadata_json`，只在管理员草稿 UI/API 中展示。
 - 普通题面接口、普通用户页面和学习者侧 AI 上下文不返回 `raw_material`。
 
-入口包括 [ProblemImportRequest](../../backend/schemas/problem_authoring.py#L78)、[POST /api/v1/admin/agent/problem-imports](../../backend/api/admin_agent.py#L49) 和 [build_import_prompt](../../backend/ai/prompts/problem_authoring.py#L105)。
+入口包括 [ProblemImportRequest](../../backend/schemas/problem_authoring.py#L78)、[POST /api/v1/admin/agent/problem-imports](../../backend/api/admin_agent.py#L99) 和 [build_import_prompt](../../backend/ai/prompts/problem_authoring.py#L105)。
 
 ## Agent 修复为什么安全
 
@@ -92,11 +101,11 @@ chat 的 rules 在 [backend/ai/service.py:62](../../backend/ai/service.py#L62)�
 - 只保留公开样例内容。
 - 对隐藏用例只给数量和聚合 case summary。
 
-入口：[backend/services/problem_authoring_agent.py:1201](../../backend/services/problem_authoring_agent.py#L1201)。
+入口：[backend/services/problem_authoring_agent.py:2868](../../backend/services/problem_authoring_agent.py#L2868)。
 
 ## 隐藏用例的三道防线
 
-1. **判题写库时隐藏内容不写到结果表**：见 [backend/worker/tasks/judge_task.py:219](../../backend/worker/tasks/judge_task.py#L219)。
+1. **判题写库时隐藏内容不写到结果表**：见 [backend/worker/tasks/judge_task.py:220](../../backend/worker/tasks/judge_task.py#L220)。
 2. **普通提交详情过滤隐藏结果**：见 [backend/api/submissions/__init__.py:85](../../backend/api/submissions/__init__.py#L85)。
 3. **AI 上下文只加入公开 result**：见 [backend/ai/service.py:112](../../backend/ai/service.py#L112)。
 
@@ -122,13 +131,13 @@ AI 不知道隐藏输入输出，只知道有隐藏用例失败。它可以基�
 
 ## 代码导航
 
-- AI API：[backend/api/ai.py:22](../../backend/api/ai.py#L22)
+- AI API：[backend/api/ai.py:27](../../backend/api/ai.py#L27)
 - AIService：[backend/ai/service.py:25](../../backend/ai/service.py#L25)
 - Locale registry：[backend/core/locales.py:5](../../backend/core/locales.py#L5)
 - 提交安全上下文：[backend/ai/service.py:112](../../backend/ai/service.py#L112)
 - 隐藏失败摘要：[backend/ai/service.py:132](../../backend/ai/service.py#L132)
 - secret redaction：[backend/ai/service.py:287](../../backend/ai/service.py#L287)
-- 出题 Agent：[backend/services/problem_authoring_agent.py:353](../../backend/services/problem_authoring_agent.py#L353)
-- 导入题目 Agent：[backend/services/problem_authoring_agent.py:373](../../backend/services/problem_authoring_agent.py#L373)
-- Agent 修复上下文：[backend/services/problem_authoring_agent.py:1201](../../backend/services/problem_authoring_agent.py#L1201)
-- Admin Agent API：[backend/api/admin_agent.py:25](../../backend/api/admin_agent.py#L25)
+- 出题 Agent：[backend/services/problem_authoring_agent.py:423](../../backend/services/problem_authoring_agent.py#L423)
+- 导入题目 Agent：[backend/services/problem_authoring_agent.py:450](../../backend/services/problem_authoring_agent.py#L450)
+- Agent 修复上下文：[backend/services/problem_authoring_agent.py:2868](../../backend/services/problem_authoring_agent.py#L2868)
+- Admin Agent API：[backend/api/admin_agent.py:57](../../backend/api/admin_agent.py#L57)
