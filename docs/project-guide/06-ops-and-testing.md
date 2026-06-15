@@ -71,12 +71,8 @@ Docker API 启动也有迁移/初始化相关脚本。已有数据库如果没�
 导入题目 Agent 增加了 `problem_drafts.source_metadata_json`，迁移是 `20260606_0008_problem_draft_source_metadata.py`。如果本地已有数据库想立即试导入功能，需要先执行上面的 `alembic upgrade head` 并重启 API。
 
 讨论区树状回复/点赞/RBAC 权限和双模式样例视图分别增加了 `20260607_0009_discussion_tree_likes_rbac.py`
-与 `20260607_0010_testcase_io_metadata.py`。升级后如果需要修复已导入的“智能物流定价引擎（在线学习）”
-题面、题解和 ACM/Function 双视图样例，可运行：
-
-```bash
-uv run python -m backend.scripts.repair_online_least_squares_problem
-```
+与 `20260607_0010_testcase_io_metadata.py`。导入题目 Agent 的运行时服务不维护特定题目的修复脚本；
+需要修正历史题目时，应通过后台草稿编辑、重新校验和批准流程处理。
 
 ## 测试矩阵
 

@@ -516,9 +516,9 @@
 - [x] `docker compose ps` reports API and worker healthy; PostgreSQL and Redis healthy; judge runtime running.
 - [x] Admin Agent now groups repeated retries into authoring sessions, shows a message/run/draft timeline, and avoids auto-selecting stale historical runs on page entry.
 - [x] Structured import now records `agent_session_id`; retries inherit the same session; failed runs without drafts remain visible through the run/session trace.
-- [x] “智能物流定价引擎（在线学习）” structured import now emits Python/C++/Java official solutions for ACM, function, and both mode; function mode uses `list[str]` operations for stable multi-language wrapping.
+- [x] Earlier maintenance repaired “智能物流定价引擎（在线学习）” with Python/C++/Java official solutions and stable function-mode IO; the runtime import service no longer embeds this as a special structured-import template.
 - [x] Structured import now falls back to available reliable official-solution languages instead of failing solely because a requested non-Python language is missing, and records language warnings in draft metadata.
-- [x] Real Docker-backed structured import validation passed for “智能物流定价引擎（在线学习）” in ACM, function, and both mode with target languages `python/cpp/java`.
+- [x] Historical Docker-backed validation passed for the repaired “智能物流定价引擎（在线学习）” problem; new function/both imports now use the generic model path plus validation.
 - [x] `uv run ruff check .`, `uv run pytest` (217 tests), `cd frontend && npm test` (42 tests), and `cd frontend && npm run build` passed after the Agent session/import fixes.
 - [x] `docker compose up --build -d api` passed after the Agent session/import fixes; API reports healthy.
 - [x] HTTP health and rebuilt frontend checks passed at `http://127.0.0.1:8000`; `localhost` may time out in the current PowerShell session.
@@ -527,7 +527,9 @@
 - [x] Added `testcases.io_metadata_json` and mode-specific problem detail responses so ACM samples can show stdin/stdout while Function samples show JSON argument/return contracts.
 - [x] Repaired the published “智能物流定价引擎（在线学习）” problem and 4 related drafts with structured Markdown, Python/C++/Java official solutions, and ACM/Function dual sample views.
 - [x] `uv run ruff check .`, `uv run pytest` (219 tests), `cd frontend && npm test` (42 tests), and `cd frontend && npm run build` passed after the SSE/Markdown/dual-sample work.
-- [x] `docker compose up --build -d api worker`, `docker compose exec -T api uv run alembic -c backend/alembic.ini upgrade head`, and `docker compose exec -T api uv run python -m backend.scripts.repair_online_least_squares_problem` passed; API and worker are healthy.
+- [x] `docker compose up --build -d api worker` and `docker compose exec -T api uv run alembic -c backend/alembic.ini upgrade head` passed; API and worker are healthy.
+- [x] Removed the runtime online least-squares structured-import template. Structured parsing now stays generic and is only a preflight for ACM materials with samples plus Python code; final imported drafts go through model rewrite and normal validation.
+- [x] Structured ACM preflight now validates parsed samples against the provided official solution and records the result in trace/source metadata before handing off to model import.
 - [ ] Browser manual acceptance path.
 
 ## Checkpoint

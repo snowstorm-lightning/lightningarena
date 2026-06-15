@@ -224,6 +224,59 @@ class OnlineLeastSquaresExecutor:
         }
 
 
+class ThresholdConnectivityExecutor:
+    def execute(self, code: str, language: str, input_data: str, time_limit: int = 1000, memory_limit: int = 256):
+        values = list(map(int, input_data.split()))
+        n, m, q = values[:3]
+        index = 3
+        edges: list[tuple[int, int, int]] = []
+        for _ in range(m):
+            u, v, weight = values[index : index + 3]
+            index += 3
+            edges.append((weight, u, v))
+        queries: list[tuple[int, int, int, int]] = []
+        for query_index in range(q):
+            u, v, limit = values[index : index + 3]
+            index += 3
+            queries.append((limit, u, v, query_index))
+
+        parent = list(range(n + 1))
+        size = [1] * (n + 1)
+
+        def find(value: int) -> int:
+            while parent[value] != value:
+                parent[value] = parent[parent[value]]
+                value = parent[value]
+            return value
+
+        def union(left: int, right: int) -> None:
+            root_left = find(left)
+            root_right = find(right)
+            if root_left == root_right:
+                return
+            if size[root_left] < size[root_right]:
+                root_left, root_right = root_right, root_left
+            parent[root_right] = root_left
+            size[root_left] += size[root_right]
+
+        sorted_edges = sorted(edges)
+        answers = ["NO"] * q
+        edge_index = 0
+        for limit, u, v, query_index in sorted(queries):
+            while edge_index < m and sorted_edges[edge_index][0] <= limit:
+                _weight, left, right = sorted_edges[edge_index]
+                union(left, right)
+                edge_index += 1
+            answers[query_index] = "YES" if find(u) == find(v) else "NO"
+        return {
+            "status": "ac",
+            "output": "\n".join(answers),
+            "error_message": None,
+            "execute_time": 1,
+            "memory_used": 16,
+        }
+
+
 def online_least_squares_operations(acm_input: str) -> list[list[Any]]:
     lines = [line.strip() for line in acm_input.strip().splitlines() if line.strip()]
     operations: list[list[Any]] = []
@@ -405,6 +458,135 @@ main()
 """
 
 
+THRESHOLD_CONNECTIVITY_IMPORT_RAW = """陨石带通信阈值
+题目描述
+
+给定 N 个观测站和 M 条双向航道，第 i 条航道连接 ui 和 vi，稳定阈值为 wi。
+
+现在有 Q 个独立查询，每个查询给出 u、v、limit，询问只使用稳定阈值不超过 limit 的航道时，u 和 v 是否连通。
+
+输入描述
+
+第一行包含三个整数 N M Q。
+接下来 M 行，每行三个整数 u v w，表示一条双向航道。
+接下来 Q 行，每行三个整数 u v limit，表示一次阈值连通查询。
+
+输出描述
+
+对每个查询输出一行 YES 或 NO。
+
+样例 1
+输入
+5 6 5
+1 2 3
+2 3 5
+3 4 8
+4 5 2
+1 5 10
+2 5 6
+1 3 4
+1 3 5
+1 5 6
+3 5 4
+3 4 8
+输出
+NO
+YES
+YES
+NO
+YES
+样例解释
+
+将查询按 limit 从小到大处理，边权不超过当前阈值的航道都加入并查集。
+
+样例 2
+输入
+4 3 4
+1 2 100
+2 3 1
+3 4 1
+1 4 1
+2 4 1
+1 4 100
+1 1 0
+输出
+NO
+YES
+YES
+YES
+样例解释
+
+每个查询互相独立；limit 较小时只能使用低阈值航道。
+
+题解
+
+直接对每个查询重新搜索会退化到 O(Q * (N + M))。把所有边按 w 升序排序，把查询按 limit 升序排序，扫描查询时不断把 w <= limit 的边加入并查集。由于查询的 limit 单调增加，每条边最多加入一次，查询只需要判断两个端点的并查集代表是否相同。
+
+时间复杂度：O((M + Q) log M)
+空间复杂度：O(N + M + Q)
+
+Python 代码
+```python
+import sys
+
+
+class DSU:
+    def __init__(self, n):
+        self.parent = list(range(n + 1))
+        self.size = [1] * (n + 1)
+
+    def find(self, value):
+        while self.parent[value] != value:
+            self.parent[value] = self.parent[self.parent[value]]
+            value = self.parent[value]
+        return value
+
+    def union(self, left, right):
+        root_left = self.find(left)
+        root_right = self.find(right)
+        if root_left == root_right:
+            return
+        if self.size[root_left] < self.size[root_right]:
+            root_left, root_right = root_right, root_left
+        self.parent[root_right] = root_left
+        self.size[root_left] += self.size[root_right]
+
+
+def main():
+    data = list(map(int, sys.stdin.buffer.read().split()))
+    if not data:
+        return
+    n, m, q = data[:3]
+    index = 3
+    edges = []
+    for _ in range(m):
+        u, v, weight = data[index:index + 3]
+        index += 3
+        edges.append((weight, u, v))
+    queries = []
+    for query_index in range(q):
+        u, v, limit = data[index:index + 3]
+        index += 3
+        queries.append((limit, u, v, query_index))
+
+    edges.sort()
+    dsu = DSU(n)
+    answers = ["NO"] * q
+    edge_index = 0
+    for limit, u, v, query_index in sorted(queries):
+        while edge_index < m and edges[edge_index][0] <= limit:
+            _weight, left, right = edges[edge_index]
+            dsu.union(left, right)
+            edge_index += 1
+        answers[query_index] = "YES" if dsu.find(u) == dsu.find(v) else "NO"
+    sys.stdout.write("\\n".join(answers))
+
+
+main()
+```
+"""
+
+
 def authored_payload(public_count: int = 2, hidden_count: int = 6) -> str:
     return json.dumps(
         {
@@ -434,6 +616,56 @@ def authored_payload(public_count: int = 2, hidden_count: int = 6) -> str:
                 for index in range(10, 10 + hidden_count)
             ],
             "validation_notes": "Validated by executing the official solution.",
+        }
+    )
+
+
+def authored_threshold_connectivity_payload() -> str:
+    return json.dumps(
+        {
+            "title": "Threshold Connectivity Review",
+            "slug_candidate": "threshold-connectivity-review",
+            "description": "Answer offline graph connectivity queries under an edge-weight threshold.",
+            "input_format": "First line N M Q, followed by weighted undirected edges and threshold queries.",
+            "output_format": "Print YES or NO for each query.",
+            "function_signature": None,
+            "difficulty": "hard",
+            "tags": ["Graph", "Offline", "DSU"],
+            "mode": "acm",
+            "time_limit": 2000,
+            "memory_limit": 256,
+            "hint": "Sort edges and queries by threshold, then maintain connected components with DSU.",
+            "official_solution_language": "python",
+            "official_solution_code": "import sys\nprint(sys.stdin.read())\n",
+            "official_solution_explanation": "Sort all edges by weight and all queries by limit. Sweep queries in ascending limit and union every edge whose weight is now allowed; each answer is a DSU connectivity check.",
+            "official_solutions": [
+                {
+                    "language": "python",
+                    "code": "import sys\nprint(sys.stdin.read())\n",
+                    "explanation": "Sort all edges by weight and all queries by limit. Sweep queries in ascending limit and union every edge whose weight is now allowed; each answer is a DSU connectivity check.",
+                },
+                {
+                    "language": "cpp",
+                    "code": "#include <bits/stdc++.h>\nusing namespace std;\nint main(){return 0;}\n",
+                    "explanation": "Use the same offline DSU sweep in C++.",
+                },
+            ],
+            "time_complexity": "O((M + Q) log M)",
+            "space_complexity": "O(N + M + Q)",
+            "public_sample_testcases": [
+                {
+                    "input": "5 6 5\n1 2 3\n2 3 5\n3 4 8\n4 5 2\n1 5 10\n2 5 6\n1 3 4\n1 3 5\n1 5 6\n3 5 4\n3 4 8",
+                    "output": "NO\nYES\nYES\nNO\nYES",
+                    "explanation": "Offline sweep adds edges up to each query threshold.",
+                },
+                {
+                    "input": "4 3 4\n1 2 100\n2 3 1\n3 4 1\n1 4 1\n2 4 1\n1 4 100\n1 1 0",
+                    "output": "NO\nYES\nYES\nYES",
+                    "explanation": "Connectivity changes as the threshold includes more edges.",
+                },
+            ],
+            "hidden_testcases": [],
+            "validation_notes": "Imported statement was rewritten and the DSU solution was selected for the stated constraints.",
         }
     )
 
@@ -604,17 +836,223 @@ def test_import_draft_saves_source_metadata_and_uses_import_prompt():
     assert "Problem Import Agent" in system_prompt
     assert prompt["input"]["raw_material"] == metadata["raw_material"]
     assert any("do not copy" in requirement.lower() for requirement in prompt["hard_requirements"])
+    assert any("potentially inaccurate" in requirement.lower() for requirement in prompt["hard_requirements"])
+    assert any("efficient official solution" in requirement.lower() for requirement in prompt["hard_requirements"])
     assert any("FastOJ" in requirement for requirement in prompt["hard_requirements"])
 
 
-@pytest.mark.parametrize("mode", ["acm", "function", "both"])
-def test_structured_import_online_least_squares_supports_acm_and_function_modes(mode):
+def test_structured_import_preflight_uses_model_for_final_rewrite():
+    raw = """整数回显
+题目描述
+
+读入一个整数 n，输出 n。
+
+样例 1
+输入
+7
+输出
+7
+样例解释
+
+输出输入值。
+
+题解
+
+直接输出读入内容。
+
+Python 代码
+```python
+import sys
+sys.stdout.write(sys.stdin.read().strip())
+```
+"""
     db = FakeSession()
     provider = SequenceProvider([authored_payload(public_count=1, hidden_count=0)])
     service = ProblemAuthoringAgentService(
         db,
         provider=provider,
-        validator=ProblemDraftValidationAdapter(OnlineLeastSquaresExecutor()),
+        validator=ProblemDraftValidationAdapter(EchoExecutor()),
+    )
+
+    draft, run = service.create_import_draft(
+        ProblemImportRequest(
+            raw_material=raw,
+            difficulty="easy",
+            tags=["Implementation"],
+            mode="acm",
+            target_language="python",
+            locale="zh",
+            model_profile="deepseek-pro",
+        ),
+        admin_user(),
+    )
+
+    assert len(provider.calls) == 1
+    assert draft.title == "Echo Number"
+    assert draft.status == "validated"
+    assert run.status == "succeeded"
+    assert run.run_type == "problem_import"
+    metadata = load_json(draft.source_metadata_json, {})
+    assert metadata["structured_import_preflight"]["validation"]["passed"] is True
+    fallback_steps = [step for step in db.data[AgentStep] if step.step_type == "fallback"]
+    assert len(fallback_steps) == 1
+    fallback_output = load_json(fallback_steps[0].output_json, {})
+    assert fallback_output["reason"] == "model_rewrite_required"
+    assert fallback_output["preflight_validation"]["passed"] is True
+    _system_prompt, user_prompt = provider.calls[0]
+    prompt = json.loads(user_prompt)
+    assert "Structured preflight summary" in prompt["input"]["import_notes"]
+
+
+def test_import_with_unstructured_sample_format_uses_model():
+    raw = """整数回显
+题目描述
+
+读入一个整数 n，输出 n。
+
+示例：
+输入是 7，输出是 7。
+
+Python 代码
+```python
+import sys
+sys.stdout.write(sys.stdin.read().strip())
+```
+"""
+    db = FakeSession()
+    provider = SequenceProvider([authored_payload(public_count=1, hidden_count=0)])
+    service = ProblemAuthoringAgentService(
+        db,
+        provider=provider,
+        validator=ProblemDraftValidationAdapter(EchoExecutor()),
+    )
+
+    draft, run = service.create_import_draft(
+        ProblemImportRequest(
+            raw_material=raw,
+            difficulty="easy",
+            tags=["Implementation"],
+            mode="acm",
+            target_language="python",
+            locale="zh",
+            model_profile="deepseek-pro",
+        ),
+        admin_user(),
+    )
+
+    assert len(provider.calls) == 1
+    assert draft.title == "Echo Number"
+    assert draft.status == "validated"
+    assert run.status == "succeeded"
+    assert "fallback" not in {step.step_type for step in db.data[AgentStep]}
+
+
+def test_structured_import_validation_failure_falls_back_to_model():
+    raw = """整数回显
+题目描述
+
+读入一个整数 n，输出 n。
+
+样例 1
+输入
+7
+输出
+8
+样例解释
+
+这里的样例输出被原材料写错了。
+
+题解
+
+直接输出读入内容。
+
+Python 代码
+```python
+import sys
+sys.stdout.write(sys.stdin.read().strip())
+```
+"""
+    db = FakeSession()
+    provider = SequenceProvider([authored_payload(public_count=1, hidden_count=0)])
+    service = ProblemAuthoringAgentService(
+        db,
+        provider=provider,
+        validator=ProblemDraftValidationAdapter(EchoExecutor()),
+    )
+
+    draft, run = service.create_import_draft(
+        ProblemImportRequest(
+            raw_material=raw,
+            difficulty="easy",
+            tags=["Implementation"],
+            mode="acm",
+            target_language="python",
+            locale="zh",
+            model_profile="deepseek-pro",
+        ),
+        admin_user(),
+    )
+
+    assert len(provider.calls) == 1
+    assert draft.title == "Echo Number"
+    assert draft.status == "validated"
+    assert run.status == "succeeded"
+    assert len(db.data[ProblemDraft]) == 1
+    fallback_steps = [step for step in db.data[AgentStep] if step.step_type == "fallback"]
+    assert len(fallback_steps) == 1
+    fallback_output = load_json(fallback_steps[0].output_json, {})
+    assert fallback_output["reason"] == "model_rewrite_required"
+    assert fallback_output["preflight_validation"]["passed"] is False
+
+
+def test_structured_import_handles_unseen_hard_offline_dsu_problem():
+    db = FakeSession()
+    provider = SequenceProvider([authored_threshold_connectivity_payload()])
+    service = ProblemAuthoringAgentService(
+        db,
+        provider=provider,
+        validator=ProblemDraftValidationAdapter(ThresholdConnectivityExecutor()),
+    )
+
+    draft, run = service.create_import_draft(
+        ProblemImportRequest(
+            raw_material=THRESHOLD_CONNECTIVITY_IMPORT_RAW,
+            difficulty="hard",
+            tags=["Graph", "Offline", "DSU"],
+            mode="acm",
+            target_language="python",
+            target_languages=["python", "cpp"],
+            locale="zh",
+            model_profile="deepseek-pro",
+        ),
+        admin_user(),
+    )
+
+    assert len(provider.calls) == 1
+    assert draft.title == "Threshold Connectivity Review"
+    assert draft.status == "validated"
+    assert run.status == "succeeded"
+    assert draft.time_complexity == "O((M + Q) log M)"
+    assert draft.space_complexity == "O(N + M + Q)"
+    assert "DSU" in draft.official_solution_explanation
+    assert load_json(draft.target_languages_json, []) == ["python", "cpp"]
+    assert load_json(draft.validation_report_json, {})["passed"] is True
+    testcases = load_json(draft.testcases_json, [])
+    assert len(testcases) == 2
+    assert testcases[0]["output"] == "NO\nYES\nYES\nNO\nYES"
+    assert testcases[1]["output"] == "NO\nYES\nYES\nYES"
+    metadata = load_json(draft.source_metadata_json, {})
+    assert metadata["structured_import_preflight"]["validation"]["passed"] is True
+
+
+@pytest.mark.parametrize("mode", ["function", "both"])
+def test_import_non_acm_modes_use_model_instead_of_problem_specific_template(mode):
+    db = FakeSession()
+    provider = SequenceProvider([authored_both_payload()])
+    service = ProblemAuthoringAgentService(
+        db,
+        provider=provider,
+        validator=ProblemDraftValidationAdapter(EchoExecutor()),
     )
 
     draft, run = service.create_import_draft(
@@ -624,39 +1062,18 @@ def test_structured_import_online_least_squares_supports_acm_and_function_modes(
             tags=["Implementation"],
             mode=mode,
             target_language="python",
-            target_languages=["python", "cpp", "java"],
             locale="zh",
             model_profile="deepseek-pro",
         ),
         admin_user(),
     )
 
-    assert provider.calls == []
-    assert draft.title == "智能物流定价引擎（在线学习）"
+    assert len(provider.calls) == 1
+    assert draft.title == "Echo Value"
+    assert draft.function_signature == "def echo_value(value: int) -> int:"
     assert draft.status == "validated"
     assert run.status == "succeeded"
-    assert run.run_type == "problem_import"
-    tags = load_json(draft.tags, [])
-    assert "Implementation" in tags
-    assert "在线学习" in tags
-    assert "最小二乘回归" in tags
     assert load_json(draft.validation_report_json, {})["passed"] is True
-    assert load_json(draft.target_languages_json, []) == ["python", "cpp", "java"]
-    assert {solution["language"] for solution in load_json(draft.official_solutions_json, [])} >= {
-        "python",
-        "cpp",
-        "java",
-    }
-    testcases = load_json(draft.testcases_json, [])
-    assert sum(not testcase["is_hidden"] for testcase in testcases) == 2
-    assert sum(testcase["is_hidden"] for testcase in testcases) >= 8
-    if mode == "acm":
-        assert draft.function_signature is None
-        assert testcases[0]["output"].startswith("45.000000\n")
-    else:
-        assert draft.function_signature == "def online_least_squares(operations: list[str]) -> list[str]:"
-        assert json.loads(testcases[0]["output"])[0] == "45.000000"
-        assert json.loads(testcases[0]["input"])[0] == "ADD 10 35"
 
 
 def test_import_raw_material_stays_out_of_public_problem_response():
@@ -862,18 +1279,17 @@ def test_agent_sessions_group_retry_runs_for_same_import():
     user = admin_user()
     service = ProblemAuthoringAgentService(
         db,
-        provider=SequenceProvider([authored_payload(public_count=1, hidden_count=0)]),
-        validator=ProblemDraftValidationAdapter(OnlineLeastSquaresExecutor()),
+        provider=SequenceProvider([authored_both_payload(), authored_both_payload()]),
+        validator=ProblemDraftValidationAdapter(EchoExecutor()),
     )
 
     first_draft, first_run = service.create_import_draft(
         ProblemImportRequest(
-            raw_material=ONLINE_LEAST_SQUARES_IMPORT_RAW,
+            raw_material="External source says: implement a function that returns the given integer value unchanged.",
             difficulty="medium",
             tags=["Implementation"],
             mode="both",
             target_language="python",
-            target_languages=["python", "cpp", "java"],
             locale="zh",
             model_profile="deepseek-pro",
         ),
@@ -908,7 +1324,7 @@ def test_agent_sessions_group_retry_runs_for_same_import():
     assert any("重试指导" in message.message for message in session.messages)
 
 
-def test_structured_import_falls_back_to_available_python_language():
+def test_structured_import_preflight_records_language_warning_before_model_rewrite():
     raw = """整数回显
 题目描述
 
@@ -942,7 +1358,7 @@ main()
     db = FakeSession()
     service = ProblemAuthoringAgentService(
         db,
-        provider=SequenceProvider([authored_payload(public_count=1, hidden_count=0)]),
+        provider=SequenceProvider([authored_multilanguage_payload()]),
         validator=ProblemDraftValidationAdapter(EchoExecutor()),
     )
 
@@ -962,10 +1378,11 @@ main()
 
     assert run.status == "succeeded"
     assert draft.status == "validated"
-    assert load_json(draft.target_languages_json, []) == ["python"]
+    assert load_json(draft.target_languages_json, []) == ["python", "cpp"]
     metadata = load_json(draft.source_metadata_json, {})
-    assert metadata["effective_languages"] == ["python"]
-    assert metadata["language_warnings"]
+    preflight = metadata["structured_import_preflight"]
+    assert preflight["effective_languages"] == ["python"]
+    assert preflight["language_warnings"]
     validation = load_json(draft.validation_report_json, {})
     assert validation["passed"] is True
 

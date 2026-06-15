@@ -87,6 +87,7 @@ chat 的 rules 在 [backend/ai/service.py:62](../../backend/ai/service.py#L62)�
 - 题面、样例解释和官方解法必须重写，不能逐句复制外部原文。
 - 导入的代码只能作为思路参考，官方解法要按 FastOJ 当前语言和模式重新整理。
 - 函数模式、ACM 模式和双模式仍要符合当前平台的输入输出合同。
+- ACM 原文如果已经有规范样例和 Python 官方代码，服务会先尝试通用结构化预解析和沙箱预检；预检结果只进入 Agent trace 和模型上下文，最终题面、样例解释和官方题解仍由模型重写。
 - 原始材料保存到 `ProblemDraft.source_metadata_json`，只在管理员草稿 UI/API 中展示。
 - 普通题面接口、普通用户页面和学习者侧 AI 上下文不返回 `raw_material`。
 

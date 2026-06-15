@@ -473,6 +473,23 @@ class ProblemAuthoringAgentService:
                 agent_session_id=agent_session_id,
                 existing_run=existing_run,
             )
+        return self._create_import_draft_from_model(
+            payload,
+            current_user,
+            source_metadata,
+            agent_session_id=agent_session_id,
+            existing_run=existing_run,
+        )
+
+    def _create_import_draft_from_model(
+        self,
+        payload: ProblemImportRequest,
+        current_user: User,
+        source_metadata: dict[str, Any],
+        *,
+        agent_session_id: str | None = None,
+        existing_run: AgentRun | None = None,
+    ) -> tuple[ProblemDraft, AgentRun]:
         return self._create_draft_from_model(
             payload,
             current_user,
@@ -577,11 +594,10 @@ class ProblemAuthoringAgentService:
                 "plan": [
                     "parse structured imported statement",
                     "extract public samples and provided official solution",
-                    "generate deterministic hidden tests when the problem pattern is recognized",
-                    "validate official solution",
-                    "persist final draft",
+                    "validate parsed samples against the provided official solution",
+                    "hand off to model import for statement rewrite and solution review",
                 ],
-                "strategy": "structured_import",
+                "strategy": "structured_import_preflight",
             },
             "succeeded",
         )
@@ -640,75 +656,80 @@ class ProblemAuthoringAgentService:
             )
             self._commit_trace(run)
 
-            draft = ProblemDraft(
-                id=uuid.uuid4(),
-                title=authored.title,
-                slug=slug,
-                description=authored.description,
-                difficulty=authored.difficulty,
-                tags=dump_json(authored.tags),
-                mode=authored.mode,
-                input_format=authored.input_format,
-                output_format=authored.output_format,
-                function_signature=authored.function_signature,
-                time_limit=authored.time_limit,
-                memory_limit=authored.memory_limit,
-                hint=authored.hint,
-                official_solution_language=authored.official_solution_language,
-                official_solution_code=authored.official_solution_code,
-                official_solution_explanation=authored.official_solution_explanation,
-                official_solutions_json=dump_json(self._solutions(authored)),
-                target_languages_json=dump_json(effective_languages),
-                time_complexity=authored.time_complexity,
-                space_complexity=authored.space_complexity,
-                testcases_json=dump_json(testcases),
-                validation_report_json=dump_json(validation_report),
-                source_metadata_json=dump_json(
-                    {
-                        **source_metadata,
-                        "structured_import": True,
-                        "agent_session_id": session_id,
-                        "requested_languages": payload.requested_languages(),
-                        "effective_languages": effective_languages,
-                        "language_warnings": language_warnings,
-                    }
-                ),
-                status="validated" if validation_report["passed"] else "validation_failed",
-                created_by=current_user.id,
-            )
-            self.db.add(draft)
-            self.db.flush()
-            run.draft_id = draft.id
-            run.status = "succeeded"
-            run.output_json = dump_json(
-                {
-                    "draft_id": str(draft.id),
-                    "validation": validation_report,
-                    "agent_session_id": session_id,
-                    "language_warnings": language_warnings,
-                }
-            )
-            run.finished_at = utc_now()
             self._add_step(
                 run,
-                "persistence",
-                "sqlalchemy",
-                {"draft_status": draft.status, "strategy": "structured_import"},
-                {"draft_id": str(draft.id), "status": draft.status},
+                "fallback",
+                "problem_authoring_agent",
+                {
+                    "strategy": "structured_import_preflight",
+                    "requested_mode": payload.mode,
+                    "requested_languages": payload.requested_languages(),
+                },
+                {
+                    "reason": "model_rewrite_required",
+                    "preflight_validation": self._validation_step_output(validation_report),
+                    "language_warnings": language_warnings,
+                },
                 "succeeded",
             )
-            self.db.commit()
-            self.db.refresh(draft)
-            self.db.refresh(run)
-            return draft, run
+            self._commit_trace(run)
+            return self._create_import_draft_from_model(
+                payload.model_copy(
+                    update={
+                        "import_notes": self._structured_import_preflight_notes(
+                            payload.import_notes,
+                            authored,
+                            validation_report,
+                            effective_languages,
+                            language_warnings,
+                        )
+                    }
+                ),
+                current_user,
+                {
+                    **source_metadata,
+                    "structured_import_preflight": {
+                        "validation": self._validation_step_output(validation_report),
+                        "effective_languages": effective_languages,
+                        "language_warnings": language_warnings,
+                    },
+                },
+                agent_session_id=session_id,
+                existing_run=run,
+            )
         except (ValidationError, ValueError) as exc:
             self._fail_run(run, str(exc), "validation")
             raise AgentRunFailedError(str(exc), str(run.id)) from exc
 
+    def _structured_import_preflight_notes(
+        self,
+        import_notes: str | None,
+        authored: AuthoredProblemDraft,
+        validation_report: dict[str, Any],
+        effective_languages: list[str],
+        language_warnings: list[str],
+    ) -> str:
+        summary = {
+            "kind": "structured_import_preflight",
+            "title": authored.title,
+            "public_sample_count": len(authored.public_sample_testcases),
+            "hidden_testcase_count": len(authored.hidden_testcases),
+            "official_solution_languages": [solution.language for solution in authored.official_solutions],
+            "effective_languages": effective_languages,
+            "validation": self._validation_step_output(validation_report),
+            "language_warnings": language_warnings,
+            "instruction": (
+                "Use this as a preflight signal only. Rewrite the final statement and solution explanation, "
+                "reconcile source inaccuracies, and choose an efficient official solution for the constraints."
+            ),
+        }
+        prefix = (import_notes or "").strip()
+        note = "Structured preflight summary: " + dump_json(summary)
+        combined = f"{prefix}\n\n{note}" if prefix else note
+        return combined[:2000]
+
     def _structured_import_candidate(self, payload: ProblemImportRequest) -> AuthoredProblemDraft | None:
         raw = payload.raw_material
-        if "在线最小二乘回归" in raw and "ADD x y" in raw and "QUERY x0" in raw:
-            return self._online_least_squares_import_candidate(payload)
         if payload.mode != "acm":
             return None
         samples = self._extract_chinese_samples(raw)
@@ -717,6 +738,10 @@ class ProblemAuthoringAgentService:
             return None
         title = payload.topic or self._first_nonempty_line(raw) or "Imported ACM Problem"
         description = self._import_statement_body(raw)
+        solution_explanation = (
+            self._extract_solution_explanation(raw)
+            or "The official solution follows the algorithm described in the imported explanation."
+        )
         return AuthoredProblemDraft(
             title=title,
             slug_candidate=normalize_slug(title),
@@ -729,19 +754,22 @@ class ProblemAuthoringAgentService:
             mode=payload.mode,
             time_limit=2000,
             memory_limit=256,
-            hint="维护题目所需的增量状态，按操作顺序回答查询。",
+            hint=self._extract_chinese_section(raw, "提示", ["样例", "题解", "解法", "Python 代码"])
+            or "参考题解中的状态和数据结构设计，先保证样例与边界条件通过。",
             official_solution_language="python",
             official_solution_code=code,
-            official_solution_explanation=self._extract_solution_explanation(raw) or "The official solution follows the algorithm described in the imported explanation.",
+            official_solution_explanation=solution_explanation,
             official_solutions=[
                 AuthoredOfficialSolution(
                     language="python",
                     code=code,
-                    explanation=self._extract_solution_explanation(raw) or "The official solution follows the algorithm described in the imported explanation.",
+                    explanation=solution_explanation,
                 )
             ],
-            time_complexity="O(Q)",
-            space_complexity="O(1)",
+            time_complexity=self._extract_complexity(raw, "time")
+            or "Refer to the imported official solution explanation.",
+            space_complexity=self._extract_complexity(raw, "space")
+            or "Refer to the imported official solution explanation.",
             public_sample_testcases=[
                 AuthoredTestCase(input=sample["input"], output=sample["output"], explanation=sample.get("explanation"))
                 for sample in samples
@@ -749,582 +777,6 @@ class ProblemAuthoringAgentService:
             hidden_testcases=[],
             validation_notes="Structured import parsed public samples and the provided Python official solution without a model call.",
         )
-
-    def _online_least_squares_import_candidate(self, payload: ProblemImportRequest) -> AuthoredProblemDraft | None:
-        raw = payload.raw_material
-        samples = self._extract_chinese_samples(raw)
-        if not samples:
-            return None
-        use_function_mode = payload.mode in {"function", "both"}
-        acm_code = self._extract_python_code(raw)
-        if not acm_code and payload.mode == "acm":
-            return None
-        title = "智能物流定价引擎（在线学习）"
-        description = self._online_least_squares_description(raw, payload.mode)
-        if payload.mode == "function":
-            input_format = "函数接收一个字符串操作列表 operations。每个操作是 `ADD x y` 或 `QUERY x0`。"
-            output_format = "函数返回每次 `QUERY` 的预测值字符串列表，每个字符串固定保留 6 位小数。"
-        elif payload.mode == "both":
-            input_format = "ACM 模式第一行是操作数 Q，之后每行是 `ADD x y` 或 `QUERY x0`。函数模式接收 `operations: list[str]`。"
-            output_format = "ACM 模式对每个 `QUERY` 输出一行固定 6 位小数；函数模式返回这些结果组成的字符串列表。"
-        else:
-            input_format = self._extract_chinese_section(raw, "输入描述", ["输出描述", "样例"]) or "第一行是操作数 Q，之后每行是 ADD x y 或 QUERY x0。"
-            output_format = self._extract_chinese_section(raw, "输出描述", ["样例", "题解"]) or "对每个 QUERY 输出一行固定 6 位小数的预测值。"
-        public_cases = [
-            self._format_online_least_squares_case(sample["input"], sample.get("explanation"), use_function_mode)
-            for sample in samples
-        ]
-        hidden_cases = [
-            self._format_online_least_squares_case(case_input, explanation, use_function_mode)
-            for case_input, explanation in self._online_least_squares_hidden_inputs()
-        ]
-        solution_code = self._online_least_squares_function_solution() if payload.mode in {"function", "both"} else acm_code
-        solution_explanation = self._online_least_squares_solution_explanation()
-        official_solutions = self._online_least_squares_official_solutions(
-            payload.requested_languages(),
-            payload.mode,
-            solution_explanation,
-            acm_code,
-        )
-        primary_solution = official_solutions[0]
-        return AuthoredProblemDraft(
-            title=title,
-            slug_candidate="smart-logistics-pricing-engine-online-least-squares-regression",
-            description=description,
-            input_format=input_format,
-            output_format=output_format,
-            function_signature=(
-                "def online_least_squares(operations: list[str]) -> list[str]:"
-                if payload.mode in {"function", "both"}
-                else None
-            ),
-            difficulty=payload.difficulty,
-            tags=self._online_least_squares_tags(payload.tags),
-            mode=payload.mode,
-            time_limit=2000,
-            memory_limit=256,
-            hint="不要保存所有样本；只维护回归公式需要的五个累加量，并单独处理所有 x 相同的退化情况。",
-            official_solution_language=primary_solution.language,
-            official_solution_code=primary_solution.code,
-            official_solution_explanation=primary_solution.explanation,
-            official_solutions=official_solutions,
-            time_complexity="O(Q)",
-            space_complexity="O(1)",
-            public_sample_testcases=public_cases,
-            hidden_testcases=hidden_cases,
-            validation_notes="Structured import recognized the online least-squares regression pattern and generated deterministic tests.",
-        )
-
-    def _format_online_least_squares_case(
-        self,
-        acm_input: str,
-        explanation: str | None,
-        use_function_mode: bool,
-    ) -> AuthoredTestCase:
-        operations = self._online_least_squares_operations(acm_input)
-        outputs = self._online_least_squares_outputs(operations)
-        acm_input_value = self._online_least_squares_acm_input(operations)
-        acm_output_value = "\n".join(outputs)
-        function_input_value = json.dumps(
-            self._online_least_squares_operation_lines(operations),
-            ensure_ascii=False,
-            separators=(",", ":"),
-        )
-        function_output_value = json.dumps(outputs, ensure_ascii=False, separators=(",", ":"))
-        io_metadata = {
-            "acm": {"input": acm_input_value, "output": acm_output_value},
-            "function": {"input": function_input_value, "output": function_output_value},
-        }
-        if use_function_mode:
-            return AuthoredTestCase(
-                input=function_input_value,
-                output=function_output_value,
-                explanation=explanation,
-                io_metadata=io_metadata,
-            )
-        return AuthoredTestCase(
-            input=acm_input_value,
-            output=acm_output_value,
-            explanation=explanation,
-            io_metadata=io_metadata,
-        )
-
-    def _online_least_squares_operations(self, acm_input: str) -> list[list[Any]]:
-        lines = [line.strip() for line in acm_input.strip().splitlines() if line.strip()]
-        if not lines:
-            return []
-        operations: list[list[Any]] = []
-        for line in lines[1:]:
-            parts = line.split()
-            if not parts:
-                continue
-            if parts[0] == "ADD" and len(parts) >= 3:
-                operations.append(["ADD", int(parts[1]), int(parts[2])])
-            elif parts[0] == "QUERY" and len(parts) >= 2:
-                operations.append(["QUERY", int(parts[1])])
-        return operations
-
-    def _online_least_squares_acm_input(self, operations: list[list[Any]]) -> str:
-        lines = [str(len(operations))]
-        lines.extend(self._online_least_squares_operation_lines(operations))
-        return "\n".join(lines)
-
-    def _online_least_squares_operation_lines(self, operations: list[list[Any]]) -> list[str]:
-        lines: list[str] = []
-        for operation in operations:
-            if operation[0] == "ADD":
-                lines.append(f"ADD {operation[1]} {operation[2]}")
-            else:
-                lines.append(f"QUERY {operation[1]}")
-        return lines
-
-    def _online_least_squares_outputs(self, operations: list[list[Any]]) -> list[str]:
-        n = 0
-        sx = sy = sxx = sxy = 0
-        first_x: int | None = None
-        same_x = True
-        outputs: list[str] = []
-        for operation in operations:
-            if operation[0] == "ADD":
-                x = int(operation[1])
-                y = int(operation[2])
-                if n == 0:
-                    first_x = x
-                elif x != first_x:
-                    same_x = False
-                n += 1
-                sx += x
-                sy += y
-                sxx += x * x
-                sxy += x * y
-                continue
-            x0 = int(operation[1])
-            if n == 0:
-                outputs.append("0.000000")
-            elif same_x:
-                outputs.append(f"{float(sy) / n:.6f}")
-            else:
-                numerator = float(n) * sxy - float(sx) * sy
-                denominator = float(n) * sxx - float(sx) * sx
-                a = numerator / denominator
-                b = (float(sy) - a * float(sx)) / n
-                outputs.append(f"{a * x0 + b:.6f}")
-        return outputs
-
-    def _online_least_squares_hidden_inputs(self) -> list[tuple[str, str]]:
-        cases = [
-            (
-                "1\nQUERY 0",
-                "没有样本时按题意返回 0.000000。",
-            ),
-            (
-                "4\nADD 5 10\nQUERY 5\nQUERY 100\nQUERY -100",
-                "只有一个 x 值时使用常数模型，所有查询都返回 y 的平均值。",
-            ),
-            (
-                "5\nADD 0 1\nADD 1 3\nADD 2 5\nQUERY 3\nQUERY -1",
-                "样本完全落在 y=2x+1 上，查询可直接由拟合直线得到。",
-            ),
-            (
-                "7\nADD -10 -20\nADD 0 5\nQUERY 10\nADD 10 40\nQUERY -5\nQUERY 0\nQUERY 20",
-                "覆盖负数距离、负数价格和新增样本后参数变化。",
-            ),
-            (
-                "6\nADD 2 8\nADD 2 10\nADD 2 12\nQUERY 2\nQUERY 9\nQUERY -4",
-                "所有 x 相同时，预测值恒为当前 y 的平均值。",
-            ),
-            (
-                "8\nADD 1 1\nADD 1 3\nQUERY 1\nADD 3 9\nQUERY 2\nADD 5 11\nQUERY 4\nQUERY -2",
-                "先经历退化状态，再加入不同 x 变成唯一最小二乘解。",
-            ),
-            (
-                "6\nADD 1000000 1000000\nADD -1000000 -999999\nQUERY 0\nQUERY 1000000\nADD 0 1\nQUERY -1000000",
-                "覆盖较大正负值，检验统计量和浮点格式化。",
-            ),
-            (
-                "10\nQUERY 7\nADD 0 0\nQUERY 3\nADD 10 30\nQUERY 5\nADD 20 80\nQUERY 15\nADD 30 90\nQUERY 25",
-                "查询可能出现在任何位置，模型必须随 ADD 在线更新。",
-            ),
-        ]
-        return [(self._online_least_squares_acm_input(self._online_least_squares_operations(case)), explanation) for case, explanation in cases]
-
-    def _online_least_squares_official_solutions(
-        self,
-        requested_languages: list[str],
-        mode: str,
-        explanation: str,
-        provided_python_acm_code: str | None,
-    ) -> list[AuthoredOfficialSolution]:
-        use_function_mode = mode == "function"
-        available = {
-            "python": self._online_least_squares_function_solution()
-            if use_function_mode
-            else provided_python_acm_code or self._online_least_squares_python_acm_solution(),
-            "cpp": self._online_least_squares_cpp_solution(use_function_mode),
-            "java": self._online_least_squares_java_solution(use_function_mode),
-        }
-        ordered_languages = [language for language in requested_languages if language in available]
-        if "python" not in ordered_languages:
-            ordered_languages.insert(0, "python")
-        solutions: list[AuthoredOfficialSolution] = []
-        for language in ordered_languages:
-            code = available.get(language)
-            if code:
-                if mode == "both":
-                    function_code = self._online_least_squares_function_solution() if language == "python" else (
-                        self._online_least_squares_cpp_solution(True)
-                        if language == "cpp"
-                        else self._online_least_squares_java_solution(True)
-                    )
-                    acm_code = (provided_python_acm_code or self._online_least_squares_python_acm_solution()) if language == "python" else (
-                        self._online_least_squares_cpp_solution(False)
-                        if language == "cpp"
-                        else self._online_least_squares_java_solution(False)
-                    )
-                    solutions.append(
-                        AuthoredOfficialSolution(
-                            language=language,
-                            code=function_code,
-                            explanation=explanation,
-                            acm_code=acm_code,
-                            function_code=function_code,
-                        )
-                    )
-                else:
-                    solutions.append(AuthoredOfficialSolution(language=language, code=code, explanation=explanation))
-        return solutions
-
-    def _online_least_squares_python_acm_solution(self) -> str:
-        return normalize_source_code(
-            """
-import sys
-
-
-def main():
-    data = sys.stdin.buffer.read().split()
-    idx = 0
-    q = int(data[idx])
-    idx += 1
-    n = 0
-    sx = sy = sxx = sxy = 0
-    first_x = None
-    same_x = True
-    out = []
-
-    for _ in range(q):
-        op = data[idx]
-        idx += 1
-        if op == b"ADD":
-            x = int(data[idx])
-            y = int(data[idx + 1])
-            idx += 2
-            if n == 0:
-                first_x = x
-            elif x != first_x:
-                same_x = False
-            n += 1
-            sx += x
-            sy += y
-            sxx += x * x
-            sxy += x * y
-        else:
-            x0 = int(data[idx])
-            idx += 1
-            if n == 0:
-                out.append("0.000000")
-            elif same_x:
-                out.append(f"{float(sy) / n:.6f}")
-            else:
-                numerator = float(n) * sxy - float(sx) * sy
-                denominator = float(n) * sxx - float(sx) * sx
-                a = numerator / denominator
-                b = (float(sy) - a * float(sx)) / n
-                out.append(f"{a * x0 + b:.6f}")
-    sys.stdout.write("\\n".join(out))
-
-
-main()
-"""
-        )
-
-    def _online_least_squares_function_solution(self) -> str:
-        return normalize_source_code(
-            """
-def online_least_squares(operations: list[str]) -> list[str]:
-    n = 0
-    sx = sy = sxx = sxy = 0
-    first_x = None
-    same_x = True
-    result: list[str] = []
-
-    for operation in operations:
-        parts = operation.split()
-        op = parts[0]
-        if op == "ADD":
-            x = int(parts[1])
-            y = int(parts[2])
-            if n == 0:
-                first_x = x
-            elif x != first_x:
-                same_x = False
-            n += 1
-            sx += x
-            sy += y
-            sxx += x * x
-            sxy += x * y
-        else:
-            x0 = int(parts[1])
-            if n == 0:
-                result.append("0.000000")
-            elif same_x:
-                result.append(f"{float(sy) / n:.6f}")
-            else:
-                numerator = float(n) * sxy - float(sx) * sy
-                denominator = float(n) * sxx - float(sx) * sx
-                a = numerator / denominator
-                b = (float(sy) - a * float(sx)) / n
-                result.append(f"{a * x0 + b:.6f}")
-    return result
-"""
-        )
-
-    def _online_least_squares_cpp_solution(self, use_function_mode: bool) -> str:
-        core = """
-vector<string> solveOperations(const vector<string>& operations) {
-    long long n = 0;
-    long double sx = 0, sy = 0, sxx = 0, sxy = 0;
-    long double firstX = 0;
-    bool sameX = true;
-    vector<string> result;
-
-    for (const string& operation : operations) {
-        stringstream ss(operation);
-        string op;
-        ss >> op;
-        if (op == "ADD") {
-            long double x, y;
-            ss >> x >> y;
-            if (n == 0) firstX = x;
-            else if (x != firstX) sameX = false;
-            n++;
-            sx += x;
-            sy += y;
-            sxx += x * x;
-            sxy += x * y;
-        } else {
-            long double x0;
-            ss >> x0;
-            long double ans = 0;
-            if (n == 0) {
-                ans = 0;
-            } else if (sameX) {
-                ans = sy / n;
-            } else {
-                long double numerator = n * sxy - sx * sy;
-                long double denominator = n * sxx - sx * sx;
-                long double a = numerator / denominator;
-                long double b = (sy - a * sx) / n;
-                ans = a * x0 + b;
-            }
-            ostringstream out;
-            out << fixed << setprecision(6) << (double)ans;
-            result.push_back(out.str());
-        }
-    }
-    return result;
-}
-"""
-        if use_function_mode:
-            return normalize_source_code(
-                f"""
-#include <bits/stdc++.h>
-using namespace std;
-
-{core}
-
-vector<string> online_least_squares(vector<string> operations) {{
-    return solveOperations(operations);
-}}
-"""
-            )
-        return normalize_source_code(
-            f"""
-#include <bits/stdc++.h>
-using namespace std;
-
-{core}
-
-int main() {{
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
-
-    int q;
-    cin >> q;
-    string op;
-    vector<string> operations;
-    operations.reserve(q);
-    for (int i = 0; i < q; i++) {{
-        cin >> op;
-        if (op == "ADD") {{
-            long long x, y;
-            cin >> x >> y;
-            operations.push_back("ADD " + to_string(x) + " " + to_string(y));
-        }} else {{
-            long long x0;
-            cin >> x0;
-            operations.push_back("QUERY " + to_string(x0));
-        }}
-    }}
-    vector<string> answers = solveOperations(operations);
-    for (const string& answer : answers) {{
-        cout << answer << '\\n';
-    }}
-    return 0;
-}}
-"""
-        )
-
-    def _online_least_squares_java_solution(self, use_function_mode: bool) -> str:
-        core = """
-    private String[] solveOperations(String[] operations) {
-        long n = 0L;
-        double sx = 0.0, sy = 0.0, sxx = 0.0, sxy = 0.0;
-        double firstX = 0.0;
-        boolean sameX = true;
-        ArrayList<String> result = new ArrayList<>();
-
-        for (String operation : operations) {
-            String[] parts = operation.trim().split("\\\\s+");
-            String op = parts[0];
-            if (op.equals("ADD")) {
-                double x = Double.parseDouble(parts[1]);
-                double y = Double.parseDouble(parts[2]);
-                if (n == 0L) firstX = x;
-                else if (x != firstX) sameX = false;
-                n++;
-                sx += x;
-                sy += y;
-                sxx += x * x;
-                sxy += x * y;
-            } else {
-                double x0 = Double.parseDouble(parts[1]);
-                double ans;
-                if (n == 0L) {
-                    ans = 0.0;
-                } else if (sameX) {
-                    ans = sy / n;
-                } else {
-                    double numerator = n * sxy - sx * sy;
-                    double denominator = n * sxx - sx * sx;
-                    double a = numerator / denominator;
-                    double b = (sy - a * sx) / n;
-                    ans = a * x0 + b;
-                }
-                result.add(String.format(Locale.US, "%.6f", ans));
-            }
-        }
-        return result.toArray(new String[0]);
-    }
-"""
-        if use_function_mode:
-            return normalize_source_code(
-                f"""
-import java.util.*;
-
-class Solution {{
-{core}
-
-    public String[] online_least_squares(String[] operations) {{
-        return solveOperations(operations);
-    }}
-}}
-"""
-            )
-        return normalize_source_code(
-            f"""
-import java.io.*;
-import java.util.*;
-
-class Solution {{
-{core}
-
-    public static void main(String[] args) throws Exception {{
-        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));
-        int q = Integer.parseInt(br.readLine().trim());
-        String[] operations = new String[q];
-        for (int i = 0; i < q; i++) {{
-            operations[i] = br.readLine().trim();
-        }}
-        String[] answers = new Solution().solveOperations(operations);
-        StringBuilder out = new StringBuilder();
-        for (String answer : answers) {{
-            out.append(answer).append('\\n');
-        }}
-        System.out.print(out.toString());
-    }}
-}}
-"""
-        )
-
-    def _online_least_squares_tags(self, requested_tags: list[str]) -> list[str]:
-        tags: list[str] = []
-        for tag in [*requested_tags, "在线学习", "最小二乘回归", "Data Stream", "Math", "Simulation"]:
-            cleaned = tag.strip()
-            if cleaned and cleaned not in tags:
-                tags.append(cleaned)
-        return tags[:10]
-
-    def _online_least_squares_solution_explanation(self) -> str:
-        return """
-## 题解：在线最小二乘回归
-
-每次 `QUERY` 都重新扫描所有样本会达到 `O(Q^2)`，无法通过 `2 * 10^5` 级别的数据。因此要维护最小二乘闭式公式需要的增量统计量。
-
-## 状态维护
-
-维护五个量：
-
-```text
-n   = 样本数
-Sx  = sum(x)
-Sy  = sum(y)
-Sxx = sum(x * x)
-Sxy = sum(x * y)
-```
-
-执行 `ADD x y` 时只做常数次更新：
-
-```text
-n   += 1
-Sx  += x
-Sy  += y
-Sxx += x * x
-Sxy += x * y
-```
-
-## 查询
-
-如果 `n = 0`，按题意返回 `0.000000`。
-
-如果所有样本的 `x` 都相同，分母 `n * Sxx - Sx * Sx` 为 0，斜率不唯一。题目规定退化为常数模型，答案是 `Sy / n`。
-
-其他情况下代入闭式公式：
-
-```text
-a = (n * Sxy - Sx * Sy) / (n * Sxx - Sx * Sx)
-b = (Sy - a * Sx) / n
-answer = a * x0 + b
-```
-
-实现时用 `same_x` 记录当前所有 `x` 是否都相同，避免用浮点数判断分母是否为 0。Python 整数不会溢出；C++/Java 版本在最终公式计算时使用浮点类型并固定输出 6 位小数。
-
-## 复杂度
-
-- 每次 `ADD`：`O(1)`
-- 每次 `QUERY`：`O(1)`
-- 总时间复杂度：`O(Q)`
-- 空间复杂度：`O(1)`
-""".strip()
 
     def _extract_chinese_samples(self, raw: str) -> list[dict[str, str | None]]:
         normalized = raw.replace("\r\n", "\n").replace("\r", "\n")
@@ -1354,13 +806,13 @@ answer = a * x0 + b
 
     def _extract_python_code(self, raw: str) -> str | None:
         normalized = raw.replace("\r\n", "\n").replace("\r", "\n")
-        marker = re.search(r"Python\s*代码", normalized, re.IGNORECASE)
-        if not marker:
-            return None
-        tail = normalized[marker.end() :]
+        marker = re.search(r"(Python\s*代码|Python代码|参考代码|代码实现)", normalized, re.IGNORECASE)
+        tail = normalized[marker.end() :] if marker else normalized
         fenced = re.search(r"```(?:python)?\s*\n(?P<code>.*?)(?:\n```|\Z)", tail, re.DOTALL | re.IGNORECASE)
         if fenced:
             return normalize_source_code(fenced.group("code"))
+        if not marker:
+            return None
         lines = tail.splitlines()
         start = 0
         for index, line in enumerate(lines):
@@ -1378,9 +830,30 @@ answer = a * x0 + b
 
     def _extract_solution_explanation(self, raw: str) -> str | None:
         normalized = raw.replace("\r\n", "\n").replace("\r", "\n")
-        match = re.search(r"题解[:：]?.*?(?P<body>问题拆解.*?)(?=\nPython\s*代码|\Z)", normalized, re.DOTALL)
-        if match:
-            return match.group("body").strip()
+        for title in ["题解", "解法", "算法思路", "思路"]:
+            match = re.search(
+                rf"(?ms)^{re.escape(title)}[^\n]*\n(?P<body>.*?)(?=\n(?:Python\s*代码|Python代码|参考代码|代码实现)|\Z)",
+                normalized,
+            )
+            if match:
+                body = match.group("body").strip()
+                if body:
+                    return body
+        return None
+
+    def _extract_complexity(self, raw: str, kind: str) -> str | None:
+        normalized = raw.replace("\r\n", "\n").replace("\r", "\n")
+        labels = ["时间复杂度", "总时间复杂度", "Time complexity"] if kind == "time" else [
+            "空间复杂度",
+            "总空间复杂度",
+            "Space complexity",
+        ]
+        for label in labels:
+            match = re.search(rf"(?im)^\s*(?:[-*]\s*)?{re.escape(label)}\s*[:：]\s*(?P<value>.+?)\s*$", normalized)
+            if match:
+                value = re.sub(r"\s+", " ", match.group("value").strip())
+                value = value.strip("` ")
+                return value.rstrip("。；;") or None
         return None
 
     def _extract_chinese_section(self, raw: str, start_title: str, end_titles: list[str]) -> str | None:
@@ -1404,82 +877,6 @@ answer = a * x0 + b
         normalized = raw.replace("\r\n", "\n").replace("\r", "\n")
         body = normalized.split("题解", 1)[0].strip()
         return body or normalized[:6000].strip()
-
-    def _online_least_squares_description(self, _raw: str, mode: str) -> str:
-        mode_note = {
-            "acm": "本题使用 **ACM 模式**：从标准输入读取操作并向标准输出打印每个查询结果。",
-            "function": "本题使用 **函数模式**：实现 `online_least_squares(operations)`，返回每个查询结果组成的字符串列表。",
-            "both": "本题同时支持 **ACM 模式** 和 **函数模式**。两种模式使用同一组逻辑用例，但输入输出展示形式不同。",
-        }.get(mode, "本题支持在线处理操作序列。")
-        return f"""
-## 题目描述
-
-你在一家同城物流平台负责“运费估计引擎”。平台会不断新增历史订单样本，每条样本包含运输距离 `x` 和成交运费 `y`。系统用一元线性回归模型估计新订单价格：
-
-```text
-y = a * x + b
-```
-
-你需要维护一个在线学习模块，按顺序处理两类操作：
-
-- `ADD x y`：新增一条历史样本 `(x, y)`。
-- `QUERY x0`：基于当前全部样本拟合最小二乘直线，并输出该直线在 `x0` 处的预测值。
-
-{mode_note}
-
-## 最小二乘公式
-
-设当前样本数为 `n`，并维护：
-
-```text
-Sx  = sum(xi)
-Sy  = sum(yi)
-Sxx = sum(xi * xi)
-Sxy = sum(xi * yi)
-```
-
-当最优解唯一时：
-
-```text
-a = (n * Sxy - Sx * Sy) / (n * Sxx - Sx * Sx)
-b = (Sy - a * Sx) / n
-answer = a * x0 + b
-```
-
-## 退化规则
-
-- 如果当前样本数 `n = 0`，`QUERY` 输出 `0.000000`。
-- 如果所有样本的 `x` 都相同，最小二乘直线不唯一。此时规定使用常数模型，预测值为当前所有 `y` 的平均值 `Sy / n`。
-
-## 输入与输出
-
-### ACM 模式
-
-第一行包含整数 `Q`，表示操作总数。接下来 `Q` 行，每行是：
-
-```text
-ADD x y
-QUERY x0
-```
-
-对每个 `QUERY` 输出一行预测值，固定保留 6 位小数。
-
-### 函数模式
-
-函数签名：
-
-```python
-def online_least_squares(operations: list[str]) -> list[str]:
-```
-
-`operations[i]` 是一条 `ADD x y` 或 `QUERY x0` 操作。函数返回每个查询的预测值字符串，固定保留 6 位小数。
-
-## 约束
-
-- `1 <= Q <= 2 * 10^5`
-- `-10^6 <= x, y, x0 <= 10^6`
-- 保证中间统计量在 64 位有符号整数范围内。
-""".strip()
 
     def _create_draft_from_model(
         self,
@@ -1536,7 +933,7 @@ def online_least_squares(operations: list[str]) -> list[str]:
             },
             {
                 "plan": plan_items,
-                        "max_repair_attempts": authoring_repair_attempts(),
+                "max_repair_attempts": authoring_repair_attempts(),
             },
             "succeeded",
         )

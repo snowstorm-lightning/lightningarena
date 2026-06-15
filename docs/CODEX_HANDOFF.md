@@ -476,16 +476,16 @@ Modified and new files after the latest admin-agent, acceptance, and frontend po
 - `cd frontend && npm run build`: passed, with existing large chunk warnings.
 - `docker compose up --build -d api worker`: passed; API and worker report healthy.
 - `docker compose exec -T api uv run alembic -c backend/alembic.ini upgrade head`: passed.
-- `docker compose exec -T api uv run python -m backend.scripts.repair_online_least_squares_problem`: passed twice, each time reporting `repaired 1 problem(s), 4 draft(s)`.
+- Historical one-off repair for “智能物流定价引擎（在线学习）” was completed earlier; the runtime import service no longer carries that problem-specific template or repair command.
 - Container service-layer check confirmed the logistics problem is `mode=both`; ACM sample input starts with `8 / ADD 10 35`, while Function sample input is a JSON string array.
 
 ## Failed Commands And Error Summary
 
-- The latest “智能物流定价引擎（在线学习）” import failure was not a model JSON failure. The structured import created drafts, but validation failed before running cases because the admin selected `python/cpp/java` while the draft only had a Python official solution. The fix now generates Python/C++/Java for the recognized online least-squares problem and falls back to reliable available languages for generic structured imports.
+- The latest “智能物流定价引擎（在线学习）” import failure was not a model JSON failure. The structured import created drafts, but validation failed before running cases because the admin selected `python/cpp/java` while the draft only had a Python official solution. The current import service keeps structured parsing generic and uses it only as an ACM preflight for samples plus Python code; final imported drafts always go through model rewrite and normal validation.
 - Admin Agent create/import/retry now return a running `run_id/session_id` in the HTTP path and execute as background tasks. The frontend subscribes to `/api/v1/admin/agent/runs/{run_id}/events` via fetch-based SSE and merges `snapshot`, `step`, `draft_ready`, and `run_status` events into the selected session timeline.
 - Problem statements, hints, sample explanations, official solutions, discussion bodies, Agent messages, and admin previews now render Markdown through a shared sanitized `MarkdownBlock`. Storage remains plain Markdown text.
 - `testcases.io_metadata_json` stores mode-specific views for the same logical testcase. `GET /api/v1/problems/{id}?judge_mode=acm|function` returns current-mode `sample_testcases[].input/output` and also includes optional `acm_*` / `function_*` fields for debugging and UI display.
-- The published “智能物流定价引擎（在线学习）” problem and 4 related drafts were repaired in the Docker DB with Markdown content and ACM/Function sample views by running `docker compose exec -T api uv run python -m backend.scripts.repair_online_least_squares_problem`. Re-running the script is idempotent.
+- The published “智能物流定价引擎（在线学习）” problem and 4 related drafts were repaired in the Docker DB with Markdown content and ACM/Function sample views during earlier maintenance. The one-off repair script has been removed so runtime service code does not depend on a specific problem template.
 - Java ACM validation initially failed during the fix because the sandbox writes Java code to `Solution.java`; declaring `public class Main` caused CE. The generated ACM Java solution now uses `class Solution` with `main`.
 - One `uv run ruff check .` run failed on UP038 for `isinstance(nested, (dict, str))`; changed it to `isinstance(nested, dict | str)` and reran ruff successfully.
 - One sandboxed `docker compose ps` check hit Docker pipe permission denial; reran the Docker status check with approved escalation and confirmed healthy services.

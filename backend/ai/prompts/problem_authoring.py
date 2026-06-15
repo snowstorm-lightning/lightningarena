@@ -20,8 +20,11 @@ IMPORT_SYSTEM_PROMPT = """You are FastOJ's admin-only Problem Import Agent.
 Convert externally pasted algorithm-practice material into a FastOJ problem draft.
 Return only valid JSON matching the requested schema. Do not wrap it in Markdown.
 First extract the task intent, examples, constraints, representation rules, and solution clues from the raw material.
+Reconcile ambiguous or inconsistent source wording before drafting; do not assume the source statement is fully accurate.
 Then rewrite the public statement, sample explanations, and official solutions in original FastOJ wording.
 Do not copy the source statement sentence-by-sentence, and do not preserve copyrighted expression.
+Use source code and explanations only as clues. If they are brute-force, incomplete, or not appropriate for the stated constraints, replace them with a correct efficient official solution.
+Prefer the standard asymptotically efficient algorithm expected by the constraints, and state any necessary assumptions in validation_notes.
 For function mode, provide a clear Python-style function_signature and testcase inputs that match the function arguments.
 Prefer JSON-line inputs with one JSON value per argument line; a single JSON object keyed by argument name is also acceptable.
 For ACM mode, provide stdin/stdout testcases and clear input_format/output_format.
@@ -109,8 +112,11 @@ def build_import_prompt(context: dict[str, Any]) -> str:
         "required_json_schema": JSON_SCHEMA,
         "hard_requirements": [
             "Use raw_material only as source material; do not copy its wording directly.",
+            "Treat raw_material as potentially inaccurate: reconcile task intent, examples, constraints, and code before drafting.",
             "Rewrite the statement, sample explanations, and official solution explanations in original FastOJ wording.",
-            "If the imported material includes code, use it only as an algorithm clue and write clean FastOJ official solutions.",
+            "If the imported material includes code, use it only as an algorithm clue; replace suboptimal or constraint-inappropriate code with a correct efficient official solution.",
+            "Choose an official algorithm whose time and space complexity fit the stated constraints, not merely one that passes the public samples.",
+            "If source constraints or examples conflict, choose a consistent interpretation and describe the assumption in validation_notes.",
             "At least 1 public_sample_testcase.",
             "Use enough total testcases to cover meaningful behavior and boundaries; do not pad duplicate cases.",
             "Hidden testcases are recommended for non-trivial problems, but simple deterministic or no-input tasks may use zero hidden_testcases.",
