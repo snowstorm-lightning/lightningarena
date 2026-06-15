@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { DraftSourceSummary, getAdminText, ProblemImportForm } from "./main";
+import { DraftSourceSummary, draftEditFromDraft, draftEditPayload, getAdminText, ProblemImportForm } from "./main";
 import type { AIProfile, ProblemDraft } from "./lib/api";
 
 const profiles: AIProfile[] = [
@@ -95,5 +95,67 @@ describe("problem import admin UI", () => {
     expect(screen.getByText(/原始材料长度: 9/)).toBeInTheDocument();
     expect(screen.getByText("原始材料预览")).toBeInTheDocument();
     expect(screen.getByText("原始题面和样例材料")).toBeInTheDocument();
+  });
+
+  it("saves dual-mode draft edits to the per-mode solution code fields", () => {
+    const draft = {
+      id: "draft-1",
+      title: "Dual Echo",
+      slug: "dual-echo",
+      description: "Return the input.",
+      difficulty: "easy",
+      tags: ["io"],
+      mode: "both",
+      status: "validated",
+      official_solutions: [{
+        language: "python",
+        code: "def echo(value):\n    return value\n",
+        explanation: "Return the argument.",
+        function_code: "def echo(value):\n    return value\n",
+        acm_code: "import sys\nprint(sys.stdin.read().strip())\n",
+      }],
+      testcases: [],
+    } as ProblemDraft;
+    const edit = draftEditFromDraft(draft);
+    edit.official_solutions[0] = {
+      ...edit.official_solutions[0],
+      code: "def echo(value):\n    return value + 1\n",
+      function_code: "def echo(value):\n    return value + 1\n",
+      acm_code: "import sys\nprint(int(sys.stdin.read()) + 1)\n",
+    };
+
+    const payload = draftEditPayload(edit);
+
+    expect(payload.official_solutions?.[0]).toMatchObject({
+      code: "def echo(value):\n    return value + 1\n",
+      function_code: "def echo(value):\n    return value + 1\n",
+      acm_code: "import sys\nprint(int(sys.stdin.read()) + 1)\n",
+    });
+  });
+
+  it("drops stale per-mode solution fields when saving a single-mode draft", () => {
+    const draft = {
+      id: "draft-1",
+      title: "Function Echo",
+      slug: "function-echo",
+      description: "Return the input.",
+      difficulty: "easy",
+      tags: ["io"],
+      mode: "function",
+      status: "validated",
+      official_solutions: [{
+        language: "python",
+        code: "def echo(value):\n    return value\n",
+        explanation: "Return the argument.",
+        function_code: "def echo(value):\n    return value\n",
+        acm_code: "import sys\nprint(sys.stdin.read().strip())\n",
+      }],
+      testcases: [],
+    } as ProblemDraft;
+
+    const payload = draftEditPayload(draftEditFromDraft(draft));
+
+    expect(payload.official_solutions?.[0]).not.toHaveProperty("function_code");
+    expect(payload.official_solutions?.[0]).not.toHaveProperty("acm_code");
   });
 });

@@ -1163,6 +1163,7 @@ class ProblemAuthoringAgentService:
         run = self.db.query(AgentRun).filter(AgentRun.id == run_id).first()
         if not run:
             raise LookupError("Agent run not found")
+        self._ensure_run_access(run, current_user)
         provider = self.provider
         if provider is None:
             config = resolve_ai_config(model_profile)
@@ -1249,6 +1250,7 @@ class ProblemAuthoringAgentService:
         parent = self.db.query(AgentRun).filter(AgentRun.id == run_id).first()
         if not parent:
             raise LookupError("Agent run not found")
+        self._ensure_run_access(parent, current_user)
         parent_input = load_json(parent.input_json, {})
         session_id = self._agent_session_id(parent)
         retry_guidance = (guidance or "").strip()
@@ -1998,7 +2000,7 @@ class ProblemAuthoringAgentService:
             for testcase in testcases
             if testcase.get("is_hidden")
             for value in (testcase.get("input"), testcase.get("output"))
-            if value is not None and len(str(value).strip()) >= 8
+            if value is not None and str(value).strip()
         ]
 
         def redact(value: Any) -> str | None:
@@ -2274,7 +2276,7 @@ class ProblemAuthoringAgentService:
             for testcase in testcases
             if testcase.get("is_hidden")
             for value in (testcase.get("input"), testcase.get("output"))
-            if value is not None and len(str(value).strip()) >= 8
+            if value is not None and str(value).strip()
         ]
 
         def redact(value: str | None) -> str | None:
@@ -2430,6 +2432,13 @@ class ProblemAuthoringAgentService:
         if not draft:
             raise LookupError("Problem draft not found")
         return draft
+
+    def _ensure_run_access(self, run: AgentRun, current_user: User) -> None:
+        if str(getattr(current_user, "role", "")) == "admin":
+            return
+        if str(run.created_by) == str(current_user.id):
+            return
+        raise PermissionError("Can only access your own agent runs")
 
     def _add_step(
         self,

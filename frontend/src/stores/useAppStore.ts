@@ -32,7 +32,13 @@ export const useAppStore = create<AppState>((set) => ({
   },
   getCachedExplain: (submissionId) => {
     const raw = localStorage.getItem(`fastoj.ai.explain.${submissionId}`);
-    return raw ? JSON.parse(raw) : null;
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      localStorage.removeItem(`fastoj.ai.explain.${submissionId}`);
+      return null;
+    }
   },
   setCachedExplain: (submissionId, explain) => {
     localStorage.setItem(`fastoj.ai.explain.${submissionId}`, JSON.stringify(explain));

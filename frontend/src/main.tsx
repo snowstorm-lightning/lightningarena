@@ -43,6 +43,7 @@ import {
   getProblemMode,
   getVisualSpec,
   isLikelyStaleAcmDraft,
+  nextSupportedJudgeMode,
   type JudgeMode,
 } from "./lib/problemModes";
 import {
@@ -994,7 +995,7 @@ function normalizeLanguageList(values: string[]): string[] {
   return result;
 }
 
-function solutionListFromDraft(draft: ProblemDraft): DraftOfficialSolution[] {
+export function solutionListFromDraft(draft: ProblemDraft): DraftOfficialSolution[] {
   const raw = Array.isArray(draft.official_solutions) ? draft.official_solutions : [];
   const solutions = raw
     .map((solution) => ({
@@ -1015,7 +1016,7 @@ function solutionListFromDraft(draft: ProblemDraft): DraftOfficialSolution[] {
   }];
 }
 
-function draftEditFromDraft(draft: ProblemDraft): DraftEditState {
+export function draftEditFromDraft(draft: ProblemDraft): DraftEditState {
   const targetLanguages = normalizeLanguageList(draft.target_languages ?? []);
   const solutions = solutionListFromDraft(draft);
   return {
@@ -1047,15 +1048,15 @@ function draftEditFromDraft(draft: ProblemDraft): DraftEditState {
   };
 }
 
-function draftEditPayload(edit: DraftEditState) {
+export function draftEditPayload(edit: DraftEditState) {
   const targetLanguages = normalizeLanguageList(edit.target_languages);
   const officialSolutions = edit.official_solutions
     .map((solution) => ({
       language: solution.language.trim() || "python",
       code: solution.code,
       explanation: solution.explanation.trim(),
-      ...(solution.acm_code ? { acm_code: solution.acm_code } : {}),
-      ...(solution.function_code ? { function_code: solution.function_code } : {}),
+      ...(edit.mode === "both" && solution.acm_code ? { acm_code: solution.acm_code } : {}),
+      ...(edit.mode === "both" && solution.function_code ? { function_code: solution.function_code } : {}),
     }))
     .filter((solution, index, list) => (
       solution.code.trim()
@@ -1595,10 +1596,10 @@ function Workspace({
 
   useEffect(() => {
     if (!problemId || !problem) return;
-    const nextMode = modeInfo.defaultMode;
-    setJudgeMode(nextMode);
+    const nextMode = nextSupportedJudgeMode(judgeMode, modeInfo);
+    if (nextMode !== judgeMode) setJudgeMode(nextMode);
     setCode(editorCodeFor(language, nextMode));
-  }, [editorCodeFor, language, locale, modeInfo.defaultMode, problem, problemId]);
+  }, [editorCodeFor, judgeMode, language, modeInfo.defaultMode, modeInfo.supportsAcm, modeInfo.supportsFunction, problem, problemId]);
 
   useEffect(() => {
     if (!problemId || !problem) return;
@@ -2755,7 +2756,7 @@ const ADMIN_TEXT_BY_LOCALE = {
     functionOfficialCodeLabel: "函数式官方解法代码",
     acmOfficialCodeLabel: "ACM 官方程序代码",
     officialExplanationLabel: "官方解法说明",
-    dualModeSolutionNote: "双模式使用一份函数式规范解法；ACM 练习会用相同的函数 JSON 参数输入和期望输出合同。",
+    dualModeSolutionNote: "双模式草稿可分别维护函数式规范解法和 ACM 程序；重新校验会优先运行对应模式代码。",
     aiFillSolution: "AI 填充",
     aiFillingSolution: "正在填充...",
     aiFillSolutionDone: "AI 已填充该语言解法，请检查后保存并重新校验。",
@@ -2899,7 +2900,7 @@ const ADMIN_TEXT_BY_LOCALE = {
     functionOfficialCodeLabel: "Canonical function solution code",
     acmOfficialCodeLabel: "ACM official program code",
     officialExplanationLabel: "Official solution explanation",
-    dualModeSolutionNote: "Dual mode uses one canonical function solution. ACM practice shares the same function JSON argument input and expected-output contract.",
+    dualModeSolutionNote: "Dual-mode drafts can keep separate canonical function and ACM program code. Revalidation prefers the code for each mode.",
     aiFillSolution: "AI fill",
     aiFillingSolution: "Filling...",
     aiFillSolutionDone: "AI filled this language solution. Review it, then save and revalidate.",
@@ -3622,7 +3623,16 @@ export function ProblemImportForm({
 function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUser: CurrentUser | null; onBack: () => void }) {
   const text = getAdminText(locale);
   const adminAccess = canAccessAdmin(currentUser);
+  const canCreateOwnProblem = hasContentPermission(currentUser, CONTENT_PERMISSIONS.createOwnProblem);
+  const canUpdateOwnProblem = hasContentPermission(currentUser, CONTENT_PERMISSIONS.updateOwnProblem);
+  const canPublishOwnProblem = hasContentPermission(currentUser, CONTENT_PERMISSIONS.publishOwnProblem);
   const canManageUsers = hasContentPermission(currentUser, CONTENT_PERMISSIONS.manageUsers);
+  const hasAdminSectionAccess = canCreateOwnProblem || canUpdateOwnProblem || canManageUsers;
+  const firstAvailableAdminSection: AdminSection = canCreateOwnProblem
+    ? "agent"
+    : canManageUsers
+      ? "users"
+      : "problems";
   const canEditUserRoles = currentUser?.role === "admin";
   const canResetUserPasswords = currentUser?.role === "admin";
   const [adminSection, setAdminSection] = useState<AdminSection>("agent");
@@ -3722,32 +3732,32 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
   const draftsQuery = useQuery({
     queryKey: ["admin-problem-drafts", currentUser?.id],
     queryFn: () => api.adminProblemDrafts({ pageSize: 20 }),
-    enabled: hasContentPermission(currentUser, CONTENT_PERMISSIONS.createOwnProblem),
+    enabled: canCreateOwnProblem,
   });
   const agentSessionsQuery = useQuery({
     queryKey: ["admin-agent-sessions", currentUser?.id],
     queryFn: () => api.adminAgentSessions({ pageSize: 20 }),
-    enabled: hasContentPermission(currentUser, CONTENT_PERMISSIONS.createOwnProblem),
+    enabled: canCreateOwnProblem,
   });
   const selectedAgentSessionQuery = useQuery({
     queryKey: ["admin-agent-session", selectedAgentSessionId],
     queryFn: () => api.adminAgentSession(selectedAgentSessionId ?? ""),
-    enabled: hasContentPermission(currentUser, CONTENT_PERMISSIONS.createOwnProblem) && Boolean(selectedAgentSessionId),
+    enabled: canCreateOwnProblem && Boolean(selectedAgentSessionId),
   });
   const agentRunsQuery = useQuery({
     queryKey: ["admin-agent-runs", currentUser?.id],
     queryFn: () => api.adminAgentRuns({ pageSize: 20 }),
-    enabled: hasContentPermission(currentUser, CONTENT_PERMISSIONS.createOwnProblem),
+    enabled: canCreateOwnProblem,
   });
   const testcasesQuery = useQuery({
     queryKey: ["admin-problem-testcases", selectedProblemId],
     queryFn: () => api.adminProblemTestcases(selectedProblemId ?? ""),
-    enabled: hasContentPermission(currentUser, CONTENT_PERMISSIONS.updateOwnProblem) && Boolean(selectedProblemId),
+    enabled: canUpdateOwnProblem && Boolean(selectedProblemId),
   });
   const problemSolutionsQuery = useQuery({
     queryKey: ["admin-problem-solutions", selectedProblemId],
     queryFn: () => api.adminProblemSolutions(selectedProblemId ?? ""),
-    enabled: hasContentPermission(currentUser, CONTENT_PERMISSIONS.updateOwnProblem) && Boolean(selectedProblemId),
+    enabled: canUpdateOwnProblem && Boolean(selectedProblemId),
   });
   const adminAiProfilesQuery = useQuery({
     queryKey: ["ai-profiles", "admin", currentUser?.id],
@@ -3797,10 +3807,14 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
   useEffect(() => () => stopAgentRunStream(), []);
 
   useEffect(() => {
-    if (adminSection === "users" && !canManageUsers) {
-      setAdminSection("agent");
+    if (adminSection === "agent" && !canCreateOwnProblem) {
+      setAdminSection(firstAvailableAdminSection);
+    } else if (adminSection === "users" && !canManageUsers) {
+      setAdminSection(firstAvailableAdminSection);
+    } else if (adminSection === "problems" && !canUpdateOwnProblem) {
+      setAdminSection(firstAvailableAdminSection);
     }
-  }, [adminSection, canManageUsers]);
+  }, [adminSection, canCreateOwnProblem, canManageUsers, canUpdateOwnProblem, firstAvailableAdminSection]);
 
   useEffect(() => {
     setResetPasswordValue("");
@@ -3854,7 +3868,7 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
     selectedDraft,
   ]);
 
-  if (!adminAccess) {
+  if (!adminAccess || !hasAdminSectionAccess) {
     return (
       <main className="settings-page">
         <section className="settings-card">
@@ -4443,6 +4457,10 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
 
   async function approveSelectedDraft() {
     if (!selectedDraft) return;
+    if (!canPublishOwnProblem) {
+      setDraftSaveMessage(localeText(locale, { zh: "当前账号没有发布题目的权限。", en: "This account does not have permission to publish problems." }));
+      return;
+    }
     if (isDraftEditDirty(selectedDraft, draftEdit)) {
       setDraftSaveMessage(localeText(locale, { zh: "请先保存并重新校验当前更改，再批准发布。", en: "Save and revalidate the current edits before approving." }));
       return;
@@ -4884,13 +4902,17 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
         <h1>{text.title}</h1>
         <p className="muted">{text.copy}</p>
         <nav className="admin-section-tabs segmented" aria-label={text.title}>
-          <button type="button" className={adminSection === "agent" ? "active" : ""} aria-pressed={adminSection === "agent"} onClick={() => setAdminSection("agent")}>{text.adminAgentSection}</button>
+          {canCreateOwnProblem ? (
+            <button type="button" className={adminSection === "agent" ? "active" : ""} aria-pressed={adminSection === "agent"} onClick={() => setAdminSection("agent")}>{text.adminAgentSection}</button>
+          ) : null}
           {canManageUsers ? (
             <button type="button" className={adminSection === "users" ? "active" : ""} aria-pressed={adminSection === "users"} onClick={() => setAdminSection("users")}>{text.adminUsersSection}</button>
           ) : null}
-          <button type="button" className={adminSection === "problems" ? "active" : ""} aria-pressed={adminSection === "problems"} onClick={() => setAdminSection("problems")}>{text.adminProblemsSection}</button>
+          {canUpdateOwnProblem ? (
+            <button type="button" className={adminSection === "problems" ? "active" : ""} aria-pressed={adminSection === "problems"} onClick={() => setAdminSection("problems")}>{text.adminProblemsSection}</button>
+          ) : null}
         </nav>
-        {adminSection === "agent" ? <section className="admin-panel problem-agent-panel">
+        {adminSection === "agent" && canCreateOwnProblem ? <section className="admin-panel problem-agent-panel">
           <div>
             <h2>{text.problemAgent}</h2>
             <p className="muted">{text.agentNotice}</p>
@@ -5166,7 +5188,14 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
                                 </select>
                               </label>
                               <label>{text.officialExplanationLabel}<textarea value={solution.explanation} disabled={draftEditLocked} onChange={(event) => updateDraftSolution(index, { explanation: event.target.value })} /></label>
-                              <label>{draftEdit.mode === "acm" ? text.acmOfficialCodeLabel : text.functionOfficialCodeLabel}<textarea value={solution.code} disabled={draftEditLocked} onChange={(event) => updateDraftSolution(index, { code: event.target.value })} /></label>
+                              {draftEdit.mode === "both" ? (
+                                <>
+                                  <label>{text.functionOfficialCodeLabel}<textarea value={solution.function_code ?? solution.code} disabled={draftEditLocked} onChange={(event) => updateDraftSolution(index, { code: event.target.value, function_code: event.target.value })} /></label>
+                                  <label>{text.acmOfficialCodeLabel}<textarea value={solution.acm_code ?? ""} disabled={draftEditLocked} onChange={(event) => updateDraftSolution(index, { acm_code: event.target.value })} /></label>
+                                </>
+                              ) : (
+                                <label>{draftEdit.mode === "acm" ? text.acmOfficialCodeLabel : text.functionOfficialCodeLabel}<textarea value={solution.code} disabled={draftEditLocked} onChange={(event) => updateDraftSolution(index, { code: event.target.value, acm_code: null, function_code: null })} /></label>
+                              )}
                             </div>
                             <div className="agent-actions">
                               <button
@@ -5218,7 +5247,14 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
                   <div className="agent-actions">
                     <button className="primary" disabled={draftEditLocked || !draftEdit} onClick={saveSelectedDraftEdit}>{draftSaving ? text.loading : text.revalidateDraft}</button>
                     <button disabled={draftSaving || !draftHasUnsavedChanges} onClick={() => selectedDraft && setDraftEdit(draftEditFromDraft(selectedDraft))}>{text.resetDraftEdit}</button>
-                    <button className="primary" disabled={draftSaving || selectedDraft.status !== "validated" || draftHasUnsavedChanges} onClick={approveSelectedDraft}>{text.approveDraft}</button>
+                    <button
+                      className="primary"
+                      disabled={draftSaving || !canPublishOwnProblem || selectedDraft.status !== "validated" || draftHasUnsavedChanges}
+                      title={!canPublishOwnProblem ? localeText(locale, { zh: "当前账号没有发布题目的权限。", en: "This account does not have permission to publish problems." }) : undefined}
+                      onClick={approveSelectedDraft}
+                    >
+                      {text.approveDraft}
+                    </button>
                     <button disabled={draftEditLocked || selectedDraft.status === "rejected"} onClick={rejectSelectedDraft}>{text.rejectDraft}</button>
                   </div>
                 </>
@@ -5465,7 +5501,7 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
             ) : <p className="muted">{text.noUserManagePermission}</p>}
           </section>
         ) : null}
-        {adminSection === "problems" ? (
+        {adminSection === "problems" && canUpdateOwnProblem ? (
           <section className="admin-panel admin-section-panel">
             <div className="admin-panel-header">
               <h2>{text.problems}</h2>

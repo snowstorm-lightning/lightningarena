@@ -318,6 +318,8 @@ def create_agent_run_message(
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
     except LookupError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
@@ -363,6 +365,8 @@ def retry_agent_run(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=_agent_failure_detail(exc)) from exc
     except LookupError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
@@ -992,15 +996,21 @@ def _draft_list_item(draft: ProblemDraft) -> ProblemDraftListItem:
 def _draft_solutions(draft: ProblemDraft) -> list[dict]:
     raw = load_json(getattr(draft, "official_solutions_json", None), [])
     if isinstance(raw, list) and raw:
-        return [
-            {
+        solutions = []
+        for solution in raw:
+            if not isinstance(solution, dict):
+                continue
+            item = {
                 "language": str(solution.get("language") or "python"),
                 "code": str(solution.get("code") or ""),
                 "explanation": str(solution.get("explanation") or ""),
             }
-            for solution in raw
-            if isinstance(solution, dict)
-        ]
+            if solution.get("acm_code") is not None:
+                item["acm_code"] = str(solution.get("acm_code") or "")
+            if solution.get("function_code") is not None:
+                item["function_code"] = str(solution.get("function_code") or "")
+            solutions.append(item)
+        return solutions
     return [
         {
             "language": str(draft.official_solution_language or "python"),

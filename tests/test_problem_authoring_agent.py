@@ -27,10 +27,13 @@ from backend.api.admin import (
     upsert_solution,
 )
 from backend.api.admin_agent import (
+    create_agent_run_message,
     create_problem_draft,
     create_problem_import,
+    get_problem_draft,
     list_agent_runs,
     list_agent_sessions,
+    retry_agent_run,
     stream_agent_run_events,
 )
 from backend.core.config import settings
@@ -54,6 +57,8 @@ from backend.models import (
     TestCaseResult as CaseResultModel,
 )
 from backend.schemas.problem_authoring import (
+    AgentRunMessageRequest,
+    AgentRunRetryRequest,
     AuthoredOfficialSolution,
     ProblemAuthoringRequest,
     ProblemDraftUpdate,
@@ -773,6 +778,17 @@ def admin_user() -> User:
     return User(id=uuid.uuid4(), username="admin", email="admin@example.com", password_hash="x", role="admin")
 
 
+def content_admin_user(username: str = "content-admin") -> User:
+    return User(
+        id=uuid.uuid4(),
+        username=username,
+        email=f"{username}@example.com",
+        password_hash="x",
+        role="content_admin",
+        content_admin_permissions=["problem:create_own", "problem:update_own", "problem:publish_own"],
+    )
+
+
 def test_require_admin_rejects_non_admin_user():
     user = User(id=uuid.uuid4(), username="user", email="user@example.com", password_hash="x", role="user")
 
@@ -1274,6 +1290,66 @@ async def test_agent_run_events_streams_snapshot_and_terminal_status(monkeypatch
     assert '"status": "succeeded"' in body
 
 
+def test_agent_run_follow_up_rejects_non_owner_content_admin():
+    db = FakeSession()
+    owner = content_admin_user("owner")
+    intruder = content_admin_user("intruder")
+    run = AgentRun(
+        id=uuid.uuid4(),
+        run_type="problem_import",
+        status="failed",
+        input_json=json.dumps({"raw_material": "Private imported statement.", "mode": "acm"}),
+        output_json="{}",
+        error_message="failed",
+        model_profile="default",
+        locale="zh",
+        created_by=owner.id,
+        finished_at=utc_now(),
+    )
+    db.add(run)
+
+    with pytest.raises(HTTPException) as exc_info:
+        create_agent_run_message(
+            str(run.id),
+            AgentRunMessageRequest(message="What happened?", locale="zh", model_profile="default"),
+            db,
+            intruder,
+        )
+
+    assert exc_info.value.status_code == 403
+    assert db.data[AgentStep] == []
+
+
+def test_agent_run_retry_rejects_non_owner_content_admin():
+    db = FakeSession()
+    owner = content_admin_user("owner")
+    intruder = content_admin_user("intruder")
+    parent = AgentRun(
+        id=uuid.uuid4(),
+        run_type="problem_authoring",
+        status="failed",
+        input_json=json.dumps(request_payload().model_dump()),
+        output_json="{}",
+        error_message="failed",
+        model_profile="default",
+        locale="en",
+        created_by=owner.id,
+        finished_at=utc_now(),
+    )
+    db.add(parent)
+
+    with pytest.raises(HTTPException) as exc_info:
+        retry_agent_run(
+            str(parent.id),
+            AgentRunRetryRequest(message="Retry with clearer samples.", locale="en", model_profile="default"),
+            db,
+            intruder,
+        )
+
+    assert exc_info.value.status_code == 403
+    assert len(db.data[AgentRun]) == 1
+
+
 def test_agent_sessions_group_retry_runs_for_same_import():
     db = FakeSession()
     user = admin_user()
@@ -1412,6 +1488,49 @@ def test_create_and_approve_draft_with_multiple_official_solution_languages():
     assert {solution.language for solution in db.data[Solution]} == {"python", "cpp", "java"}
     report = json.loads(draft.validation_report_json)
     assert {result["solution_language"] for result in report["case_results"]} == {"python", "cpp", "java"}
+
+
+def test_problem_draft_response_preserves_dual_mode_solution_code_variants():
+    db = FakeSession()
+    user = admin_user()
+    draft = ProblemDraft(
+        id=uuid.uuid4(),
+        title="Dual Echo",
+        slug="dual-echo",
+        description="Return the input value.",
+        difficulty="easy",
+        tags="[]",
+        mode="both",
+        input_format="One value.",
+        output_format="Same value.",
+        function_signature="def echo_value(value: int) -> int:",
+        time_limit=1000,
+        memory_limit=256,
+        official_solution_language="python",
+        official_solution_code="def echo_value(value: int) -> int:\n    return value\n",
+        official_solution_explanation="Return the argument.",
+        official_solutions_json=json.dumps(
+            [
+                {
+                    "language": "python",
+                    "code": "def echo_value(value: int) -> int:\n    return value\n",
+                    "explanation": "Return the argument.",
+                    "acm_code": "import sys\nprint(sys.stdin.read().strip())\n",
+                    "function_code": "def echo_value(value: int) -> int:\n    return value\n",
+                }
+            ]
+        ),
+        testcases_json="[]",
+        validation_report_json="{}",
+        status="validated",
+        created_by=user.id,
+    )
+    db.add(draft)
+
+    response = get_problem_draft(str(draft.id), db, user)
+
+    assert response.official_solutions[0].acm_code == "import sys\nprint(sys.stdin.read().strip())\n"
+    assert response.official_solutions[0].function_code == "def echo_value(value: int) -> int:\n    return value\n"
 
 
 def test_create_draft_requires_requested_official_solution_languages():
@@ -1911,6 +2030,35 @@ def test_validation_repair_prompt_omits_hidden_testcase_content():
     assert "SECRET_EXPECTED_OUTPUT" not in run.output_json
 
 
+def test_validation_repair_prompt_redacts_short_hidden_testcase_values():
+    payload = json.loads(authored_payload())
+    payload["hidden_testcases"][0]["input"] = "xy"
+    payload["hidden_testcases"][0]["output"] = "zz"
+    payload["hint"] = "Do not rely on xy."
+    payload["validation_notes"] = "The hidden output zz catches hard-coded answers."
+    payload["official_solutions"] = [
+        {
+            "language": "python",
+            "code": "import sys\n# xy\nprint(sys.stdin.read().strip())\n",
+            "explanation": "Avoid zz in hard-coded outputs.",
+        }
+    ]
+    provider = SequenceProvider([json.dumps(payload)] * 3)
+    db = FakeSession()
+    service = ProblemAuthoringAgentService(
+        db,
+        provider=provider,
+        validator=ProblemDraftValidationAdapter(SecretFailingExecutor()),
+    )
+
+    draft, _run = service.create_draft(request_payload(), admin_user())
+
+    assert draft.status == "validation_failed"
+    prompts = "\n".join(user_prompt for _system_prompt, user_prompt in provider.calls)
+    assert "xy" not in prompts
+    assert "zz" not in prompts
+
+
 def test_generate_draft_solution_uses_public_context_and_redacts_hidden_content():
     db = FakeSession()
     create_service = ProblemAuthoringAgentService(
@@ -1955,6 +2103,48 @@ def test_generate_draft_solution_uses_public_context_and_redacts_hidden_content(
     assert "SECRET_EXPECTED_OUTPUT" not in prompts
     assert '"public_sample_testcases"' in prompts
     assert db.data[AgentRun][-1].run_type == "problem_authoring_solution"
+
+
+def test_generate_draft_solution_redacts_short_hidden_values_from_context():
+    db = FakeSession()
+    create_service = ProblemAuthoringAgentService(
+        db,
+        provider=FakeProvider(authored_payload(public_count=1, hidden_count=1)),
+        validator=ProblemDraftValidationAdapter(EchoExecutor()),
+    )
+    draft, _run = create_service.create_draft(request_payload(), admin_user())
+    testcases = load_json(draft.testcases_json, [])
+    testcases[1]["input"] = "xy"
+    testcases[1]["output"] = "zz"
+    draft.testcases_json = json.dumps(testcases)
+    draft.hint = "Do not mention xy."
+    draft.official_solutions_json = json.dumps(
+        [
+            {
+                "language": "python",
+                "code": "import sys\n# xy\nprint(sys.stdin.read().strip())\n",
+                "explanation": "Avoid hard-coding zz.",
+            }
+        ]
+    )
+    provider = SequenceProvider(
+        [
+            json.dumps(
+                {
+                    "language": "cpp",
+                    "code": "#include <bits/stdc++.h>\nusing namespace std;\nint main(){string s; getline(cin,s); cout<<s;}\n",
+                    "explanation": "Read one line and print it.",
+                }
+            )
+        ]
+    )
+    solution_service = ProblemAuthoringAgentService(db, provider=provider)
+
+    solution_service.generate_solution_for_draft(str(draft.id), "cpp", "default", "en", admin_user())
+
+    prompts = "\n".join(user_prompt for _system_prompt, user_prompt in provider.calls)
+    assert "xy" not in prompts
+    assert "zz" not in prompts
 
 
 def test_admin_can_manage_problem_testcases_with_hidden_content():
@@ -2364,3 +2554,84 @@ def test_admin_problem_solution_generation_context_redacts_hidden_content(monkey
     assert "SECRET_EXPECTED_OUTPUT" not in serialized_context
     assert captured["context"]["hidden_testcase_count"] == 1
     assert captured["context"]["public_sample_testcases"][0]["input"] == "1"
+
+
+def test_admin_problem_solution_generation_context_redacts_short_hidden_values(monkeypatch):
+    captured: dict[str, Any] = {}
+
+    class FakeSolutionService:
+        def __init__(self, db):
+            self.db = db
+
+        def generate_solution_from_context(self, context, language, model_profile):
+            captured["context"] = context
+            return AuthoredOfficialSolution(
+                language=language,
+                code="def solve(value: int) -> int:\n    return value\n",
+                explanation="Return the argument.",
+            )
+
+    monkeypatch.setattr("backend.api.admin.ProblemAuthoringAgentService", FakeSolutionService)
+    db = FakeSession()
+    user = admin_user()
+    problem = Problem(
+        id=uuid.uuid4(),
+        title="Short Secret",
+        slug="short-secret",
+        description="Visible statement.",
+        difficulty=Difficulty.EASY,
+        mode="both",
+        input_format="JSON value.",
+        output_format="Returned value.",
+        function_signature="def solve(value: int) -> int:",
+        hint="Do not mention xy.",
+    )
+    public_case = OJTestCase(
+        id=uuid.uuid4(),
+        problem_id=problem.id,
+        input="1",
+        output="1",
+        is_hidden=False,
+        is_sample=True,
+        score=10,
+        order=1,
+    )
+    hidden_case = OJTestCase(
+        id=uuid.uuid4(),
+        problem_id=problem.id,
+        input="xy",
+        output="zz",
+        is_hidden=True,
+        is_sample=False,
+        score=10,
+        order=2,
+    )
+    solution = Solution(
+        id=uuid.uuid4(),
+        problem_id=problem.id,
+        language="python",
+        code="# xy\n"
+        "def solve(value: int) -> int:\n"
+        "    return value\n",
+        explanation="Avoid zz.",
+        is_official=True,
+    )
+    problem.testcases = [public_case, hidden_case]
+    problem.solutions = [solution]
+    for item in [problem, public_case, hidden_case, solution]:
+        db.add(item)
+
+    generate_solution(
+        str(problem.id),
+        AdminSolutionGenerateRequest(
+            language="cpp",
+            locale="zh",
+            model_profile="default",
+        ),
+        db,
+        user,
+    )
+
+    serialized_context = json.dumps(captured["context"], ensure_ascii=False)
+    assert "xy" not in serialized_context
+    assert "zz" not in serialized_context

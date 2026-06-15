@@ -21,6 +21,14 @@ RESULT_TO_VERDICT = {
     SubmissionResult.SE: "system_error",
 }
 
+HIDDEN_FAILURE_ERROR_MESSAGES = {
+    "ce": "Compilation error on a hidden testcase.",
+    "re": "Runtime error on a hidden testcase.",
+    "tle": "Time limit exceeded on a hidden testcase.",
+    "mle": "Memory limit exceeded on a hidden testcase.",
+    "se": "System error on a hidden testcase.",
+}
+
 
 class AIService:
     def __init__(self, db: Session, provider: BaseAIProvider | None = None, model_profile: str | None = None):
@@ -127,7 +135,7 @@ class AIService:
             "submission_status": submission.status.value,
             "submission_result": submission.result.value if submission.result else None,
             "verdict": RESULT_TO_VERDICT.get(submission.result, "unknown") if submission.result else "unknown",
-            "compile_or_runtime_error": submission.error_message,
+            "compile_or_runtime_error": self._safe_submission_error_message(submission, hidden_failed),
             "public_testcase_results": public_results,
             "hidden_failure_notice": (
                 "Hidden testcase failed. Hidden input, expected output, and actual output are not available."
@@ -135,6 +143,14 @@ class AIService:
                 else None
             ),
         }
+
+    def _safe_submission_error_message(self, submission: Submission, hidden_failed: bool) -> str | None:
+        if not submission.error_message:
+            return None
+        if not hidden_failed:
+            return submission.error_message
+        result_value = submission.result.value if hasattr(submission.result, "value") else str(submission.result or "")
+        return HIDDEN_FAILURE_ERROR_MESSAGES.get(result_value.lower(), "Hidden testcase failed.")
 
     def _problem_context(self, problem: Problem) -> dict[str, Any]:
         return {

@@ -9,7 +9,7 @@
 
 - 本机：在仓库根目录把 `.env.example` 复制成 `.env`。
 - 服务器：把 `.env.prod.example` 复制到 `/opt/projects/fastoj/.env`，再填真实生产值。
-- 不要提交 `.env`；仓库已经忽略 `.env` 和 `.env.*`。
+- 不要提交真实 `.env`；仓库已经忽略 `.env` 和 `.env.*`，但保留安全模板 `.env.example` 和 `.env.prod.example`。
 - 常规“本机 + 一台服务器”流程不需要 `.env.dev`。只有你需要在同一台机器上频繁切换多套本地环境时，才考虑额外的 `.env.dev`。
 
 ## 本机运行

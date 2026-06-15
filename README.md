@@ -549,7 +549,8 @@ References: [Qwen GGUF quickstart](https://huggingface.co/Qwen/Qwen2.5-Coder-7B-
 [llama-server docs](https://www.mintlify.com/ggml-org/llama.cpp/inference/server).
 
 Real secrets belong in `.env` or deployment environment variables. The repository
-ignores `.env` and `.env.*`; `.env.example` contains safe placeholders only.
+ignores `.env` and `.env.*`, with explicit exceptions for the safe placeholder
+templates `.env.example` and `.env.prod.example`.
 
 ## CI/CD Deployment
 

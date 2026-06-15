@@ -955,6 +955,14 @@ export function getProblemMode(problem?: AnyProblem | null) {
   };
 }
 
+export type ProblemModeInfo = ReturnType<typeof getProblemMode>;
+
+export function nextSupportedJudgeMode(currentMode: JudgeMode, modeInfo: ProblemModeInfo): JudgeMode {
+  if (currentMode === "function" && modeInfo.supportsFunction) return currentMode;
+  if (currentMode === "acm" && modeInfo.supportsAcm) return currentMode;
+  return modeInfo.defaultMode;
+}
+
 function sampleComment(problem: AnyProblem | null | undefined, language: string, locale: Locale): string {
   const sample = problem?.sample_testcases?.[0];
   if (!sample) return "";

@@ -521,8 +521,8 @@ PowerShell：
 [llama.cpp releases](https://github.com/ggml-org/llama.cpp/releases) 和
 [llama-server 文档](https://www.mintlify.com/ggml-org/llama.cpp/inference/server)。
 
-真实密钥放在 `.env` 或部署环境变量中。仓库已经忽略 `.env` 和 `.env.*`；
-`.env.example` 只保留安全占位值。
+真实密钥放在 `.env` 或部署环境变量中。仓库已经忽略 `.env` 和 `.env.*`，
+但显式保留安全占位模板 `.env.example` 和 `.env.prod.example`。
 
 ## CI/CD 部署
 

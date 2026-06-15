@@ -50,6 +50,56 @@ def test_judge_task_does_not_store_hidden_actual_output(monkeypatch):
     assert stored_result.actual_output is None
 
 
+def test_hidden_failure_does_not_return_executor_error_detail(monkeypatch):
+    problem = SimpleNamespace(
+        id="p1",
+        time_limit=1000,
+        memory_limit=256,
+        difficulty=Difficulty.EASY,
+    )
+    hidden_case = SimpleNamespace(
+        id="tc-hidden",
+        input="SECRET_HIDDEN_INPUT",
+        output="SECRET_EXPECTED_OUTPUT",
+        is_hidden=True,
+        score=10,
+    )
+    db = MagicMock()
+    db.query.return_value.filter.return_value.first.return_value = problem
+    db.query.return_value.filter.return_value.order_by.return_value.all.return_value = []
+    monkeypatch.setattr(
+        "backend.worker.tasks.judge_task.ProblemService.get_all_testcases",
+        lambda self, problem_id: [hidden_case],
+    )
+    monkeypatch.setattr(
+        "backend.services.queue_service.queue_service.publish_status",
+        lambda *args, **kwargs: None,
+    )
+    task = JudgeTask()
+    task.executor = SimpleNamespace(
+        execute=lambda **kwargs: {
+            "status": "re",
+            "output": "SECRET_ACTUAL_OUTPUT",
+            "error_message": "SECRET_HIDDEN_INPUT SECRET_EXPECTED_OUTPUT SECRET_ACTUAL_OUTPUT",
+            "execute_time": 1,
+            "memory_used": 1,
+        }
+    )
+
+    result = task.execute("s1", "p1", "print(1)", "python", True, db)
+
+    stored_result = db.add.call_args.args[0]
+    serialized_result = str(result)
+    assert result["result"] == SubmissionResult.RE
+    assert result["error_message"] == "Runtime error on a hidden testcase."
+    assert stored_result.input is None
+    assert stored_result.expected_output is None
+    assert stored_result.actual_output is None
+    assert "SECRET_HIDDEN_INPUT" not in serialized_result
+    assert "SECRET_EXPECTED_OUTPUT" not in serialized_result
+    assert "SECRET_ACTUAL_OUTPUT" not in serialized_result
+
+
 def test_hidden_progress_event_does_not_expose_case_metadata(monkeypatch):
     problem = SimpleNamespace(
         id="p1",

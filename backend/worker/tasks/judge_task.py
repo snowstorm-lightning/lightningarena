@@ -211,6 +211,9 @@ class JudgeTask:
                     if not _outputs_match(actual_output, expected_output):
                         result["status"] = "wa"
 
+                if testcase.is_hidden and result.get("status") != "ac":
+                    result = self._hidden_safe_result(result)
+
                 # Store testcase result
                 testcase_result = TestCaseResult(
                     id=uuid.uuid4(),
@@ -482,6 +485,13 @@ class JudgeTask:
             memory_limit=memory_limit,
         )
 
+    def _hidden_safe_result(self, result: dict[str, Any]) -> dict[str, Any]:
+        safe = dict(result)
+        status = str(safe.get("status") or "wa").lower()
+        safe["output"] = None
+        safe["error_message"] = _hidden_failure_error_message(status)
+        return safe
+
 
 def _function_name_from_signature(function_signature: str) -> str | None:
     match = re.search(r"def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(", function_signature)
@@ -515,3 +525,15 @@ def _json_value(value: str) -> tuple[bool, Any]:
         return True, json.loads(value)
     except json.JSONDecodeError:
         return False, None
+
+
+def _hidden_failure_error_message(status: str) -> str | None:
+    status_value = str(status or "wa").lower()
+    messages = {
+        "ce": "Compilation error on a hidden testcase.",
+        "re": "Runtime error on a hidden testcase.",
+        "tle": "Time limit exceeded on a hidden testcase.",
+        "mle": "Memory limit exceeded on a hidden testcase.",
+        "se": "System error on a hidden testcase.",
+    }
+    return messages.get(status_value)

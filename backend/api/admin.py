@@ -814,7 +814,7 @@ def _solution_generation_context(problem: Problem, payload: AdminSolutionGenerat
         for testcase in ordered_testcases
         if testcase.is_hidden
         for value in (testcase.input, testcase.output)
-        if value is not None and len(str(value).strip()) >= 8
+        if value is not None and str(value).strip()
     ]
 
     def redact(value: Any) -> str | None:

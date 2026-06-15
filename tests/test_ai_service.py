@@ -301,7 +301,7 @@ def test_explain_context_does_not_include_hidden_case_details():
         code="print('x')",
         status=SubmissionStatus.FINISHED,
         result=SubmissionResult.WA,
-        error_message=None,
+        error_message="SECRET_INPUT SECRET_EXPECTED SECRET_ACTUAL",
         testcase_results=[public, hidden],
     )
 

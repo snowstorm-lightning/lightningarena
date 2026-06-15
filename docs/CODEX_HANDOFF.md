@@ -1,10 +1,21 @@
 # Codex Handoff
 
-Updated: 2026-06-11
+Updated: 2026-06-15
 
 ## Current Goal
 
 Upgrade the current FastAPI + PostgreSQL + Redis + Docker Worker + static frontend FastOJ prototype into an AI-explainable interview training OJ platform. The target includes AI explanation/review/hints, hidden-test isolation, Redis Streams worker flow, WebSocket-first judge status, Docker sandbox hardening, Vite + React + TypeScript frontend, tests, Docker verification, and README updates.
+
+## 2026-06-15 Logic Audit, Hidden-Case Hardening, And Admin UI Fixes
+
+- Hidden testcase isolation was tightened in the judge path and read paths. `JudgeTask` now strips output and replaces hidden-case executor errors with generic verdict text before returning/storing summaries; `SubmissionService` and AI explanation context generation also sanitize historical submission-level `error_message` when hidden cases failed.
+- Authoring and admin AI contexts now redact all non-empty hidden input/output values, including short secrets. The old 8-character threshold was removed from authoring repair, draft solution generation, and published-problem solution generation contexts.
+- Problem Agent run follow-up chat and retry now enforce run ownership at the service layer. Content admins still see their own runs, but acting on another author's run returns 403 through the admin-agent API.
+- Dual-mode draft solution handling now preserves separate `function_code` and `acm_code` fields in draft responses and the admin editor. The payload only sends per-mode code fields for `both` mode, so single-mode drafts do not carry stale variants forward.
+- The workbench keeps an explicit ACM/function selection when the loaded problem still supports that mode. Admin navigation and draft approval buttons now reflect the user's actual content permissions, including a publish-permission guard before approving validated drafts.
+- LocalStorage corruption in cached AI explanations no longer breaks retrieval; invalid cache entries are removed and treated as a miss.
+- README, README.zh-CN, `docs/DEPLOYMENT.md`, and `docs/ACCEPTANCE_HARNESS.md` were refreshed for ignored `.env.*` files and the current Compose API port `127.0.0.1:8010`.
+- Verification passed: `uv run ruff check .`; `uv run pytest` (260 passed, 2 existing FastAPI `regex` warnings); `cd frontend && npm run build` (existing Vite large chunk warnings); `cd frontend && npm test` (11 files / 52 tests).
 
 ## 2026-06-11 Library Default, Auth Refresh, And Dev Proxy
 

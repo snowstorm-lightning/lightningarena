@@ -25,14 +25,14 @@ docker compose ps
 Then check:
 
 ```text
-GET http://127.0.0.1:8000/api/v1/health
+GET http://127.0.0.1:8010/api/v1/health
 ```
 
 Expected result: HTTP 200 with a healthy status.
 
 ## Browser Smoke Matrix
 
-Use the in-app browser or an equivalent local browser against `http://127.0.0.1:8000`.
+Use the in-app browser or an equivalent local browser against `http://127.0.0.1:8010`.
 
 ### Anonymous And Auth
 

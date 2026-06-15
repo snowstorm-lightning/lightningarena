@@ -20,6 +20,13 @@ from backend.services.queue_service import queue_service
 logger = logging.getLogger(__name__)
 
 JUDGE_SERVICE_UNAVAILABLE_MESSAGE = "Judge service unavailable"
+HIDDEN_FAILURE_ERROR_MESSAGES = {
+    "ce": "Compilation error on a hidden testcase.",
+    "re": "Runtime error on a hidden testcase.",
+    "tle": "Time limit exceeded on a hidden testcase.",
+    "mle": "Memory limit exceeded on a hidden testcase.",
+    "se": "System error on a hidden testcase.",
+}
 
 
 class JudgeServiceUnavailableError(RuntimeError):
@@ -374,7 +381,7 @@ class SubmissionService:
             language=submission.language,  # type: ignore[arg-type]
             status=submission.status.value,
             result=submission.result.value if submission.result else None,
-            error_message=submission.error_message,  # type: ignore[arg-type]
+            error_message=self._safe_submission_error_message(submission),  # type: ignore[arg-type]
             execute_time=submission.execute_time,  # type: ignore[arg-type]
             memory_used=submission.memory_used,  # type: ignore[arg-type]
             score=submission.score,  # type: ignore[arg-type]
@@ -395,3 +402,15 @@ class SubmissionService:
                 for r in sorted(submission.testcase_results, key=lambda item: item.created_at or datetime.min)
             ],
         )
+
+    def _safe_submission_error_message(self, submission: Submission) -> str | None:
+        if not submission.error_message:
+            return None
+        hidden_failed = any(
+            result.is_hidden and result.status != SubmissionResult.AC
+            for result in getattr(submission, "testcase_results", [])
+        )
+        if not hidden_failed:
+            return submission.error_message  # type: ignore[return-value]
+        result_value = submission.result.value if hasattr(submission.result, "value") else str(submission.result or "")
+        return HIDDEN_FAILURE_ERROR_MESSAGES.get(result_value.lower(), "Hidden testcase failed.")

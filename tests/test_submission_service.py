@@ -1,3 +1,5 @@
+import uuid
+from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -130,3 +132,43 @@ def test_regular_user_cannot_submit_private_problem():
             user_id="u1",
             is_admin=False,
         )
+
+
+def test_submission_detail_sanitizes_hidden_failure_error_message():
+    service = SubmissionService(db=SimpleNamespace())
+    hidden_result = SimpleNamespace(
+        id=uuid.uuid4(),
+        testcase_id=uuid.uuid4(),
+        status=SubmissionResult.RE,
+        input=None,
+        expected_output=None,
+        actual_output=None,
+        execute_time=1,
+        memory_used=1,
+        is_hidden=True,
+        created_at=None,
+    )
+    submission = SimpleNamespace(
+        id=uuid.uuid4(),
+        problem_id=uuid.uuid4(),
+        user_id=uuid.uuid4(),
+        code="print(1)",
+        language="python",
+        status=SubmissionStatus.FINISHED,
+        result=SubmissionResult.RE,
+        error_message="SECRET_HIDDEN_INPUT SECRET_EXPECTED_OUTPUT SECRET_ACTUAL_OUTPUT",
+        execute_time=1,
+        memory_used=1,
+        score=0,
+        created_at=datetime(2026, 1, 1),
+        finished_at=datetime(2026, 1, 1),
+        testcase_results=[hidden_result],
+    )
+
+    detail = service._to_detail(submission)
+
+    assert detail.error_message == "Runtime error on a hidden testcase."
+    serialized = str(detail.model_dump())
+    assert "SECRET_HIDDEN_INPUT" not in serialized
+    assert "SECRET_EXPECTED_OUTPUT" not in serialized
+    assert "SECRET_ACTUAL_OUTPUT" not in serialized

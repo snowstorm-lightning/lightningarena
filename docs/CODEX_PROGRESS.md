@@ -1,5 +1,15 @@
 # Codex Progress
 
+## 2026-06-15 Logic Audit, Hidden-Case Hardening, And Admin UI Fixes
+
+- [x] Hardened hidden-testcase isolation across judge execution, submission detail responses, AI explain contexts, admin solution-generation contexts, and authoring repair prompts. Hidden failures now return generic status text and redact even short hidden input/output values instead of only values with 8+ characters.
+- [x] Added service-layer ownership checks for Problem Agent run follow-up chat and retry operations, returning 403 when a content admin tries to act on another author's run.
+- [x] Preserved dual-mode draft official solution variants end to end: draft responses keep `function_code`/`acm_code`, and the admin editor now shows separate function and ACM code fields for `both` mode instead of overwriting one with the other.
+- [x] Fixed workbench judge-mode persistence so reloading a dual-mode problem no longer resets an explicit ACM selection back to function mode when ACM is still supported.
+- [x] Tightened frontend admin navigation and publish actions around actual content permissions, and made corrupt cached AI explanations self-heal by dropping invalid localStorage entries.
+- [x] Updated README, Chinese README, deployment docs, and the acceptance harness doc for `.env.*` ignore wording and the current local API port `127.0.0.1:8010`.
+- [x] Verification passed: `uv run ruff check .`; `uv run pytest` (260 passed, 2 existing FastAPI `regex` warnings); `cd frontend && npm run build` (existing Vite large chunk warnings); `cd frontend && npm test` (11 files / 52 tests).
+
 ## 2026-06-11 Library Default, Auth Refresh, And Dev Proxy
 
 - [x] Changed the problem library default layout to list view and added a one-time localStorage default-version marker so browsers that had only inherited the old card default migrate to list.

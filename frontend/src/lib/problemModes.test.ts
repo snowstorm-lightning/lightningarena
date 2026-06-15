@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildStarter, getProblemMode, isLikelyStaleAcmDraft } from "./problemModes";
+import { buildStarter, getProblemMode, isLikelyStaleAcmDraft, nextSupportedJudgeMode } from "./problemModes";
 
 const twoSum = {
   id: "1",
@@ -140,6 +140,30 @@ describe("problem mode metadata", () => {
     expect(mode.supportsAcm).toBe(true);
     expect(mode.functionSpec?.dynamic).toBe(true);
     expect(buildStarter(generated, "python", "function")).toContain("def echo_value");
+  });
+
+  it("keeps an explicitly selected ACM mode when a dual-mode detail response reloads", () => {
+    const generated = {
+      ...twoSum,
+      slug: "agent-dual-echo",
+      mode: "both",
+      function_signature: "def echo_value(value: int) -> int",
+      sample_testcases: [{ input: "1", output: "1", acm_input: "1", acm_output: "1" }],
+    };
+
+    expect(nextSupportedJudgeMode("acm", getProblemMode(generated))).toBe("acm");
+    expect(nextSupportedJudgeMode("function", getProblemMode(generated))).toBe("function");
+  });
+
+  it("falls back only when the current judge mode is no longer supported", () => {
+    const generated = {
+      ...twoSum,
+      slug: "agent-function-only",
+      mode: "function",
+      function_signature: "def echo_value(value: int) -> int",
+    };
+
+    expect(nextSupportedJudgeMode("acm", getProblemMode(generated))).toBe("function");
   });
 
   it("keeps dual-mode list items ACM capable before detail samples are loaded", () => {
