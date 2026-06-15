@@ -2,7 +2,15 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { DraftSourceSummary, draftEditFromDraft, draftEditPayload, getAdminText, ProblemImportForm } from "./main";
+import {
+  DraftSourceSummary,
+  draftEditFromDraft,
+  draftEditPayload,
+  draftEditWithMode,
+  draftSolutionWithGeneratedCode,
+  getAdminText,
+  ProblemImportForm,
+} from "./main";
 import type { AIProfile, ProblemDraft } from "./lib/api";
 
 const profiles: AIProfile[] = [
@@ -93,8 +101,8 @@ describe("problem import admin UI", () => {
     expect(screen.getByText("导入")).toBeInTheDocument();
     expect(screen.getByText(/https:\/\/example\.com\/problem/)).toBeInTheDocument();
     expect(screen.getByText(/原始材料长度: 9/)).toBeInTheDocument();
-    expect(screen.getByText("原始材料预览")).toBeInTheDocument();
-    expect(screen.getByText("原始题面和样例材料")).toBeInTheDocument();
+    expect(screen.queryByText("原始材料预览")).not.toBeInTheDocument();
+    expect(screen.queryByText("原始题面和样例材料")).not.toBeInTheDocument();
   });
 
   it("saves dual-mode draft edits to the per-mode solution code fields", () => {
@@ -157,5 +165,134 @@ describe("problem import admin UI", () => {
 
     expect(payload.official_solutions?.[0]).not.toHaveProperty("function_code");
     expect(payload.official_solutions?.[0]).not.toHaveProperty("acm_code");
+  });
+
+  it("preserves ACM code when AI fills a dual-mode function solution", () => {
+    const next = draftSolutionWithGeneratedCode(
+      "both",
+      {
+        language: "python",
+        code: "def echo(value):\n    return value\n",
+        explanation: "Old explanation.",
+        function_code: "def echo(value):\n    return value\n",
+        acm_code: "import sys\nprint(sys.stdin.read().strip())\n",
+      },
+      {
+        language: "python",
+        code: "def echo(value):\n    return value + 1\n",
+        explanation: "Updated function solution.",
+      },
+    );
+
+    expect(next.code).toBe("def echo(value):\n    return value + 1\n");
+    expect(next.function_code).toBe("def echo(value):\n    return value + 1\n");
+    expect(next.acm_code).toBe("import sys\nprint(sys.stdin.read().strip())\n");
+  });
+
+  it("uses ACM code as primary code when a dual-mode draft switches to ACM-only", () => {
+    const draft = {
+      id: "draft-1",
+      title: "Dual Echo",
+      slug: "dual-echo",
+      description: "Return the input.",
+      difficulty: "easy",
+      tags: ["io"],
+      mode: "both",
+      status: "validated",
+      official_solutions: [{
+        language: "python",
+        code: "def echo(value):\n    return value\n",
+        explanation: "Return the argument.",
+        function_code: "def echo(value):\n    return value\n",
+        acm_code: "import sys\nprint(sys.stdin.read().strip())\n",
+      }],
+      testcases: [],
+    } as ProblemDraft;
+
+    const payload = draftEditPayload(draftEditWithMode(draftEditFromDraft(draft), "acm"));
+
+    expect(payload.mode).toBe("acm");
+    expect(payload.official_solution_code).toBe("import sys\nprint(sys.stdin.read().strip())\n");
+    expect(payload.official_solutions?.[0]).not.toHaveProperty("function_code");
+    expect(payload.official_solutions?.[0]).not.toHaveProperty("acm_code");
+  });
+
+  it("does not reuse ACM-only code as function code when switching to dual mode", () => {
+    const draft = {
+      id: "draft-1",
+      title: "ACM Echo",
+      slug: "acm-echo",
+      description: "Print the input.",
+      difficulty: "easy",
+      tags: ["io"],
+      mode: "acm",
+      status: "validated",
+      official_solutions: [{
+        language: "python",
+        code: "import sys\nprint(sys.stdin.read().strip())\n",
+        explanation: "Read from stdin and print it.",
+      }],
+      testcases: [],
+    } as ProblemDraft;
+
+    const edit = draftEditWithMode(draftEditFromDraft(draft), "both");
+    const payload = draftEditPayload(edit);
+
+    expect(edit.official_solutions[0].code).toBe("");
+    expect(edit.official_solutions[0].function_code).toBe("");
+    expect(edit.official_solutions[0].acm_code).toBe("import sys\nprint(sys.stdin.read().strip())\n");
+    expect(payload.mode).toBe("both");
+    expect(payload.official_solution_code).toBe("");
+    expect(payload.official_solutions).toEqual([]);
+  });
+
+  it("does not reuse function-only code when switching directly to ACM mode", () => {
+    const draft = {
+      id: "draft-1",
+      title: "Function Echo",
+      slug: "function-echo",
+      description: "Return the input.",
+      difficulty: "easy",
+      tags: ["io"],
+      mode: "function",
+      status: "validated",
+      official_solutions: [{
+        language: "python",
+        code: "def echo(value):\n    return value\n",
+        explanation: "Return the argument.",
+      }],
+      testcases: [],
+    } as ProblemDraft;
+
+    const edit = draftEditWithMode(draftEditFromDraft(draft), "acm");
+
+    expect(edit.official_solutions[0].code).toBe("");
+    expect(edit.official_solutions[0].acm_code).toBeNull();
+    expect(edit.official_solutions[0].function_code).toBeNull();
+  });
+
+  it("does not reuse ACM-only code when switching directly to function mode", () => {
+    const draft = {
+      id: "draft-1",
+      title: "ACM Echo",
+      slug: "acm-echo",
+      description: "Print the input.",
+      difficulty: "easy",
+      tags: ["io"],
+      mode: "acm",
+      status: "validated",
+      official_solutions: [{
+        language: "python",
+        code: "import sys\nprint(sys.stdin.read().strip())\n",
+        explanation: "Read from stdin and print it.",
+      }],
+      testcases: [],
+    } as ProblemDraft;
+
+    const edit = draftEditWithMode(draftEditFromDraft(draft), "function");
+
+    expect(edit.official_solutions[0].code).toBe("");
+    expect(edit.official_solutions[0].acm_code).toBeNull();
+    expect(edit.official_solutions[0].function_code).toBeNull();
   });
 });

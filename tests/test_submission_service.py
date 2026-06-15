@@ -1,3 +1,4 @@
+import json
 import uuid
 from datetime import datetime
 from types import SimpleNamespace
@@ -134,6 +135,231 @@ def test_regular_user_cannot_submit_private_problem():
         )
 
 
+def test_submission_mode_defaults_to_function_for_function_only_problem():
+    service = SubmissionService(db=SimpleNamespace())
+    problem = SimpleNamespace(
+        mode="function",
+        slug="echo-value",
+        function_signature="def echo_value(value: int) -> int",
+    )
+    implicit_default = SubmissionCreate(problem_id="p1", code="def echo_value(value): return value", language="python")
+    explicit_acm = SubmissionCreate(
+        problem_id="p1",
+        code="def echo_value(value): return value",
+        language="python",
+        judge_mode="acm",
+    )
+
+    assert service._resolve_judge_mode(implicit_default, problem) == "function"
+    with pytest.raises(ValueError, match="ACM mode"):
+        service._resolve_judge_mode(explicit_acm, problem)
+
+
+def test_submission_mode_rejects_function_mode_without_signature():
+    service = SubmissionService(db=SimpleNamespace())
+    problem = SimpleNamespace(mode="acm", slug="plain-acm", function_signature=None)
+    payload = SubmissionCreate(problem_id="p1", code="print(1)", language="python", judge_mode="function")
+
+    with pytest.raises(ValueError, match="Function mode"):
+        service._resolve_judge_mode(payload, problem)
+
+
+def test_submission_mode_rejects_both_mode_acm_without_acm_case_view():
+    service = SubmissionService(db=SimpleNamespace())
+    problem = SimpleNamespace(
+        id="p1",
+        mode="both",
+        slug="dual-without-acm",
+        function_signature="def solve(value: int) -> int",
+        testcases=[SimpleNamespace(io_metadata_json=json.dumps({"function": {"input": "1", "output": "1"}}))],
+    )
+    payload = SubmissionCreate(problem_id="p1", code="print(1)", language="python", judge_mode="acm")
+
+    with pytest.raises(ValueError, match="ACM mode"):
+        service._resolve_judge_mode(payload, problem)
+
+
+def test_submission_mode_accepts_both_mode_acm_with_acm_case_view():
+    service = SubmissionService(db=SimpleNamespace())
+    problem = SimpleNamespace(
+        id="p1",
+        mode="both",
+        slug="dual-with-acm",
+        function_signature="def solve(value: int) -> int",
+        testcases=[
+            SimpleNamespace(
+                io_metadata_json=json.dumps(
+                    {
+                        "function": {"input": "1", "output": "1"},
+                        "acm": {"input": "1\n", "output": "1\n"},
+                    }
+                )
+            )
+        ],
+    )
+    payload = SubmissionCreate(problem_id="p1", code="print(1)", language="python", judge_mode="acm")
+
+    assert service._resolve_judge_mode(payload, problem) == "acm"
+
+
+def test_create_submission_treats_null_total_count_as_zero(monkeypatch):
+    problem = SimpleNamespace(
+        id="p1",
+        is_public=True,
+        slug="plain-acm",
+        mode="acm",
+        function_signature=None,
+        total_submissions=None,
+    )
+    query = MagicMock()
+    query.filter.return_value.first.return_value = problem
+    db = MagicMock()
+    db.query.return_value = query
+    service = SubmissionService(db)
+    monkeypatch.setattr(service, "_ensure_judge_dispatch_available", lambda: None)
+    monkeypatch.setattr(service, "_queue_or_judge_now", lambda *args, **kwargs: None)
+
+    service.create_submission(
+        SubmissionCreate(problem_id="p1", code="print(1)", language="python", judge_mode="acm"),
+        user_id="u1",
+    )
+
+    assert problem.total_submissions == 1
+
+
+def test_update_submission_status_clears_stale_error_message():
+    submission = SimpleNamespace(
+        status=SubmissionStatus.PENDING,
+        result=None,
+        error_message="stale failure",
+        score=0,
+    )
+    query = MagicMock()
+    query.filter.return_value.with_for_update.return_value.first.return_value = submission
+    db = MagicMock()
+    db.query.return_value = query
+    service = SubmissionService(db)
+
+    service.update_submission_status("s1", SubmissionStatus.JUDGING)
+
+    assert submission.status == SubmissionStatus.JUDGING
+    assert submission.error_message is None
+
+
+def test_update_submission_status_accepts_zero_runtime_metrics():
+    submission = SimpleNamespace(
+        status=SubmissionStatus.PENDING,
+        result=None,
+        error_message=None,
+        execute_time=99,
+        memory_used=99,
+        score=0,
+        finished_at=None,
+    )
+    query = MagicMock()
+    query.filter.return_value.with_for_update.return_value.first.return_value = submission
+    db = MagicMock()
+    db.query.return_value = query
+    service = SubmissionService(db)
+
+    service.update_submission_status(
+        "s1",
+        SubmissionStatus.FINISHED,
+        result=SubmissionResult.WA,
+        execute_time=0,
+        memory_used=0,
+    )
+
+    assert submission.result == SubmissionResult.WA
+    assert submission.execute_time == 0
+    assert submission.memory_used == 0
+
+
+def test_update_submission_status_reverts_accepted_count_when_leaving_ac():
+    submission = SimpleNamespace(
+        id="s1",
+        problem_id="p1",
+        status=SubmissionStatus.FINISHED,
+        result=SubmissionResult.AC,
+        error_message=None,
+        execute_time=12,
+        memory_used=64,
+        score=10,
+        finished_at=datetime(2026, 1, 1),
+    )
+    problem = SimpleNamespace(accepted_submissions=3)
+    submission_query = MagicMock()
+    submission_query.filter.return_value.with_for_update.return_value.first.return_value = submission
+    problem_query = MagicMock()
+    problem_query.filter.return_value.first.return_value = problem
+    db = MagicMock()
+    db.query.side_effect = [submission_query, problem_query]
+    service = SubmissionService(db)
+
+    service.update_submission_status("s1", SubmissionStatus.JUDGING)
+
+    assert submission.status == SubmissionStatus.JUDGING
+    assert submission.result is None
+    assert submission.execute_time is None
+    assert submission.memory_used is None
+    assert submission.finished_at is None
+    assert problem.accepted_submissions == 2
+
+
+def test_update_submission_status_clears_stale_result_when_finished_without_result():
+    submission = SimpleNamespace(
+        id="s1",
+        problem_id="p1",
+        status=SubmissionStatus.FINISHED,
+        result=SubmissionResult.AC,
+        error_message=None,
+        execute_time=12,
+        memory_used=64,
+        score=10,
+        finished_at=datetime(2026, 1, 1),
+    )
+    problem = SimpleNamespace(accepted_submissions=1)
+    submission_query = MagicMock()
+    submission_query.filter.return_value.with_for_update.return_value.first.return_value = submission
+    problem_query = MagicMock()
+    problem_query.filter.return_value.first.return_value = problem
+    db = MagicMock()
+    db.query.side_effect = [submission_query, problem_query]
+    service = SubmissionService(db)
+
+    service.update_submission_status("s1", SubmissionStatus.FINISHED)
+
+    assert submission.status == SubmissionStatus.FINISHED
+    assert submission.result is None
+    assert problem.accepted_submissions == 0
+
+
+def test_run_only_submission_does_not_update_accepted_count():
+    submission = SimpleNamespace(
+        id="s1",
+        problem_id="p1",
+        status=SubmissionStatus.PENDING,
+        result=None,
+        error_message=None,
+        execute_time=None,
+        memory_used=None,
+        score=0,
+        finished_at=None,
+        is_full_submission=False,
+    )
+    submission_query = MagicMock()
+    submission_query.filter.return_value.with_for_update.return_value.first.return_value = submission
+    db = MagicMock()
+    db.query.return_value = submission_query
+    service = SubmissionService(db)
+
+    service.update_submission_status("s1", SubmissionStatus.FINISHED, result=SubmissionResult.AC)
+
+    assert submission.result == SubmissionResult.AC
+    assert db.query.call_count == 1
+    db.execute.assert_not_called()
+
+
 def test_submission_detail_sanitizes_hidden_failure_error_message():
     service = SubmissionService(db=SimpleNamespace())
     hidden_result = SimpleNamespace(
@@ -169,6 +395,55 @@ def test_submission_detail_sanitizes_hidden_failure_error_message():
 
     assert detail.error_message == "Runtime error on a hidden testcase."
     serialized = str(detail.model_dump())
+    assert "SECRET_HIDDEN_INPUT" not in serialized
+    assert "SECRET_EXPECTED_OUTPUT" not in serialized
+    assert "SECRET_ACTUAL_OUTPUT" not in serialized
+
+
+def test_submission_list_sanitizes_hidden_failure_error_message():
+    hidden_result = SimpleNamespace(
+        is_hidden=True,
+        status=SubmissionResult.RE,
+    )
+    submission = SimpleNamespace(
+        id=uuid.uuid4(),
+        problem=SimpleNamespace(id=uuid.uuid4(), title="Hidden Failure", slug="hidden-failure"),
+        language="python",
+        status=SubmissionStatus.FINISHED,
+        result=SubmissionResult.RE,
+        error_message="SECRET_HIDDEN_INPUT SECRET_EXPECTED_OUTPUT SECRET_ACTUAL_OUTPUT",
+        score=0,
+        execute_time=1,
+        created_at=datetime(2026, 1, 1),
+        testcase_results=[hidden_result],
+    )
+
+    class FakeQuery:
+        def filter(self, *args):
+            return self
+
+        def count(self):
+            return 1
+
+        def order_by(self, *args):
+            return self
+
+        def offset(self, value):
+            return self
+
+        def limit(self, value):
+            return self
+
+        def all(self):
+            return [submission]
+
+    service = SubmissionService(db=SimpleNamespace(query=lambda _model: FakeQuery()))
+
+    items, total = service.get_user_submissions(str(uuid.uuid4()))
+
+    assert total == 1
+    assert items[0].error_message == "Runtime error on a hidden testcase."
+    serialized = str(items[0].model_dump())
     assert "SECRET_HIDDEN_INPUT" not in serialized
     assert "SECRET_EXPECTED_OUTPUT" not in serialized
     assert "SECRET_ACTUAL_OUTPUT" not in serialized

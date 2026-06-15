@@ -138,8 +138,8 @@ async def get_problems(
     difficulty: str | None = None,
     tags: str | None = None,
     keyword: str | None = None,
-    sort: str = Query("created_at", regex="^(created_at|ac_rate|difficulty)$"),
-    order: str = Query("desc", regex="^(asc|desc)$"),
+    sort: str = Query("created_at", pattern="^(created_at|ac_rate|difficulty)$"),
+    order: str = Query("desc", pattern="^(asc|desc)$"),
     db: Session = Depends(get_db),
 ):
     """Get paginated problem list with filters."""

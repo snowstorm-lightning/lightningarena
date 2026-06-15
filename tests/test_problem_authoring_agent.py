@@ -8,6 +8,10 @@ from pydantic import ValidationError
 
 from backend.ai.providers import BaseAIProvider
 from backend.api.admin import (
+    CONTENT_PERMISSION_CREATE_OWN_PROBLEMS,
+    CONTENT_PERMISSION_MODERATE_DISCUSSIONS,
+    CONTENT_PERMISSION_PUBLISH_OWN_PROBLEMS,
+    CONTENT_PERMISSION_UPDATE_OWN_PROBLEMS,
     AdminProblemUpdate,
     AdminSolutionGenerateRequest,
     AdminSolutionUpsert,
@@ -27,12 +31,15 @@ from backend.api.admin import (
     upsert_solution,
 )
 from backend.api.admin_agent import (
+    _execute_agent_run_background,
     create_agent_run_message,
     create_problem_draft,
     create_problem_import,
     get_problem_draft,
     list_agent_runs,
     list_agent_sessions,
+    list_problem_drafts,
+    require_problem_draft_read_permission,
     retry_agent_run,
     stream_agent_run_events,
 )
@@ -140,6 +147,9 @@ class FakeSession:
             for item in items:
                 if hasattr(item, "updated_at"):
                     item.updated_at = utc_now()
+
+    def rollback(self):
+        pass
 
     def expire_all(self):
         pass
@@ -778,14 +788,19 @@ def admin_user() -> User:
     return User(id=uuid.uuid4(), username="admin", email="admin@example.com", password_hash="x", role="admin")
 
 
-def content_admin_user(username: str = "content-admin") -> User:
+def content_admin_user(username: str = "content-admin", permissions: list[str] | None = None) -> User:
+    content_permissions = permissions if permissions is not None else [
+        CONTENT_PERMISSION_CREATE_OWN_PROBLEMS,
+        CONTENT_PERMISSION_UPDATE_OWN_PROBLEMS,
+        CONTENT_PERMISSION_PUBLISH_OWN_PROBLEMS,
+    ]
     return User(
         id=uuid.uuid4(),
         username=username,
         email=f"{username}@example.com",
         password_hash="x",
         role="content_admin",
-        content_admin_permissions=["problem:create_own", "problem:update_own", "problem:publish_own"],
+        content_admin_permissions=content_permissions,
     )
 
 
@@ -796,6 +811,29 @@ def test_require_admin_rejects_non_admin_user():
         require_admin(user)
 
     assert exc_info.value.status_code == 403
+
+
+def test_problem_draft_read_permission_accepts_create_update_or_publish_content_admin():
+    create_only = content_admin_user("creator", [CONTENT_PERMISSION_CREATE_OWN_PROBLEMS])
+    update_only = content_admin_user("editor", [CONTENT_PERMISSION_UPDATE_OWN_PROBLEMS])
+    publish_only = content_admin_user("publisher", [CONTENT_PERMISSION_PUBLISH_OWN_PROBLEMS])
+    discussion_only = content_admin_user("moderator", [CONTENT_PERMISSION_MODERATE_DISCUSSIONS])
+
+    assert require_problem_draft_read_permission(create_only) is create_only
+    assert require_problem_draft_read_permission(update_only) is update_only
+    assert require_problem_draft_read_permission(publish_only) is publish_only
+    with pytest.raises(HTTPException) as exc_info:
+        require_problem_draft_read_permission(discussion_only)
+
+    assert exc_info.value.status_code == 403
+
+
+def test_admin_testcase_order_rejects_zero():
+    with pytest.raises(ValidationError):
+        AdminTestCaseCreate(input="1", output="1", order=0)
+
+    with pytest.raises(ValidationError):
+        AdminTestCaseUpdate(order=0)
 
 
 def test_ai_disabled_endpoint_returns_503_and_does_not_create_problem(monkeypatch):
@@ -1174,6 +1212,66 @@ def test_create_problem_import_http_path_queues_running_run(monkeypatch):
     assert len(background_tasks.tasks) == 1
 
 
+def test_agent_background_run_marks_invalid_payload_failed(monkeypatch):
+    db = FakeSession()
+    user = admin_user()
+    run = AgentRun(
+        id=uuid.uuid4(),
+        run_type="problem_import",
+        status="running",
+        input_json=json.dumps({"agent_session_id": "session-1"}),
+        output_json=json.dumps({"agent_session_id": "session-1"}),
+        model_profile="default",
+        locale="zh",
+        created_by=user.id,
+    )
+    db.add(user)
+    db.add(run)
+    monkeypatch.setattr("backend.api.admin_agent.SessionLocal", lambda: db)
+
+    _execute_agent_run_background(str(run.id), str(user.id))
+
+    assert run.status == "failed"
+    assert run.finished_at is not None
+    assert "raw_material" in str(run.error_message)
+
+
+def test_agent_background_validation_error_does_not_echo_raw_input(monkeypatch):
+    db = FakeSession()
+    user = admin_user()
+    run = AgentRun(
+        id=uuid.uuid4(),
+        run_type="problem_import",
+        status="running",
+        input_json=json.dumps(
+            {
+                "agent_session_id": "session-1",
+                "raw_material": "SECRET_SHORT_RAW",
+                "difficulty": "easy",
+                "tags": [],
+                "mode": "acm",
+                "target_language": "python",
+                "locale": "zh",
+                "model_profile": "default",
+            }
+        ),
+        output_json=json.dumps({"agent_session_id": "session-1"}),
+        model_profile="default",
+        locale="zh",
+        created_by=user.id,
+    )
+    db.add(user)
+    db.add(run)
+    monkeypatch.setattr("backend.api.admin_agent.SessionLocal", lambda: db)
+
+    _execute_agent_run_background(str(run.id), str(user.id))
+
+    assert run.status == "failed"
+    assert "raw_material" in str(run.error_message)
+    assert "string_too_short" in str(run.error_message)
+    assert "SECRET_SHORT_RAW" not in str(run.error_message)
+
+
 def test_create_problem_import_failure_returns_run_id(monkeypatch):
     class FakeImportService:
         def __init__(self, _db):
@@ -1241,6 +1339,284 @@ def test_list_agent_runs_includes_failed_run_without_draft():
     assert response[0].draft_id is None
     assert response[0].status == "failed"
     assert response[0].steps[0].input["attempt"] == 1
+
+
+def test_agent_run_response_sanitizes_trace_payloads():
+    db = FakeSession()
+    user = admin_user()
+    raw_material = "SECRET_RAW_IMPORTED_STATEMENT with private source details"
+    run = AgentRun(
+        id=uuid.uuid4(),
+        run_type="problem_import",
+        status="failed",
+        input_json=json.dumps(
+            {
+                "agent_session_id": "session-1",
+                "topic": "Visible topic",
+                "raw_material": raw_material,
+                "official_solution_code": "SECRET_OFFICIAL_CODE",
+            }
+        ),
+        output_json=json.dumps(
+            {
+                "agent_session_id": "session-1",
+                "validation": {
+                    "passed": False,
+                    "summary": "validation_failed",
+                    "checks": [{"name": "official_solution", "passed": False}],
+                    "case_results": [{"hidden": True, "error_message": "SECRET_HIDDEN_FAILURE"}],
+                    "case_summary": {"failed_hidden": 1},
+                    "public_sample_count": 1,
+                    "hidden_testcase_count": 1,
+                },
+            }
+        ),
+        error_message="Draft validation failed",
+        model_profile="default",
+        locale="zh",
+        created_by=user.id,
+        finished_at=utc_now(),
+    )
+    db.add(run)
+    db.add(
+        AgentStep(
+            id=uuid.uuid4(),
+            run_id=run.id,
+            step_index=1,
+            step_type="validation",
+            tool_name="validator",
+            input_json=json.dumps(
+                {
+                    "attempt": 1,
+                    "hidden_testcases": [{"input": "SECRET_HIDDEN_INPUT", "output": "SECRET_HIDDEN_OUTPUT"}],
+                    "current_code": "SECRET_CURRENT_CODE",
+                }
+            ),
+            output_json=json.dumps(
+                {
+                    "passed": False,
+                    "case_results": [{"hidden": True, "error_message": "SECRET_DIRECT_CASE_RESULT"}],
+                    "code_length": 123,
+                    "completion_tokens": 456,
+                    "access_tokens": ["SECRET_ACCESS_TOKEN"],
+                    "official_solutions": [{"code": "SECRET_OUTPUT_CODE"}],
+                    "testcases": [{"input": "SECRET_DIRECT_TESTCASE_INPUT", "output": "SECRET_DIRECT_TESTCASE_OUTPUT"}],
+                }
+            ),
+            status="failed",
+        )
+    )
+
+    response = list_agent_runs(
+        run_type="problem_import",
+        status_filter="failed",
+        page=1,
+        page_size=20,
+        db=db,
+        current_user=user,
+    )
+
+    payload = response[0].model_dump()
+    serialized = json.dumps(payload, ensure_ascii=False)
+    assert payload["input"]["topic"] == "Visible topic"
+    assert payload["input"]["raw_material_length"] == len(raw_material)
+    assert "raw_material" not in payload["input"]
+    assert payload["output"]["validation"]["failed_checks"] == ["official_solution"]
+    assert "case_results" not in payload["output"]["validation"]
+    assert payload["steps"][0]["output"]["code_length"] == 123
+    assert payload["steps"][0]["output"]["completion_tokens"] == 456
+    assert "SECRET_RAW_IMPORTED_STATEMENT" not in serialized
+    assert "SECRET_OFFICIAL_CODE" not in serialized
+    assert "SECRET_HIDDEN_FAILURE" not in serialized
+    assert "SECRET_HIDDEN_INPUT" not in serialized
+    assert "SECRET_HIDDEN_OUTPUT" not in serialized
+    assert "SECRET_DIRECT_CASE_RESULT" not in serialized
+    assert "SECRET_DIRECT_TESTCASE_INPUT" not in serialized
+    assert "SECRET_DIRECT_TESTCASE_OUTPUT" not in serialized
+    assert "SECRET_CURRENT_CODE" not in serialized
+    assert "SECRET_OUTPUT_CODE" not in serialized
+    assert "SECRET_ACCESS_TOKEN" not in serialized
+
+
+def test_agent_session_messages_do_not_echo_raw_material_title():
+    db = FakeSession()
+    user = admin_user()
+    raw_material = "SECRET_RAW_IMPORTED_STATEMENT first line\nProblem statement follows."
+    db.add(
+        AgentRun(
+            id=uuid.uuid4(),
+            run_type="problem_import",
+            status="failed",
+            input_json=json.dumps({"raw_material": raw_material, "mode": "acm"}),
+            output_json=json.dumps({}),
+            error_message="Draft validation failed",
+            model_profile="default",
+            locale="zh",
+            created_by=user.id,
+            finished_at=utc_now(),
+        )
+    )
+
+    sessions = list_agent_sessions(
+        run_type=None,
+        status_filter=None,
+        page=1,
+        page_size=20,
+        db=db,
+        current_user=user,
+    )
+
+    assert len(sessions) == 1
+    assert sessions[0].title == "导入题目会话"
+    assert sessions[0].messages[0].message == f"导入原始材料（{len(raw_material)} 字）"
+    serialized = json.dumps([session.model_dump() for session in sessions], ensure_ascii=False)
+    assert "SECRET_RAW_IMPORTED_STATEMENT" not in serialized
+    assert "Problem statement follows" not in serialized
+
+
+def test_problem_draft_responses_do_not_expose_raw_source_material():
+    db = FakeSession()
+    user = admin_user()
+    draft = ProblemDraft(
+        id=uuid.uuid4(),
+        title="Imported Secret",
+        slug="imported-secret",
+        description="Visible rewritten statement.",
+        difficulty="easy",
+        tags=json.dumps(["io"]),
+        mode="acm",
+        target_languages_json=json.dumps(["python"]),
+        input_format="stdin",
+        output_format="stdout",
+        time_limit=1000,
+        memory_limit=256,
+        official_solution_language="python",
+        official_solution_code="print(input())",
+        official_solution_explanation="Echo.",
+        official_solutions_json=json.dumps([{"language": "python", "code": "print(input())", "explanation": "Echo."}]),
+        time_complexity="O(n)",
+        space_complexity="O(1)",
+        testcases_json=json.dumps([{"input": "1", "output": "1", "is_hidden": False, "is_sample": True, "order": 1}]),
+        validation_report_json=json.dumps({"passed": True, "summary": "ok"}),
+        source_metadata_json=json.dumps(
+            {
+                "kind": "imported",
+                "source_url": "https://example.com/problem",
+                "raw_material": "SECRET_RAW_IMPORTED_STATEMENT",
+                "raw_material_length": 29,
+                "import_notes": "Rewrite safely.",
+            }
+        ),
+        status="validated",
+        created_by=user.id,
+    )
+    db.add(draft)
+
+    listed = list_problem_drafts(None, None, 1, 10, db, user)
+    detail = get_problem_draft(str(draft.id), db, user)
+
+    serialized = json.dumps([item.model_dump() for item in listed] + [detail.model_dump()], ensure_ascii=False)
+    assert listed[0].source_metadata["raw_material_length"] == 29
+    assert detail.source_metadata["source_url"] == "https://example.com/problem"
+    assert "raw_material" not in listed[0].source_metadata
+    assert "raw_material" not in detail.source_metadata
+    assert "SECRET_RAW_IMPORTED_STATEMENT" not in serialized
+
+
+def test_agent_run_follow_up_context_redacts_sensitive_run_input():
+    db = FakeSession()
+    user = admin_user()
+    provider = SequenceProvider([json.dumps({"message": "Use the safe summary.", "suggested_actions": []})])
+    run = AgentRun(
+        id=uuid.uuid4(),
+        run_type="problem_import",
+        status="failed",
+        input_json=json.dumps(
+            {
+                "raw_material": "SECRET_RAW_IMPORTED_STATEMENT",
+                "mode": "acm",
+                "testcases": [{"input": "SECRET_TESTCASE_INPUT", "output": "SECRET_TESTCASE_OUTPUT"}],
+                "case_results": [{"error_message": "SECRET_CASE_RESULT"}],
+                "official_solution_code": "SECRET_OFFICIAL_CODE",
+                "current_code": "SECRET_CURRENT_CODE",
+                "api_token": "SECRET_TOKEN",
+                "api_tokens": ["SECRET_TOKEN_LIST"],
+                "completion_tokens": 12,
+                "metadata": {
+                    "prompt": "SECRET_NESTED_PROMPT",
+                    "items": [
+                        {
+                            "solution_code": "SECRET_NESTED_CODE",
+                            "testcases_json": '[{"input":"SECRET_NESTED_CASE"}]',
+                        }
+                    ],
+                },
+            }
+        ),
+        output_json=json.dumps({}),
+        error_message="failed",
+        model_profile="default",
+        locale="zh",
+        created_by=user.id,
+        finished_at=utc_now(),
+    )
+    db.add(run)
+    service = ProblemAuthoringAgentService(db, provider=provider)
+
+    service.chat_about_run(str(run.id), "What happened?", "default", "zh", user)
+
+    _system_prompt, user_prompt = provider.calls[0]
+    serialized = json.dumps(json.loads(user_prompt), ensure_ascii=False)
+    assert "raw_material_length" in serialized
+    assert "SECRET_RAW_IMPORTED_STATEMENT" not in serialized
+    assert "SECRET_TESTCASE_INPUT" not in serialized
+    assert "SECRET_TESTCASE_OUTPUT" not in serialized
+    assert "SECRET_CASE_RESULT" not in serialized
+    assert "SECRET_OFFICIAL_CODE" not in serialized
+    assert "SECRET_CURRENT_CODE" not in serialized
+    assert "SECRET_TOKEN" not in serialized
+    assert "SECRET_TOKEN_LIST" not in serialized
+    assert '"completion_tokens": 12' in serialized
+    assert "SECRET_NESTED_PROMPT" not in serialized
+    assert "SECRET_NESTED_CODE" not in serialized
+    assert "SECRET_NESTED_CASE" not in serialized
+
+
+def test_agent_run_follow_up_messages_are_not_persisted_verbatim():
+    db = FakeSession()
+    user = admin_user()
+    provider = SequenceProvider([json.dumps({"message": "SECRET_MODEL_REPLY", "suggested_actions": ["retry"]})])
+    run = AgentRun(
+        id=uuid.uuid4(),
+        run_type="problem_import",
+        status="failed",
+        input_json=json.dumps({"agent_session_id": "session-1", "raw_material_length": 120}),
+        output_json=json.dumps({"agent_session_id": "session-1"}),
+        error_message="failed",
+        model_profile="default",
+        locale="zh",
+        created_by=user.id,
+        finished_at=utc_now(),
+    )
+    db.add(run)
+    service = ProblemAuthoringAgentService(db, provider=provider)
+
+    answer, suggested_actions, _step = service.chat_about_run(
+        str(run.id),
+        "SECRET_ADMIN_MESSAGE",
+        "default",
+        "zh",
+        user,
+    )
+    sessions = list_agent_sessions(None, None, 1, 20, db, user)
+
+    serialized = json.dumps([session.model_dump() for session in sessions], ensure_ascii=False)
+    assert answer == "SECRET_MODEL_REPLY"
+    assert suggested_actions == ["retry"]
+    assert "SECRET_ADMIN_MESSAGE" not in serialized
+    assert "SECRET_MODEL_REPLY" not in serialized
+    assert "管理员发送了一条追问" in serialized
+    assert "Agent 回复了一条消息" in serialized
 
 
 @pytest.mark.asyncio
@@ -1814,6 +2190,53 @@ def test_validation_accepts_both_mode_with_acm_and_function_contracts():
     assert {result["problem_mode"] for result in report["case_results"]} == {"both"}
 
 
+def test_both_mode_validation_uses_per_solution_acm_code_availability():
+    payload = json.loads(authored_both_payload())
+    payload["official_solutions"] = [
+        {
+            "language": "python",
+            "code": "def echo_value(value: int) -> int:\n    return value\n",
+            "function_code": "def echo_value(value: int) -> int:\n    return value\n",
+            "acm_code": "import sys\nprint(sys.stdin.read().strip())\n",
+            "explanation": "Echo the value in Python.",
+        },
+        {
+            "language": "cpp",
+            "code": "int echo_value(int value) { return value; }\n",
+            "explanation": "Echo the value in C++ function mode.",
+        },
+    ]
+    db = FakeSession()
+    service = ProblemAuthoringAgentService(
+        db,
+        provider=FakeProvider(json.dumps(payload)),
+        validator=ProblemDraftValidationAdapter(EchoExecutor()),
+    )
+    request = ProblemAuthoringRequest(
+        topic="echo value",
+        difficulty="easy",
+        tags=["io"],
+        mode="both",
+        target_language="python",
+        target_languages=["python", "cpp"],
+        locale="en",
+        model_profile="default",
+    )
+
+    draft, _run = service.create_draft(request, admin_user())
+
+    report = json.loads(draft.validation_report_json)
+    modes_by_language: dict[str, set[str]] = {}
+    validation_modes_by_language: dict[str, set[str]] = {}
+    for result in report["case_results"]:
+        modes_by_language.setdefault(result["solution_language"], set()).add(result["execution_mode"])
+        validation_modes_by_language.setdefault(result["solution_language"], set()).add(result["validation_mode"])
+    assert draft.status == "validated"
+    assert modes_by_language["python"] == {"acm", "function"}
+    assert modes_by_language["cpp"] == {"function"}
+    assert validation_modes_by_language["cpp"] == {"canonical_function"}
+
+
 def test_function_draft_auto_adds_acm_metadata_and_promotes_to_both():
     db = FakeSession()
     service = ProblemAuthoringAgentService(
@@ -2166,6 +2589,7 @@ def test_admin_can_manage_problem_testcases_with_hidden_content():
         is_sample=False,
         score=10,
         order=1,
+        io_metadata_json=json.dumps({"acm": {"input": "SECRET_ADMIN_INPUT", "output": "SECRET_ADMIN_INPUT"}}),
     )
     db.add(problem)
     db.add(hidden_case)
@@ -2187,7 +2611,7 @@ def test_admin_can_manage_problem_testcases_with_hidden_content():
 
     patch_response = update_testcase(
         str(hidden_case.id),
-        AdminTestCaseUpdate(input="updated", output="ok", is_hidden=False, is_sample=True, order=3),
+        AdminTestCaseUpdate(input="updated", output="ok", io_metadata=None, is_hidden=False, is_sample=True, order=3),
         db,
         user,
     )
@@ -2196,6 +2620,8 @@ def test_admin_can_manage_problem_testcases_with_hidden_content():
     assert patched["is_hidden"] is False
     assert patched["is_sample"] is True
     assert patched["order"] == 3
+    assert patched["io_metadata"] is None
+    assert hidden_case.io_metadata_json is None
 
     delete_response = delete_testcase(created["id"], db, user)
     assert delete_response["success"] is True
@@ -2301,6 +2727,7 @@ def test_admin_can_edit_problem_core_fields_and_manage_official_solutions():
         description="Original description.",
         difficulty=Difficulty.EASY,
         mode="acm",
+        hint="Old hint.",
     )
     existing = Problem(
         id=uuid.uuid4(),
@@ -2326,6 +2753,7 @@ def test_admin_can_edit_problem_core_fields_and_manage_official_solutions():
             function_signature="def updated(value: int) -> int:",
             input_format="JSON value.",
             output_format="Same value.",
+            hint=None,
             time_limit=1500,
             memory_limit=512,
         ),
@@ -2335,6 +2763,7 @@ def test_admin_can_edit_problem_core_fields_and_manage_official_solutions():
     assert problem.slug == "updated"
     assert problem.mode == "both"
     assert problem.function_signature == "def updated(value: int) -> int:"
+    assert problem.hint is None
     assert problem.time_limit == 1500
     assert problem.memory_limit == 512
 

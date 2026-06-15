@@ -128,7 +128,7 @@ class AdminTestCaseUpdate(BaseModel):
     is_hidden: bool | None = None
     is_sample: bool | None = None
     score: int | None = Field(default=None, ge=0)
-    order: int | None = Field(default=None, ge=0)
+    order: int | None = Field(default=None, ge=1)
 
 
 class AdminTestCaseCreate(BaseModel):
@@ -138,7 +138,7 @@ class AdminTestCaseCreate(BaseModel):
     is_hidden: bool = False
     is_sample: bool = False
     score: int = Field(default=10, ge=0)
-    order: int | None = Field(default=None, ge=0)
+    order: int | None = Field(default=None, ge=1)
 
 
 def _normalize_content_admin_permissions(permissions: Iterable[str] | None) -> list[str]:
@@ -348,7 +348,7 @@ def overview(
                     "testcase_count": len(problem.testcases),
                     "hidden_testcase_count": sum(1 for testcase in problem.testcases if testcase.is_hidden),
                     "solution_count": len(problem.solutions),
-                    "total_submissions": problem.total_submissions,
+                    "total_submissions": max(int(problem.total_submissions or 0), 0),
                     "created_at": problem.created_at.isoformat(),
                     "updated_at": problem.updated_at.isoformat() if problem.updated_at else None,
                 }
@@ -450,10 +450,12 @@ def update_problem(
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid mode")
         problem.mode = payload.mode
 
-    for field in ["title", "description", "hint", "tags", "is_public"]:
+    for field in ["title", "description", "tags", "is_public"]:
         value = getattr(payload, field)
         if value is not None:
             setattr(problem, field, value)
+    if "hint" in payload.model_fields_set:
+        problem.hint = _nullable_text(payload.hint)
     for field in ["input_format", "output_format", "function_signature"]:
         if field in payload.model_fields_set:
             setattr(problem, field, _nullable_text(getattr(payload, field)))
@@ -735,7 +737,7 @@ def update_testcase(
         value = getattr(payload, field)
         if value is not None:
             setattr(testcase, field, value)
-    if payload.io_metadata is not None:
+    if "io_metadata" in payload.model_fields_set:
         testcase.io_metadata_json = dump_json(payload.io_metadata) if payload.io_metadata else None
     if payload.is_hidden is True:
         testcase.is_hidden, testcase.is_sample = True, False

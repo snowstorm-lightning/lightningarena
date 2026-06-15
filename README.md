@@ -41,6 +41,8 @@ frontend tour, operations, and code entry points.
   drafts, import external problem material, stream Agent traces over SSE,
   validate official solutions in the sandbox, manage users and permissions, edit
   testcase sets, revalidate drafts, and publish multilingual official solutions.
+  Trace, follow-up, and draft-source summaries expose lengths and safe metadata
+  instead of raw imported material, hidden testcases, tokens, or solution code.
 - **Provider-flexible AI.** The backend uses OpenAI-compatible profiles, with
   documented routes for hosted DeepSeek-style APIs and local Qwen through
   llama.cpp `llama-server`.
@@ -98,7 +100,7 @@ is saved to the user profile after sign-in.
 
 | Admin Console |
 | --- |
-| Admins get a single workspace for original problem authoring, imported-problem drafting, execution-trace review, user management, problem/content management, formal testcase management, and draft approval. Hidden testcase content and imported raw source material are visible only through admin UI/API and are not exposed to regular problem views, AI explanations, or submission logs. |
+| Admins get a single workspace for original problem authoring, imported-problem drafting, execution-trace review, user management, problem/content management, formal testcase management, and draft approval. Hidden testcase content and imported raw source material are kept out of regular problem views, AI explanations, submission logs, Agent trace/follow-up summaries, and draft source summaries. |
 
 ## Quick Start
 
@@ -666,6 +668,8 @@ Key flows:
 
 - **Run and submit:** the API persists submissions, enqueues judge work in Redis
   Streams, and returns fast status while the worker executes code in Docker.
+  Public sample runs are stored as run-only records and do not affect problem
+  submission or acceptance-rate counters.
 - **Realtime feedback:** worker events are published through Redis and surfaced
   to the browser through WebSocket-first status updates, with polling fallback
   where needed.

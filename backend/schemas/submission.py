@@ -12,7 +12,7 @@ class SubmissionCreate(BaseModel):
     problem_id: str
     code: str = Field(..., max_length=65536)
     language: str
-    judge_mode: Literal["acm", "function"] = "acm"
+    judge_mode: Literal["acm", "function"] | None = None
     run_testcases: list[RunTestCaseInput] | None = Field(default=None, max_length=8)
 
 

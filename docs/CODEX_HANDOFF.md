@@ -10,12 +10,19 @@ Upgrade the current FastAPI + PostgreSQL + Redis + Docker Worker + static fronte
 
 - Hidden testcase isolation was tightened in the judge path and read paths. `JudgeTask` now strips output and replaces hidden-case executor errors with generic verdict text before returning/storing summaries; `SubmissionService` and AI explanation context generation also sanitize historical submission-level `error_message` when hidden cases failed.
 - Authoring and admin AI contexts now redact all non-empty hidden input/output values, including short secrets. The old 8-character threshold was removed from authoring repair, draft solution generation, and published-problem solution generation contexts.
+- Agent trace and follow-up surfaces now have server-side sanitization, not only frontend display filtering. Run responses, SSE snapshots, session messages, draft source summaries, and follow-up prompt contexts redact raw imported material, code fields, testcase collections, `case_results`, prompts, non-metric token fields, and secrets; follow-up chat messages are persisted as length summaries instead of replaying administrator text or model answers; invalid background run payloads store field/type validation summaries instead of Pydantic raw input echoes.
 - Problem Agent run follow-up chat and retry now enforce run ownership at the service layer. Content admins still see their own runs, but acting on another author's run returns 403 through the admin-agent API.
+- Draft read access is split from authoring actions. Content admins with create, update, or publish problem permissions can read their own Agent runs and drafts; creation/follow-up/retry, edit/revalidate/reject, and approve still require create, update, and publish permissions respectively.
 - Dual-mode draft solution handling now preserves separate `function_code` and `acm_code` fields in draft responses and the admin editor. The payload only sends per-mode code fields for `both` mode, so single-mode drafts do not carry stale variants forward.
+- Both-mode draft validation now chooses execution modes per official solution language: languages with ACM code validate ACM and function, while function-only languages validate as canonical function mode.
 - The workbench keeps an explicit ACM/function selection when the loaded problem still supports that mode. Admin navigation and draft approval buttons now reflect the user's actual content permissions, including a publish-permission guard before approving validated drafts.
+- Submission state handling now clears stale errors/results/finish timestamps and stale runtime metrics, preserves zero runtime metrics, adjusts accepted counts in both directions for full submissions only, treats NULL total submission counts as zero, sanitizes hidden failure errors across list/create/run/detail responses, and defaults omitted judge mode to function for function-only problems while rejecting explicit unsupported modes with 400.
+- Alembic revision `20260615_0012` adds `submissions.is_full_submission`; public sample runs no longer affect problem submission or accepted counters, and counter updates use SQL expressions instead of plain read/modify/write increments.
+- Public problem `sort=ac_rate` now sorts by `coalesce`d acceptance-rate columns, and list/detail/admin overview counters clamp inconsistent negative or over-accepted submission counts.
+- Admin problem edits can explicitly clear `hint`, testcase edits can explicitly clear `io_metadata`, and formal testcase order is one-based (`ge=1`) in backend validation and frontend controls.
 - LocalStorage corruption in cached AI explanations no longer breaks retrieval; invalid cache entries are removed and treated as a miss.
-- README, README.zh-CN, `docs/DEPLOYMENT.md`, and `docs/ACCEPTANCE_HARNESS.md` were refreshed for ignored `.env.*` files and the current Compose API port `127.0.0.1:8010`.
-- Verification passed: `uv run ruff check .`; `uv run pytest` (260 passed, 2 existing FastAPI `regex` warnings); `cd frontend && npm run build` (existing Vite large chunk warnings); `cd frontend && npm test` (11 files / 52 tests).
+- README and README.zh-CN now state that Agent trace/follow-up summaries omit raw imported material, hidden testcases, and solution code.
+- Verification passed: `uv run ruff check .`; `uv run pytest` (283 passed); `cd frontend && npm test` (11 files / 57 tests); `cd frontend && npm run build` (existing Vite large chunk warnings).
 
 ## 2026-06-11 Library Default, Auth Refresh, And Dev Proxy
 
@@ -126,7 +133,7 @@ Upgrade the current FastAPI + PostgreSQL + Redis + Docker Worker + static fronte
 - Backend API `POST /api/v1/admin/agent/problem-imports` creates `problem_import` runs and returns the existing draft creation response shape. The model step is recorded as `extract_rewrite`, then the existing validation, repair, slug, persistence, and official-solution checks run as before.
 - Imported drafts persist admin-only source metadata in `problem_drafts.source_metadata_json` through Alembic revision `20260606_0008`: kind, source URL, raw material, raw length, import notes, and rewrite policy.
 - The import prompt requires extraction, FastOJ adaptation, and rewritten statements, sample explanations, and official solutions instead of copying the pasted material. Public problem APIs and normal AI assistance contexts do not return imported raw material.
-- Admin draft list/detail responses include source metadata, so the UI can show an `导入` chip, source summary, raw length, notes, and a collapsible raw-material preview for administrators.
+- Admin draft list/detail responses include safe source metadata, so the UI can show an `导入` chip, source URL, raw length, and notes without returning the pasted raw material.
 - README, README.zh-CN, acceptance harness, and project-guide docs now describe the import workflow, source metadata boundary, frontend admin tab, and migration note.
 - Verification passed: `uv run ruff check .`; `uv run pytest` (183 passed, existing FastAPI `regex` warnings); `cd frontend && npm test` (10 files / 32 tests, existing jsdom canvas notices); `cd frontend && npm run build` (existing large chunk warnings).
 

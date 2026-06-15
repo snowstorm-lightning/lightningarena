@@ -2,7 +2,7 @@
 import json
 from typing import Any
 
-from sqlalchemy import asc, desc, or_
+from sqlalchemy import asc, case, desc, func, or_
 from sqlalchemy.orm import Session
 
 from backend.core.locales import DEFAULT_LOCALE
@@ -25,10 +25,27 @@ class ProblemService:
         return round(min(max(accepted / total, 0.0), 1.0), 2)
 
     @staticmethod
+    def _total_submissions(problem: Problem) -> int:
+        return max(int(problem.total_submissions or 0), 0)
+
+    @staticmethod
     def _accepted_submissions(problem: Problem) -> int:
-        total = max(int(problem.total_submissions or 0), 0)
+        total = ProblemService._total_submissions(problem)
         accepted = max(int(problem.accepted_submissions or 0), 0)
         return min(accepted, total)
+
+    @staticmethod
+    def _sort_expression(sort: str):
+        if sort == "ac_rate":
+            total = func.coalesce(Problem.total_submissions, 0)
+            accepted = func.coalesce(Problem.accepted_submissions, 0)
+            return case(
+                (total <= 0, 0.0),
+                (accepted <= 0, 0.0),
+                (accepted >= total, 1.0),
+                else_=(accepted * 1.0 / total),
+            )
+        return getattr(Problem, sort, Problem.created_at)
 
     @staticmethod
     def _function_signature(problem: Problem) -> str | None:
@@ -140,7 +157,7 @@ class ProblemService:
         total = query.count()
 
         # Apply sorting
-        sort_column = getattr(Problem, filters.sort, Problem.created_at)
+        sort_column = self._sort_expression(filters.sort)
         if filters.order == "desc":
             query = query.order_by(desc(sort_column))
         else:
@@ -163,7 +180,7 @@ class ProblemService:
                     slug=problem.slug,  # type: ignore[arg-type]
                     difficulty=problem.difficulty.value,
                     tags=problem.tags or [],  # type: ignore[arg-type]
-                    total_submissions=problem.total_submissions,  # type: ignore[arg-type]
+                    total_submissions=self._total_submissions(problem),
                     accepted_submissions=self._accepted_submissions(problem),
                     ac_rate=ac_rate,
                     is_public=problem.is_public,  # type: ignore[arg-type]
@@ -214,7 +231,7 @@ class ProblemService:
             input_format=problem.input_format,  # type: ignore[arg-type]
             output_format=problem.output_format,  # type: ignore[arg-type]
             function_signature=self._function_signature(problem),
-            total_submissions=problem.total_submissions,  # type: ignore[arg-type]
+            total_submissions=self._total_submissions(problem),
             accepted_submissions=self._accepted_submissions(problem),
             ac_rate=ac_rate,
             sample_testcases=[

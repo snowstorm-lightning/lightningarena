@@ -144,6 +144,7 @@ class Submission(Base):
     execute_time = Column(Integer, nullable=True)
     memory_used = Column(Integer, nullable=True)
     score = Column(Integer, default=0)
+    is_full_submission = Column(Boolean, default=True, nullable=False)
     ip_address = Column(String(45), nullable=True)
     judge_version = Column(String(20), default="v1")
     created_at = Column(DateTime, default=utc_now)

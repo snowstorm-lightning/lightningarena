@@ -36,7 +36,7 @@ async def run_code(
             language=submission.language,  # type: ignore[arg-type]
             status=submission.status.value,
             result=submission.result.value if submission.result else None,
-            error_message=submission.error_message,  # type: ignore[arg-type]
+            error_message=service._safe_submission_error_message(submission),  # type: ignore[arg-type]
             execute_time=submission.execute_time,  # type: ignore[arg-type]
             memory_used=submission.memory_used,  # type: ignore[arg-type]
             score=submission.score,  # type: ignore[arg-type]
@@ -46,7 +46,7 @@ async def run_code(
     except JudgeServiceUnavailableError as e:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e))
     except ValueError as e:
-        if "Unsupported language" in str(e) or "Function mode" in str(e):
+        if "Unsupported language" in str(e) or "Function mode" in str(e) or "ACM mode" in str(e):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

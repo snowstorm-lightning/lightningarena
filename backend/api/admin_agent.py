@@ -13,6 +13,7 @@ from fastapi import (
     status,
 )
 from fastapi.responses import StreamingResponse
+from pydantic import ValidationError
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
@@ -22,6 +23,8 @@ from backend.api.admin import (
     CONTENT_PERMISSION_PUBLISH_OWN_PROBLEMS,
     CONTENT_PERMISSION_UPDATE_OWN_PROBLEMS,
     ROLE_ADMIN,
+    has_content_permission,
+    require_admin_dashboard_access,
     require_content_permission,
 )
 from backend.core.database import SessionLocal, get_db
@@ -52,6 +55,34 @@ from backend.services.problem_authoring_agent import (
 )
 
 router = APIRouter(prefix="/admin", tags=["admin"])
+
+TRACE_REDACT_EXACT_KEYS = {
+    "case_results",
+    "code",
+    "current_code",
+    "hidden_testcases",
+    "official_solution_code",
+    "official_solutions",
+    "prompt",
+    "raw_material",
+    "testcases",
+    "testcases_json",
+}
+TRACE_TOKEN_METRIC_KEYS = {"completion_tokens", "prompt_tokens", "reasoning_tokens", "total_tokens"}
+
+
+def require_problem_draft_read_permission(
+    current_user: User = Depends(require_admin_dashboard_access),
+) -> User:
+    if current_user.role == ROLE_ADMIN:
+        return current_user
+    if has_content_permission(current_user, CONTENT_PERMISSION_CREATE_OWN_PROBLEMS):
+        return current_user
+    if has_content_permission(current_user, CONTENT_PERMISSION_UPDATE_OWN_PROBLEMS):
+        return current_user
+    if has_content_permission(current_user, CONTENT_PERMISSION_PUBLISH_OWN_PROBLEMS):
+        return current_user
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient content permission")
 
 
 @router.post("/agent/problem-drafts", response_model=ProblemAuthoringCreateResponse)
@@ -143,7 +174,7 @@ def list_agent_runs(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_content_permission(CONTENT_PERMISSION_CREATE_OWN_PROBLEMS)),
+    current_user: User = Depends(require_problem_draft_read_permission),
 ):
     runs_query = db.query(AgentRun)
     if current_user.role != ROLE_ADMIN:
@@ -168,7 +199,7 @@ def list_agent_sessions(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_content_permission(CONTENT_PERMISSION_CREATE_OWN_PROBLEMS)),
+    current_user: User = Depends(require_problem_draft_read_permission),
 ):
     sessions = _agent_sessions(db, current_user, run_type=run_type, status_filter=status_filter)
     ordered = sorted(sessions.values(), key=lambda session: session["updated_at"], reverse=True)
@@ -180,7 +211,7 @@ def list_agent_sessions(
 def get_agent_session(
     session_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_content_permission(CONTENT_PERMISSION_CREATE_OWN_PROBLEMS)),
+    current_user: User = Depends(require_problem_draft_read_permission),
 ):
     sessions = _agent_sessions(db, current_user)
     session = sessions.get(session_id)
@@ -193,7 +224,7 @@ def get_agent_session(
 def get_agent_run(
     run_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_content_permission(CONTENT_PERMISSION_CREATE_OWN_PROBLEMS)),
+    current_user: User = Depends(require_problem_draft_read_permission),
 ):
     run = db.query(AgentRun).filter(AgentRun.id == run_id).first()
     if not run:
@@ -208,7 +239,7 @@ async def stream_agent_run_events(
     request: Request,
     last_event_id: str | None = Header(None, alias="Last-Event-ID"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_content_permission(CONTENT_PERMISSION_CREATE_OWN_PROBLEMS)),
+    current_user: User = Depends(require_problem_draft_read_permission),
 ):
     run = db.query(AgentRun).filter(AgentRun.id == run_id).first()
     if not run:
@@ -388,7 +419,7 @@ def list_problem_drafts(
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=50),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_content_permission(CONTENT_PERMISSION_CREATE_OWN_PROBLEMS)),
+    current_user: User = Depends(require_problem_draft_read_permission),
 ):
     drafts_query = db.query(ProblemDraft)
     if current_user.role != ROLE_ADMIN:
@@ -411,7 +442,7 @@ def list_problem_drafts(
 def get_problem_draft(
     draft_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_content_permission(CONTENT_PERMISSION_UPDATE_OWN_PROBLEMS)),
+    current_user: User = Depends(require_problem_draft_read_permission),
 ):
     draft = db.query(ProblemDraft).filter(ProblemDraft.id == draft_id).first()
     if not draft:
@@ -606,12 +637,12 @@ def _execute_agent_run_background(run_id: str, user_id: str) -> None:
             run.error_message = f"Unsupported agent run type: {run.run_type}"
             run.finished_at = utc_now()
             db.commit()
-    except (AgentRunProviderUnavailableError, AgentRunFailedError, AIProviderUnavailableError, ValueError) as exc:
+    except (AgentRunProviderUnavailableError, AgentRunFailedError, AIProviderUnavailableError, ValidationError, ValueError) as exc:
         db.rollback()
         run = db.query(AgentRun).filter(AgentRun.id == run_id).first()
         if run and run.status == "running":
             run.status = "failed"
-            run.error_message = str(exc)
+            run.error_message = _agent_background_error_message(exc)
             run.finished_at = utc_now()
             db.commit()
     finally:
@@ -641,10 +672,10 @@ def _step_response(step: AgentStep) -> AgentStepResponse:
         step_index=step.step_index,
         step_type=step.step_type,
         tool_name=step.tool_name,
-        input=load_json(step.input_json, {}),
-        output=load_json(step.output_json, {}),
+        input=_safe_trace_payload(load_json(step.input_json, {})),
+        output=_safe_trace_payload(load_json(step.output_json, {})),
         status=step.status,
-        error_message=step.error_message,
+        error_message=_safe_trace_text(step.error_message),
         created_at=step.created_at.isoformat(),
     )
 
@@ -753,7 +784,7 @@ def _run_session_id(db: Session, run: AgentRun, seen: set[str] | None = None) ->
 
 
 def _draft_session_id(draft: ProblemDraft, draft_run_session: dict[str, str]) -> str:
-    metadata = _draft_source_metadata(draft)
+    metadata = _raw_draft_source_metadata(draft)
     session_id = str(metadata.get("agent_session_id") or "").strip()
     if session_id:
         return session_id
@@ -800,7 +831,7 @@ def _session_response(db: Session, session: dict) -> AgentSessionResponse:
     title = (
         latest_draft.title
         if latest_draft is not None
-        else str(first_input.get("topic") or _raw_material_title(first_input) or "出题会话")
+        else str(first_input.get("topic") or ("导入题目会话" if first_input.get("raw_material") else "出题会话"))
     )
     run_type = latest_run.run_type if latest_run is not None else str(first_input.get("run_type") or "problem_authoring")
     mode = latest_draft.mode if latest_draft is not None else str(first_input.get("mode") or "") or None
@@ -826,17 +857,6 @@ def _session_response(db: Session, session: dict) -> AgentSessionResponse:
     )
 
 
-def _raw_material_title(run_input: dict) -> str | None:
-    raw_material = str(run_input.get("raw_material") or "").strip()
-    if not raw_material:
-        return None
-    for line in raw_material.splitlines():
-        cleaned = line.strip("# \t")
-        if cleaned:
-            return cleaned[:80]
-    return None
-
-
 def _session_messages(db: Session, runs: list[AgentRun]) -> list[AgentSessionMessageResponse]:
     messages: list[AgentSessionMessageResponse] = []
     for run in runs:
@@ -848,7 +868,7 @@ def _session_messages(db: Session, runs: list[AgentRun]) -> list[AgentSessionMes
                 AgentSessionMessageResponse(
                     id=f"{run.id}:raw",
                     role="user",
-                    message=f"导入原始材料（{len(raw_material)} 字）：{_raw_material_title(run_input) or '未命名题面'}",
+                    message=f"导入原始材料（{len(raw_material)} 字）",
                     run_id=str(run.id),
                     created_at=created_at,
                 )
@@ -893,6 +913,8 @@ def _session_messages(db: Session, runs: list[AgentRun]) -> list[AgentSessionMes
                     )
                 )
             answer = str(step_output.get("message") or "").strip()
+            if not answer and step_output.get("message_length"):
+                answer = f"Agent 回复了一条消息（{step_output.get('message_length')} 字）"
             if answer:
                 messages.append(
                     AgentSessionMessageResponse(
@@ -919,9 +941,9 @@ def _run_response(db: Session, run: AgentRun) -> AgentRunResponse:
         id=str(run.id),
         run_type=run.run_type,
         status=run.status,
-        input=load_json(run.input_json, {}),
-        output=load_json(run.output_json, {}),
-        error_message=run.error_message,
+        input=_safe_trace_payload(load_json(run.input_json, {})),
+        output=_safe_trace_payload(load_json(run.output_json, {})),
+        error_message=_safe_trace_text(run.error_message),
         model_profile=run.model_profile,
         locale=run.locale,
         created_by=str(run.created_by),
@@ -932,8 +954,95 @@ def _run_response(db: Session, run: AgentRun) -> AgentRunResponse:
     )
 
 
+def _safe_trace_payload(payload: object) -> dict:
+    if not isinstance(payload, dict):
+        return {}
+    sanitized: dict = {}
+    for key, value in payload.items():
+        key_text = str(key)
+        if key_text == "raw_material":
+            sanitized["raw_material_length"] = len(str(value or ""))
+            continue
+        if key_text == "validation" and isinstance(value, dict):
+            sanitized[key_text] = _validation_summary(value)
+            continue
+        sanitized[key_text] = _safe_trace_value(value, key_text)
+    return sanitized
+
+
+def _safe_trace_value(value: object, key: str | None = None, depth: int = 0) -> object:
+    if _should_redact_trace_key(key):
+        length = len(str(value or ""))
+        return f"[redacted {key or 'value'}; {length} chars]"
+    if value is None or isinstance(value, bool | int | float):
+        return value
+    if isinstance(value, str):
+        return _safe_trace_text(value)
+    if depth >= 4:
+        return "[truncated nested value]"
+    if isinstance(value, list):
+        items = [_safe_trace_value(item, key, depth + 1) for item in value[:20]]
+        if len(value) > 20:
+            items.append(f"[truncated {len(value) - 20} more items]")
+        return items
+    if isinstance(value, dict):
+        output: dict = {}
+        entries = list(value.items())[:40]
+        for entry_key, entry_value in entries:
+            entry_key_text = str(entry_key)
+            if entry_key_text == "validation" and isinstance(entry_value, dict):
+                output[entry_key_text] = _validation_summary(entry_value)
+            else:
+                output[entry_key_text] = _safe_trace_value(entry_value, entry_key_text, depth + 1)
+        extra_count = len(value) - len(entries)
+        if extra_count > 0:
+            output["__truncated"] = f"{extra_count} more fields"
+        return output
+    return _safe_trace_text(str(value))
+
+
+def _should_redact_trace_key(key: str | None) -> bool:
+    if not key:
+        return False
+    normalized = key.lower()
+    if normalized in TRACE_TOKEN_METRIC_KEYS:
+        return False
+    if normalized in TRACE_REDACT_EXACT_KEYS:
+        return True
+    if normalized.endswith("_code") or normalized.endswith("_secret") or normalized.endswith("_password"):
+        return True
+    if normalized in {"api_key", "api_secret", "password", "secret", "token"}:
+        return True
+    if normalized.endswith("_token") or normalized.endswith("_tokens") or normalized == "tokens":
+        return True
+    return False
+
+
+def _safe_trace_text(value: object, limit: int = 1000) -> str | None:
+    if value is None:
+        return None
+    text = str(value)
+    if len(text) <= limit:
+        return text
+    return f"{text[:limit]}...[truncated]"
+
+
 def _agent_failure_detail(exc: AgentRunFailedError | AgentRunProviderUnavailableError) -> dict[str, str]:
     return {"message": str(exc), "run_id": exc.run_id}
+
+
+def _agent_background_error_message(
+    exc: AgentRunProviderUnavailableError | AgentRunFailedError | AIProviderUnavailableError | ValidationError | ValueError,
+) -> str:
+    if isinstance(exc, ValidationError):
+        entries = []
+        for error in exc.errors()[:8]:
+            location = ".".join(str(part) for part in error.get("loc", ())) or "payload"
+            error_type = str(error.get("type") or "invalid")
+            entries.append(f"{location}: {error_type}")
+        suffix = f"; {len(exc.errors()) - len(entries)} more" if len(exc.errors()) > len(entries) else ""
+        return f"Invalid agent run input: {', '.join(entries) or 'invalid'}{suffix}"
+    return str(exc)
 
 
 def _draft_response(db: Session, draft: ProblemDraft) -> ProblemDraftResponse:
@@ -1030,6 +1139,14 @@ def _draft_target_languages(draft: ProblemDraft) -> list[str]:
 
 
 def _draft_source_metadata(draft: ProblemDraft) -> dict:
+    metadata = _raw_draft_source_metadata(draft)
+    if "raw_material" in metadata:
+        metadata = {key: value for key, value in metadata.items() if key != "raw_material"}
+        metadata.setdefault("raw_material_length", 0)
+    return _safe_trace_value(metadata, "source_metadata") if isinstance(metadata, dict) else {}
+
+
+def _raw_draft_source_metadata(draft: ProblemDraft) -> dict:
     metadata = load_json(getattr(draft, "source_metadata_json", None), {})
     return metadata if isinstance(metadata, dict) else {}
 

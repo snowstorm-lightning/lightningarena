@@ -181,7 +181,7 @@ type ProblemAuthoringMode = "function" | "acm" | "both";
 type AgentTab = "authoring" | "import";
 type AdminSection = "agent" | "users" | "problems";
 type AIChatLine = { id: string; role: "user" | "assistant"; message: string; suggestions?: string[] };
-type AgentFollowUpLine = { id: string; role: "user" | "assistant"; message: string; runId?: string | null };
+type AgentFollowUpLine = { id: string; role: "user" | "assistant"; message: string; runId?: string | null; createdAt: string };
 type DraftEditCase = {
   input: string;
   output: string;
@@ -1096,6 +1096,77 @@ export function draftEditPayload(edit: DraftEditState) {
   };
 }
 
+export function draftSolutionWithGeneratedCode(
+  mode: ProblemAuthoringMode,
+  current: DraftOfficialSolution,
+  generated: DraftOfficialSolution,
+): DraftOfficialSolution {
+  const language = generated.language.trim().toLowerCase() || current.language;
+  if (mode === "both") {
+    const functionCode = generated.function_code ?? generated.code;
+    return {
+      ...current,
+      language,
+      code: functionCode,
+      explanation: generated.explanation,
+      function_code: functionCode,
+      acm_code: generated.acm_code ?? current.acm_code ?? null,
+    };
+  }
+  return {
+    language,
+    code: generated.code,
+    explanation: generated.explanation,
+    acm_code: null,
+    function_code: null,
+  };
+}
+
+export function draftEditWithMode(edit: DraftEditState, mode: ProblemAuthoringMode): DraftEditState {
+  if (edit.mode === mode) return edit;
+  return {
+    ...edit,
+    mode,
+    official_solutions: edit.official_solutions.map((solution) => {
+      if (mode === "acm") {
+        return {
+          ...solution,
+          code: solution.acm_code ?? "",
+          acm_code: null,
+          function_code: null,
+        };
+      }
+      if (mode === "function") {
+        return {
+          ...solution,
+          code: solution.function_code ?? (edit.mode === "both" ? solution.code : ""),
+          acm_code: null,
+          function_code: null,
+        };
+      }
+      if (edit.mode === "acm") {
+        const functionCode = solution.function_code ?? "";
+        return {
+          ...solution,
+          code: functionCode,
+          acm_code: solution.acm_code ?? solution.code,
+          function_code: functionCode,
+        };
+      }
+      if (edit.mode === "function") {
+        const functionCode = solution.function_code ?? solution.code;
+        return {
+          ...solution,
+          code: functionCode,
+          acm_code: solution.acm_code ?? "",
+          function_code: functionCode,
+        };
+      }
+      return solution;
+    }),
+  };
+}
+
 function draftEditKey(edit: DraftEditState): string {
   return JSON.stringify(draftEditPayload(edit));
 }
@@ -1714,10 +1785,16 @@ function Workspace({
   }
 
   async function judge(runOnly: boolean) {
-    if (!problemId) return;
+    if (!problemId || !problem) return;
     if (!authenticated || !hasStoredAuth()) {
       onRequireAuth();
       return;
+    }
+    const effectiveJudgeMode = nextSupportedJudgeMode(judgeMode, modeInfo);
+    const effectiveCode = effectiveJudgeMode === judgeMode ? code : editorCodeFor(language, effectiveJudgeMode);
+    if (effectiveJudgeMode !== judgeMode) {
+      setJudgeMode(effectiveJudgeMode);
+      setCode(effectiveCode);
     }
     const requestId = judgeRequestRef.current + 1;
     judgeRequestRef.current = requestId;
@@ -1735,7 +1812,7 @@ function Workspace({
     setLeftOpen(true);
     setEvents([{ type: "pending", status: "pending", progress: 0 }]);
     try {
-      const created = await api.submit(problemId, language, code, runOnly, judgeMode, runPayload);
+      const created = await api.submit(problemId, language, effectiveCode, runOnly, effectiveJudgeMode, runPayload);
       if (activeProblemIdRef.current !== requestProblemId || judgeRequestRef.current !== requestId) return;
       activeSubmissionIdRef.current = created.id;
       setRunSnapshot({ submissionId: created.id, cases: panelCases });
@@ -2061,8 +2138,8 @@ function Workspace({
             <button type="button" className="icon-button reset-template-button tip" data-tip={text.resetTemplate} aria-label={text.resetTemplate} onClick={resetEditorTemplate}>
               <ResetTemplateIcon />
             </button>
-            <button className="icon-button run-action tip" data-tip={text.runTitle} onClick={() => judge(true)}><IconGlyph>▶</IconGlyph></button>
-            <button className="icon-button primary submit-action tip" data-tip={text.submitTitle} onClick={() => judge(false)}><IconGlyph>↑</IconGlyph></button>
+            <button className="icon-button run-action tip" data-tip={text.runTitle} disabled={!problem} onClick={() => judge(true)}><IconGlyph>▶</IconGlyph></button>
+            <button className="icon-button primary submit-action tip" data-tip={text.submitTitle} disabled={!problem} onClick={() => judge(false)}><IconGlyph>↑</IconGlyph></button>
           </div>
           <div className="editor-stack-area" aria-hidden={editorAtTop}>
             <FunctionFrame problem={problem} mode={judgeMode} language={language} locale={locale} />
@@ -2665,7 +2742,6 @@ const ADMIN_TEXT_BY_LOCALE = {
     importedDraft: "导入",
     importSource: "导入来源",
     rawMaterialLength: "原始材料长度",
-    rawMaterialPreview: "原始材料预览",
     rawMaterialRequired: "请粘贴至少 20 个字符的原始材料。",
     agentFollowUp: "追问与重试",
     agentFollowUpPlaceholder: "补充希望 Agent 如何修复、改写或重试的要求。",
@@ -2809,7 +2885,6 @@ const ADMIN_TEXT_BY_LOCALE = {
     importedDraft: "Imported",
     importSource: "Import source",
     rawMaterialLength: "Raw material length",
-    rawMaterialPreview: "Raw material preview",
     rawMaterialRequired: "Paste at least 20 characters of raw material.",
     agentFollowUp: "Follow-up and retry",
     agentFollowUpPlaceholder: "Add what the agent should fix, rewrite, or retry.",
@@ -2961,23 +3036,29 @@ function truncateTraceText(value: string, limit = 720): string {
   return value.length > limit ? `${value.slice(0, limit - 3)}...` : value;
 }
 
-const TRACE_REDACT_KEYWORDS = [
+const TRACE_REDACT_EXACT_KEYS = new Set([
+  "case_results",
   "raw_material",
   "code",
   "official_solution_code",
   "current_code",
   "hidden_testcases",
+  "testcases",
   "testcases_json",
   "prompt",
-  "token",
   "secret",
   "password",
-];
+]);
+const TRACE_TOKEN_METRIC_KEYS = new Set(["completion_tokens", "prompt_tokens", "reasoning_tokens", "total_tokens"]);
 
 function shouldRedactTraceKey(key: string | undefined): boolean {
   if (!key) return false;
   const normalized = key.toLowerCase();
-  return TRACE_REDACT_KEYWORDS.some((keyword) => normalized.includes(keyword));
+  if (TRACE_TOKEN_METRIC_KEYS.has(normalized)) return false;
+  if (TRACE_REDACT_EXACT_KEYS.has(normalized)) return true;
+  if (normalized.endsWith("_code") || normalized.endsWith("_secret") || normalized.endsWith("_password")) return true;
+  if (["api_key", "api_secret", "password", "secret", "token"].includes(normalized)) return true;
+  return normalized === "tokens" || normalized.endsWith("_token") || normalized.endsWith("_tokens");
 }
 
 function sanitizeTraceValue(value: unknown, key?: string, depth = 0): unknown {
@@ -3169,11 +3250,6 @@ function agentTimelineTime(value: string | null | undefined): number {
   return Number.isFinite(timestamp) ? timestamp : 0;
 }
 
-function localFollowUpCreatedAt(id: string): string {
-  const timestamp = Number(id.split(".")[0]);
-  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : new Date().toISOString();
-}
-
 function AgentRunStepDetail({
   run,
   locale,
@@ -3281,7 +3357,7 @@ function AgentSessionTimeline({
       .map((line): AgentTimelineItem => ({
         kind: "message",
         id: `local-${line.id}`,
-        createdAt: localFollowUpCreatedAt(line.id),
+        createdAt: line.createdAt,
         role: line.role,
         message: line.message,
         runId: line.runId,
@@ -3516,23 +3592,16 @@ function AgentModelField({
 export function DraftSourceSummary({ draft, locale, text }: { draft: ProblemDraft; locale: Locale; text: AdminText }) {
   const metadata = draftSourceMetadata(draft);
   const sourceUrl = sourceText(metadata.source_url);
-  const rawMaterial = sourceText(metadata.raw_material);
-  const rawLength = Number(metadata.raw_material_length ?? rawMaterial.length);
+  const rawLength = Number(metadata.raw_material_length ?? 0);
   const importNotes = sourceText(metadata.import_notes);
   return (
     <div className="draft-source-summary">
       <div className="draft-status-line">
         <span className="draft-status-chip imported">{text.importedDraft}</span>
         <span>{text.importSource}: {sourceUrl || localeText(locale, { zh: "未填写", en: "not provided" })}</span>
-        <span>{text.rawMaterialLength}: {Number.isFinite(rawLength) ? rawLength : rawMaterial.length}</span>
+        <span>{text.rawMaterialLength}: {Number.isFinite(rawLength) ? rawLength : 0}</span>
       </div>
       {importNotes ? <p className="muted">{text.importNotesLabel}: {importNotes}</p> : null}
-      {rawMaterial ? (
-        <details>
-          <summary>{text.rawMaterialPreview}</summary>
-          <pre>{rawMaterial}</pre>
-        </details>
-      ) : null}
     </div>
   );
 }
@@ -3626,9 +3695,10 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
   const canCreateOwnProblem = hasContentPermission(currentUser, CONTENT_PERMISSIONS.createOwnProblem);
   const canUpdateOwnProblem = hasContentPermission(currentUser, CONTENT_PERMISSIONS.updateOwnProblem);
   const canPublishOwnProblem = hasContentPermission(currentUser, CONTENT_PERMISSIONS.publishOwnProblem);
+  const canReadProblemDrafts = canCreateOwnProblem || canUpdateOwnProblem || canPublishOwnProblem;
   const canManageUsers = hasContentPermission(currentUser, CONTENT_PERMISSIONS.manageUsers);
-  const hasAdminSectionAccess = canCreateOwnProblem || canUpdateOwnProblem || canManageUsers;
-  const firstAvailableAdminSection: AdminSection = canCreateOwnProblem
+  const hasAdminSectionAccess = canReadProblemDrafts || canUpdateOwnProblem || canManageUsers;
+  const firstAvailableAdminSection: AdminSection = canReadProblemDrafts
     ? "agent"
     : canManageUsers
       ? "users"
@@ -3732,22 +3802,22 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
   const draftsQuery = useQuery({
     queryKey: ["admin-problem-drafts", currentUser?.id],
     queryFn: () => api.adminProblemDrafts({ pageSize: 20 }),
-    enabled: canCreateOwnProblem,
+    enabled: canReadProblemDrafts,
   });
   const agentSessionsQuery = useQuery({
     queryKey: ["admin-agent-sessions", currentUser?.id],
     queryFn: () => api.adminAgentSessions({ pageSize: 20 }),
-    enabled: canCreateOwnProblem,
+    enabled: canReadProblemDrafts,
   });
   const selectedAgentSessionQuery = useQuery({
-    queryKey: ["admin-agent-session", selectedAgentSessionId],
+    queryKey: ["admin-agent-session", currentUser?.id, selectedAgentSessionId],
     queryFn: () => api.adminAgentSession(selectedAgentSessionId ?? ""),
-    enabled: canCreateOwnProblem && Boolean(selectedAgentSessionId),
+    enabled: canReadProblemDrafts && Boolean(selectedAgentSessionId),
   });
   const agentRunsQuery = useQuery({
     queryKey: ["admin-agent-runs", currentUser?.id],
     queryFn: () => api.adminAgentRuns({ pageSize: 20 }),
-    enabled: canCreateOwnProblem,
+    enabled: canReadProblemDrafts,
   });
   const testcasesQuery = useQuery({
     queryKey: ["admin-problem-testcases", selectedProblemId],
@@ -3807,14 +3877,14 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
   useEffect(() => () => stopAgentRunStream(), []);
 
   useEffect(() => {
-    if (adminSection === "agent" && !canCreateOwnProblem) {
+    if (adminSection === "agent" && !canReadProblemDrafts) {
       setAdminSection(firstAvailableAdminSection);
     } else if (adminSection === "users" && !canManageUsers) {
       setAdminSection(firstAvailableAdminSection);
     } else if (adminSection === "problems" && !canUpdateOwnProblem) {
       setAdminSection(firstAvailableAdminSection);
     }
-  }, [adminSection, canCreateOwnProblem, canManageUsers, canUpdateOwnProblem, firstAvailableAdminSection]);
+  }, [adminSection, canManageUsers, canReadProblemDrafts, canUpdateOwnProblem, firstAvailableAdminSection]);
 
   useEffect(() => {
     setResetPasswordValue("");
@@ -4334,7 +4404,13 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
     setAgentMessage("");
     agentLineIdRef.current += 1;
     const lineId = `${agentLineIdRef.current}`;
-    setAgentFollowUpLines((value) => [...value, { id: `${lineId}.user`, role: "user", message, runId: selectedRun.id }]);
+    setAgentFollowUpLines((value) => [...value, {
+      id: `${lineId}.user`,
+      role: "user",
+      message,
+      runId: selectedRun.id,
+      createdAt: new Date().toISOString(),
+    }]);
     try {
       const result = await api.adminAgentFollowUp(selectedRun.id, {
         message,
@@ -4348,6 +4424,7 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
         role: "assistant",
         message: result.message ?? text.followUpSent,
         runId: run?.id ?? result.run_id ?? null,
+        createdAt: new Date().toISOString(),
       }]);
       setAgentFollowUpDraft("");
       setAgentMessage(result.message ?? text.followUpSent);
@@ -4367,7 +4444,13 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
     agentLineIdRef.current += 1;
     const lineId = `${agentLineIdRef.current}`;
     if (retryMessage) {
-      setAgentFollowUpLines((value) => [...value, { id: `${lineId}.retry-user`, role: "user", message: retryMessage, runId: selectedRun.id }]);
+      setAgentFollowUpLines((value) => [...value, {
+        id: `${lineId}.retry-user`,
+        role: "user",
+        message: retryMessage,
+        runId: selectedRun.id,
+        createdAt: new Date().toISOString(),
+      }]);
     }
     try {
       const result = await api.adminRetryAgentRun(selectedRun.id, {
@@ -4382,6 +4465,7 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
         role: "assistant",
         message: result.message ?? text.retryStarted,
         runId: run?.id ?? result.run_id ?? null,
+        createdAt: new Date().toISOString(),
       }]);
       setAgentFollowUpDraft("");
       setAgentMessage(result.message ?? text.retryStarted);
@@ -4483,6 +4567,10 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
 
   async function rejectSelectedDraft() {
     if (!selectedDraft) return;
+    if (!canUpdateOwnProblem) {
+      setDraftSaveMessage(localeText(locale, { zh: "当前账号没有编辑草稿的权限。", en: "This account does not have permission to edit drafts." }));
+      return;
+    }
     if (!window.confirm(text.confirmRejectDraft)) return;
     try {
       const draft = await api.adminRejectProblemDraft(selectedDraft.id);
@@ -4499,12 +4587,17 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
   }
 
   function updateDraftEdit(patch: Partial<DraftEditState>) {
-    if (draftSaving) return;
+    if (draftSaving || !canUpdateOwnProblem) return;
     setDraftEdit((value) => value ? { ...value, ...patch } : value);
   }
 
+  function changeDraftMode(mode: ProblemAuthoringMode) {
+    if (draftSaving || !canUpdateOwnProblem) return;
+    setDraftEdit((value) => value ? draftEditWithMode(value, mode) : value);
+  }
+
   function updateDraftCase(index: number, patch: Partial<DraftEditCase>) {
-    if (draftSaving) return;
+    if (draftSaving || !canUpdateOwnProblem) return;
     setDraftEdit((value) => {
       if (!value) return value;
       return {
@@ -4517,7 +4610,7 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
   }
 
   function updateDraftSolution(index: number, patch: Partial<DraftOfficialSolution>) {
-    if (draftSaving) return;
+    if (draftSaving || !canUpdateOwnProblem) return;
     setDraftEdit((value) => {
       if (!value) return value;
       const current = value.official_solutions[index];
@@ -4541,7 +4634,7 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
   }
 
   function toggleDraftTargetLanguage(language: string) {
-    if (draftSaving) return;
+    if (draftSaving || !canUpdateOwnProblem) return;
     setDraftEdit((value) => {
       if (!value) return value;
       const exists = value.target_languages.includes(language);
@@ -4556,7 +4649,7 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
   }
 
   function addDraftSolution(language: string) {
-    if (draftSaving) return;
+    if (draftSaving || !canUpdateOwnProblem) return;
     setDraftEdit((value) => {
       if (!value || value.official_solutions.some((solution) => solution.language === language)) return value;
       return {
@@ -4571,7 +4664,7 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
   }
 
   function removeDraftSolution(index: number) {
-    if (draftSaving) return;
+    if (draftSaving || !canUpdateOwnProblem) return;
     setDraftEdit((value) => {
       if (!value || value.official_solutions.length <= 1) return value;
       const removedLanguage = value.official_solutions[index]?.language;
@@ -4586,7 +4679,7 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
   }
 
   function addDraftCase(hidden: boolean) {
-    if (draftSaving) return;
+    if (draftSaving || !canUpdateOwnProblem) return;
     setDraftEdit((value) => {
       if (!value) return value;
       const order = value.testcases.length + 1;
@@ -4601,7 +4694,7 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
   }
 
   function removeDraftCase(index: number) {
-    if (draftSaving) return;
+    if (draftSaving || !canUpdateOwnProblem) return;
     setDraftEdit((value) => {
       if (!value) return value;
       return {
@@ -4616,6 +4709,10 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
 
   async function saveSelectedDraftEdit() {
     if (!selectedDraft || !draftEdit) return;
+    if (!canUpdateOwnProblem) {
+      setDraftSaveMessage(localeText(locale, { zh: "当前账号没有编辑草稿的权限。", en: "This account does not have permission to edit drafts." }));
+      return;
+    }
     const validationError = draftEditValidationError(draftEdit, locale);
     if (validationError) {
       setDraftSaveMessage(validationError);
@@ -4641,6 +4738,10 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
 
   async function generateDraftSolution(index: number) {
     if (!selectedDraft || !draftEdit) return;
+    if (!canUpdateOwnProblem) {
+      setDraftSaveMessage(localeText(locale, { zh: "当前账号没有编辑草稿的权限。", en: "This account does not have permission to edit drafts." }));
+      return;
+    }
     const solution = draftEdit.official_solutions[index];
     if (!solution) return;
     const language = solution.language.trim().toLowerCase();
@@ -4665,7 +4766,7 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
           target_languages: normalizeLanguageList([...value.target_languages, generated.language]),
           official_solutions: value.official_solutions.map((item, itemIndex) => (
             itemIndex === index
-              ? { language: generated.language, code: generated.code, explanation: generated.explanation }
+              ? draftSolutionWithGeneratedCode(value.mode, item, generated)
               : item
           )),
         };
@@ -4701,7 +4802,7 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
         en: "No authoring sessions yet. Generate or import a draft to start one.",
       });
   const draftHasUnsavedChanges = isDraftEditDirty(selectedDraft, draftEdit);
-  const draftEditLocked = draftSaving || Boolean(draftSolutionGenerating) || (selectedDraft ? draftIsReadOnly(selectedDraft.status) : false);
+  const draftEditLocked = !canUpdateOwnProblem || draftSaving || Boolean(draftSolutionGenerating) || (selectedDraft ? draftIsReadOnly(selectedDraft.status) : false);
   const selectedUser = users.find((user: any) => user.id === selectedUserId) ?? null;
   const selectedProblem = problems.find((problem: any) => problem.id === selectedProblemId) ?? null;
   const problemEditLocked = problemSaving || Boolean(problemSolutionGenerating);
@@ -4882,7 +4983,7 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
       is_hidden: testcase.is_hidden,
       is_sample: testcase.is_sample,
       score: Number(testcase.score) || 0,
-      order: Number(testcase.order) || 0,
+      order: Number(testcase.order) || 1,
     });
     setProblemSaveMessage(localeText(locale, { zh: "用例已保存，建议重新校验。", en: "Testcase saved. Revalidation is recommended." }));
     await refreshProblemTestcases();
@@ -4902,7 +5003,7 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
         <h1>{text.title}</h1>
         <p className="muted">{text.copy}</p>
         <nav className="admin-section-tabs segmented" aria-label={text.title}>
-          {canCreateOwnProblem ? (
+          {canReadProblemDrafts ? (
             <button type="button" className={adminSection === "agent" ? "active" : ""} aria-pressed={adminSection === "agent"} onClick={() => setAdminSection("agent")}>{text.adminAgentSection}</button>
           ) : null}
           {canManageUsers ? (
@@ -4912,73 +5013,77 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
             <button type="button" className={adminSection === "problems" ? "active" : ""} aria-pressed={adminSection === "problems"} onClick={() => setAdminSection("problems")}>{text.adminProblemsSection}</button>
           ) : null}
         </nav>
-        {adminSection === "agent" && canCreateOwnProblem ? <section className="admin-panel problem-agent-panel">
+        {adminSection === "agent" && canReadProblemDrafts ? <section className="admin-panel problem-agent-panel">
           <div>
             <h2>{text.problemAgent}</h2>
             <p className="muted">{text.agentNotice}</p>
           </div>
-          <div className="agent-tabs segmented" role="tablist" aria-label={text.problemAgent}>
-            <button type="button" className={agentTab === "authoring" ? "active" : ""} aria-selected={agentTab === "authoring"} onClick={() => setAgentTab("authoring")}>{text.authoringTab}</button>
-            <button type="button" className={agentTab === "import" ? "active" : ""} aria-selected={agentTab === "import"} onClick={() => setAgentTab("import")}>{text.importTab}</button>
-          </div>
-          {agentTab === "authoring" ? (
-            <div className="agent-form">
-              <label>{localeText(locale, { zh: "主题", en: "Topic" })}<input value={agentTopic} onChange={(event) => setAgentTopic(event.target.value)} /></label>
-              <AgentDifficultyField value={agentDifficulty} locale={locale} onChange={setAgentDifficulty} />
-              <label>
-                {localeText(locale, { zh: "题目标签（Tag）", en: "Problem Tags" })}
-                <input
-                  value={agentTags}
-                  placeholder={localeText(locale, { zh: "逗号分隔，如 Graph, DP, 在线学习", en: "Comma separated, e.g. Graph, DP, Online Learning" })}
-                  onChange={(event) => setAgentTags(event.target.value)}
+          {canCreateOwnProblem ? (
+            <>
+              <div className="agent-tabs segmented" role="tablist" aria-label={text.problemAgent}>
+                <button type="button" className={agentTab === "authoring" ? "active" : ""} aria-selected={agentTab === "authoring"} onClick={() => setAgentTab("authoring")}>{text.authoringTab}</button>
+                <button type="button" className={agentTab === "import" ? "active" : ""} aria-selected={agentTab === "import"} onClick={() => setAgentTab("import")}>{text.importTab}</button>
+              </div>
+              {agentTab === "authoring" ? (
+                <div className="agent-form">
+                  <label>{localeText(locale, { zh: "主题", en: "Topic" })}<input value={agentTopic} onChange={(event) => setAgentTopic(event.target.value)} /></label>
+                  <AgentDifficultyField value={agentDifficulty} locale={locale} onChange={setAgentDifficulty} />
+                  <label>
+                    {localeText(locale, { zh: "题目标签（Tag）", en: "Problem Tags" })}
+                    <input
+                      value={agentTags}
+                      placeholder={localeText(locale, { zh: "逗号分隔，如 Graph, DP, 在线学习", en: "Comma separated, e.g. Graph, DP, Online Learning" })}
+                      onChange={(event) => setAgentTags(event.target.value)}
+                    />
+                  </label>
+                  <AgentModeField value={agentMode} locale={locale} onChange={setAgentMode} />
+                  <AgentLanguageField languages={agentLanguages} text={text} onToggle={toggleAgentLanguage} />
+                  <AgentModelField profiles={adminAiProfiles} value={agentModel} locale={locale} onChange={setAgentModel} />
+                  <label className="agent-constraints-field">
+                    {localeText(locale, { zh: "额外约束", en: "Constraints" })}
+                    <textarea
+                      value={agentConstraints}
+                      maxLength={2000}
+                      placeholder={localeText(locale, {
+                        zh: "补充题目要求，例如：业务背景、输入规模、必须覆盖的边界、期望考察的算法、不要出现的套路或样例风格。",
+                        en: "Add requirements such as story context, input scale, required boundaries, target algorithm, patterns to avoid, or sample style.",
+                      })}
+                      onChange={(event) => setAgentConstraints(event.target.value)}
+                    />
+                  </label>
+                  <button className="primary agent-generate-button" onClick={createAgentDraft} disabled={!agentCanGenerate}>{text.generateDraft}</button>
+                </div>
+              ) : (
+                <ProblemImportForm
+                  locale={locale}
+                  text={text}
+                  sourceUrl={importSourceUrl}
+                  rawMaterial={importRawMaterial}
+                  importNotes={importNotes}
+                  difficulty={agentDifficulty}
+                  tags={agentTags}
+                  mode={agentMode}
+                  model={agentModel}
+                  languages={agentLanguages}
+                  profiles={adminAiProfiles}
+                  canImport={importCanGenerate}
+                  onSourceUrlChange={setImportSourceUrl}
+                  onRawMaterialChange={setImportRawMaterial}
+                  onImportNotesChange={setImportNotes}
+                  onDifficultyChange={setAgentDifficulty}
+                  onTagsChange={setAgentTags}
+                  onModeChange={setAgentMode}
+                  onModelChange={setAgentModel}
+                  onToggleLanguage={toggleAgentLanguage}
+                  onSubmit={createImportDraft}
                 />
-              </label>
-              <AgentModeField value={agentMode} locale={locale} onChange={setAgentMode} />
-              <AgentLanguageField languages={agentLanguages} text={text} onToggle={toggleAgentLanguage} />
-              <AgentModelField profiles={adminAiProfiles} value={agentModel} locale={locale} onChange={setAgentModel} />
-              <label className="agent-constraints-field">
-                {localeText(locale, { zh: "额外约束", en: "Constraints" })}
-                <textarea
-                  value={agentConstraints}
-                  maxLength={2000}
-                  placeholder={localeText(locale, {
-                    zh: "补充题目要求，例如：业务背景、输入规模、必须覆盖的边界、期望考察的算法、不要出现的套路或样例风格。",
-                    en: "Add requirements such as story context, input scale, required boundaries, target algorithm, patterns to avoid, or sample style.",
-                  })}
-                  onChange={(event) => setAgentConstraints(event.target.value)}
-                />
-              </label>
-              <button className="primary agent-generate-button" onClick={createAgentDraft} disabled={!agentCanGenerate}>{text.generateDraft}</button>
-            </div>
-          ) : (
-            <ProblemImportForm
-              locale={locale}
-              text={text}
-              sourceUrl={importSourceUrl}
-              rawMaterial={importRawMaterial}
-              importNotes={importNotes}
-              difficulty={agentDifficulty}
-              tags={agentTags}
-              mode={agentMode}
-              model={agentModel}
-              languages={agentLanguages}
-              profiles={adminAiProfiles}
-              canImport={importCanGenerate}
-              onSourceUrlChange={setImportSourceUrl}
-              onRawMaterialChange={setImportRawMaterial}
-              onImportNotesChange={setImportNotes}
-              onDifficultyChange={setAgentDifficulty}
-              onTagsChange={setAgentTags}
-              onModeChange={setAgentMode}
-              onModelChange={setAgentModel}
-              onToggleLanguage={toggleAgentLanguage}
-              onSubmit={createImportDraft}
-            />
-          )}
-          {agentTab === "authoring" && !agentTopic.trim() ? <p className="muted model-unavailable-note">{localeText(locale, { zh: "填写主题后才能生成草稿。", en: "Enter a topic to generate a draft." })}</p> : null}
-          {agentTab === "import" && importRawMaterial.trim().length < 20 ? <p className="muted model-unavailable-note">{text.rawMaterialRequired}</p> : null}
-          {agentModelUnavailableReason ? <p className="muted model-unavailable-note">{agentModelUnavailableReason}</p> : null}
-          {agentMessage ? <p className="muted">{agentMessage}</p> : null}
+              )}
+              {agentTab === "authoring" && !agentTopic.trim() ? <p className="muted model-unavailable-note">{localeText(locale, { zh: "填写主题后才能生成草稿。", en: "Enter a topic to generate a draft." })}</p> : null}
+              {agentTab === "import" && importRawMaterial.trim().length < 20 ? <p className="muted model-unavailable-note">{text.rawMaterialRequired}</p> : null}
+              {agentModelUnavailableReason ? <p className="muted model-unavailable-note">{agentModelUnavailableReason}</p> : null}
+              {agentMessage ? <p className="muted">{agentMessage}</p> : null}
+            </>
+          ) : null}
           <div
             className={`agent-workspace ${agentLeftOpen ? "" : "agent-left-collapsed"} ${agentRightOpen ? "" : "agent-right-collapsed"} ${agentDrawerResizing ? "agent-is-resizing" : ""}`}
             style={agentWorkspaceStyle}
@@ -5054,7 +5159,7 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
               followUpDraft={agentFollowUpDraft}
               followUpLines={agentFollowUpLines}
               followUpBusy={agentFollowUpBusy}
-              canFollowUp={Boolean(selectedAgentRun && agentModelAvailable)}
+              canFollowUp={canCreateOwnProblem && Boolean(selectedAgentRun && agentModelAvailable)}
               emptyMessage={agentRunsEmptyMessage}
               onSelectRun={selectAgentRun}
               onSelectDraft={previewAgentDraft}
@@ -5116,7 +5221,7 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
                         <label>{text.titleLabel}<input value={draftEdit.title} disabled={draftEditLocked} onChange={(event) => updateDraftEdit({ title: event.target.value })} /></label>
                         <label>{text.slugLabel}<input value={draftEdit.slug} disabled={draftEditLocked} onChange={(event) => updateDraftEdit({ slug: event.target.value })} /></label>
                         <label>{text.modeLabel}
-                          <select value={draftEdit.mode} disabled={draftEditLocked} onChange={(event) => updateDraftEdit({ mode: event.target.value as ProblemAuthoringMode })}>
+                          <select value={draftEdit.mode} disabled={draftEditLocked} onChange={(event) => changeDraftMode(event.target.value as ProblemAuthoringMode)}>
                             <option value="both">{authoringModeLabel("both", locale)}</option>
                             <option value="function">{authoringModeLabel("function", locale)}</option>
                             <option value="acm">{authoringModeLabel("acm", locale)}</option>
@@ -5675,7 +5780,7 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
                       <label>{text.inputLabel}<textarea value={newTestcase.input} onChange={(event) => setNewTestcase((value) => ({ ...value, input: event.target.value }))} /></label>
                       <label>{text.outputLabel}<textarea value={newTestcase.output} onChange={(event) => setNewTestcase((value) => ({ ...value, output: event.target.value }))} /></label>
                       <label>{text.scoreLabel}<input type="number" min="0" value={newTestcase.score} onChange={(event) => setNewTestcase((value) => ({ ...value, score: event.target.value }))} /></label>
-                      <label>{text.orderLabel}<input type="number" min="0" value={newTestcase.order} onChange={(event) => setNewTestcase((value) => ({ ...value, order: event.target.value }))} /></label>
+                      <label>{text.orderLabel}<input type="number" min="1" value={newTestcase.order} onChange={(event) => setNewTestcase((value) => ({ ...value, order: event.target.value }))} /></label>
                       <label className="checkbox-label"><input type="checkbox" checked={newTestcase.is_hidden} onChange={(event) => setNewTestcase((value) => ({ ...value, is_hidden: event.target.checked, is_sample: event.target.checked ? false : value.is_sample }))} />{text.hidden}</label>
                       <label className="checkbox-label"><input type="checkbox" checked={newTestcase.is_sample} onChange={(event) => setNewTestcase((value) => ({ ...value, is_sample: event.target.checked, is_hidden: event.target.checked ? false : value.is_hidden }))} />{text.sample}</label>
                     </div>
@@ -5697,7 +5802,7 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
                             <label>{text.inputLabel}<textarea value={edit.input} onChange={(event) => updateTestcaseEdit(testcase.id, { input: event.target.value })} /></label>
                             <label>{text.outputLabel}<textarea value={edit.output} onChange={(event) => updateTestcaseEdit(testcase.id, { output: event.target.value })} /></label>
                             <label>{text.scoreLabel}<input type="number" min="0" value={edit.score} onChange={(event) => updateTestcaseEdit(testcase.id, { score: Number(event.target.value) || 0 })} /></label>
-                            <label>{text.orderLabel}<input type="number" min="0" value={edit.order} onChange={(event) => updateTestcaseEdit(testcase.id, { order: Number(event.target.value) || 0 })} /></label>
+                            <label>{text.orderLabel}<input type="number" min="1" value={edit.order} onChange={(event) => updateTestcaseEdit(testcase.id, { order: Number(event.target.value) || 1 })} /></label>
                             <label className="checkbox-label"><input type="checkbox" checked={edit.is_hidden} onChange={(event) => updateTestcaseEdit(testcase.id, { is_hidden: event.target.checked })} />{text.hidden}</label>
                             <label className="checkbox-label"><input type="checkbox" checked={edit.is_sample} onChange={(event) => updateTestcaseEdit(testcase.id, { is_sample: event.target.checked })} />{text.sample}</label>
                           </div>

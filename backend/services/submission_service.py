@@ -1,13 +1,15 @@
+import json
 import logging
 import uuid
 from datetime import datetime
 
+from sqlalchemy import case, func, update
 from sqlalchemy.orm import Session
 
 from backend.core.config import settings
 from backend.core.languages import Language
 from backend.core.time import utc_now
-from backend.models import Problem, Submission, SubmissionResult, SubmissionStatus
+from backend.models import Problem, Submission, SubmissionResult, SubmissionStatus, TestCase
 from backend.schemas.submission import (
     SubmissionCreate,
     SubmissionDetail,
@@ -15,6 +17,7 @@ from backend.schemas.submission import (
     TestCaseResultResponse,
 )
 from backend.services.function_mode import wrap_function_submission
+from backend.services.problem_modes import FUNCTION_SIGNATURES
 from backend.services.queue_service import queue_service
 
 logger = logging.getLogger(__name__)
@@ -55,7 +58,8 @@ class SubmissionService:
             raise ValueError("Problem not found")
         if not problem.is_public and not is_admin:
             raise ValueError("Problem not found")
-        judge_code = self._prepare_judge_code(submission_data, problem)
+        judge_mode = self._resolve_judge_mode(submission_data, problem)
+        judge_code = self._prepare_judge_code(submission_data, problem, judge_mode)
         self._ensure_judge_dispatch_available()
 
         # Create submission
@@ -66,6 +70,7 @@ class SubmissionService:
             code=submission_data.code,
             language=submission_data.language,
             status=SubmissionStatus.PENDING,
+            is_full_submission=True,
             ip_address=ip_address,
         )
         self.db.add(submission)
@@ -77,14 +82,14 @@ class SubmissionService:
                 submission,
                 use_hidden=True,
                 judge_code=judge_code,
-                judge_mode=submission_data.judge_mode,
+                judge_mode=judge_mode,
             )
         except JudgeServiceUnavailableError:
             self._mark_submission_judge_unavailable(submission)
             raise
 
-        # Count only submissions that were accepted into the judge dispatch path.
-        problem.total_submissions = problem.total_submissions + 1  # type: ignore[assignment]
+        # Count only full submissions that were accepted into the judge dispatch path.
+        self._increment_problem_total_submissions(problem)
         self.db.commit()
 
         return submission
@@ -105,7 +110,8 @@ class SubmissionService:
             raise ValueError("Problem not found")
         if not problem.is_public and not is_admin:
             raise ValueError("Problem not found")
-        judge_code = self._prepare_judge_code(submission_data, problem)
+        judge_mode = self._resolve_judge_mode(submission_data, problem)
+        judge_code = self._prepare_judge_code(submission_data, problem, judge_mode)
         self._ensure_judge_dispatch_available()
 
         # Create submission
@@ -116,6 +122,7 @@ class SubmissionService:
             code=submission_data.code,
             language=submission_data.language,
             status=SubmissionStatus.PENDING,
+            is_full_submission=False,
             ip_address=ip_address,
         )
         self.db.add(submission)
@@ -127,7 +134,7 @@ class SubmissionService:
                 submission,
                 use_hidden=False,
                 judge_code=judge_code,
-                judge_mode=submission_data.judge_mode,
+                judge_mode=judge_mode,
                 run_testcases=[{"input": item.input} for item in (submission_data.run_testcases or [])] or None,
             )
         except JudgeServiceUnavailableError:
@@ -136,8 +143,54 @@ class SubmissionService:
 
         return submission
 
-    def _prepare_judge_code(self, submission_data: SubmissionCreate, problem: Problem) -> str:
-        if submission_data.judge_mode == "function":
+    def _resolve_judge_mode(self, submission_data: SubmissionCreate, problem: Problem) -> str:
+        requested_mode = submission_data.judge_mode
+        requested_explicitly = requested_mode is not None and "judge_mode" in submission_data.model_fields_set
+        problem_mode = str(problem.mode or "").lower()
+        supports_acm = problem_mode == "acm" or (problem_mode == "both" and self._problem_has_acm_testcase_view(problem))
+        supports_function = bool(getattr(problem, "function_signature", None) or FUNCTION_SIGNATURES.get(str(problem.slug)))
+
+        if requested_mode == "function":
+            if supports_function:
+                return "function"
+            raise ValueError("Function mode is not available for this problem")
+
+        if supports_acm:
+            return "acm"
+        if not requested_explicitly and supports_function:
+            return "function"
+        raise ValueError("ACM mode is not available for this problem")
+
+    def _problem_has_acm_testcase_view(self, problem: Problem) -> bool:
+        loaded_testcases = getattr(problem, "testcases", None)
+        if loaded_testcases:
+            testcases = loaded_testcases
+        else:
+            query = getattr(self.db, "query", None)
+            if not callable(query):
+                return False
+            testcases = query(TestCase).filter(TestCase.problem_id == problem.id).all()
+        return any(self._has_io_view(getattr(testcase, "io_metadata_json", None), "acm") for testcase in testcases)
+
+    @staticmethod
+    def _has_io_view(raw_metadata: object, mode: str) -> bool:
+        if not raw_metadata:
+            return False
+        try:
+            metadata = json.loads(str(raw_metadata))
+        except json.JSONDecodeError:
+            return False
+        if not isinstance(metadata, dict):
+            return False
+        view = metadata.get(mode)
+        return (
+            isinstance(view, dict)
+            and view.get("input") is not None
+            and view.get("output") is not None
+        )
+
+    def _prepare_judge_code(self, submission_data: SubmissionCreate, problem: Problem, judge_mode: str) -> str:
+        if judge_mode == "function":
             return wrap_function_submission(
                 submission_data.code,
                 submission_data.language,
@@ -145,6 +198,29 @@ class SubmissionService:
                 problem.function_signature,  # type: ignore[arg-type]
             )
         return submission_data.code
+
+    def _increment_problem_total_submissions(self, problem: Problem) -> None:
+        self.db.execute(
+            update(Problem)
+            .where(Problem.id == problem.id)
+            .values(total_submissions=func.coalesce(Problem.total_submissions, 0) + 1)
+            .execution_options(synchronize_session="fetch")
+        )
+        if not isinstance(self.db, Session):
+            problem.total_submissions = int(getattr(problem, "total_submissions", 0) or 0) + 1  # type: ignore[assignment]
+
+    def _increment_problem_accepted_submissions(self, problem: Problem, delta: int, problem_id: object | None = None) -> None:
+        target_problem_id = getattr(problem, "id", None) or problem_id
+        next_count = func.coalesce(Problem.accepted_submissions, 0) + delta
+        if target_problem_id is not None:
+            self.db.execute(
+                update(Problem)
+                .where(Problem.id == target_problem_id)
+                .values(accepted_submissions=case((next_count < 0, 0), else_=next_count))
+                .execution_options(synchronize_session="fetch")
+            )
+        if not isinstance(self.db, Session):
+            problem.accepted_submissions = max(0, int(getattr(problem, "accepted_submissions", 0) or 0) + delta)  # type: ignore[assignment]
 
     def _queue_or_judge_now(
         self,
@@ -320,7 +396,7 @@ class SubmissionService:
                     language=s.language,  # type: ignore[arg-type]
                     status=s.status.value,
                     result=s.result.value if s.result else None,
-                    error_message=s.error_message,  # type: ignore[arg-type]
+                    error_message=self._safe_submission_error_message(s),  # type: ignore[arg-type]
                     score=s.score,  # type: ignore[arg-type]
                     execute_time=s.execute_time,  # type: ignore[arg-type]
                     created_at=s.created_at.isoformat(),
@@ -344,32 +420,39 @@ class SubmissionService:
         if not submission:
             raise ValueError("Submission not found")
 
-        was_accepted = submission.status == SubmissionStatus.FINISHED and submission.result == SubmissionResult.AC
+        was_accepted = self._submission_is_accepted(submission)
         submission.status = status  # type: ignore[assignment]
-        if result:
+        if result is not None:
             submission.result = result  # type: ignore[assignment]
-        if error_message:
-            submission.error_message = error_message  # type: ignore[assignment]
-        if execute_time:
-            submission.execute_time = execute_time  # type: ignore[assignment]
-        if memory_used:
-            submission.memory_used = memory_used  # type: ignore[assignment]
+        else:
+            submission.result = None  # type: ignore[assignment]
+        submission.error_message = error_message  # type: ignore[assignment]
+        submission.execute_time = execute_time  # type: ignore[assignment]
+        submission.memory_used = memory_used  # type: ignore[assignment]
         submission.score = score  # type: ignore[assignment]
 
         if status == SubmissionStatus.FINISHED:
             submission.finished_at = utc_now()  # type: ignore[assignment]
+        else:
+            submission.finished_at = None  # type: ignore[assignment]
 
-            # Update problem accepted count if AC
-            result_value = result.value if hasattr(result, "value") else result
-            if result_value == "ac" and not was_accepted:
-                problem = self.db.query(Problem).filter(Problem.id == submission.problem_id).first()
-                if problem:
-                    problem.accepted_submissions = problem.accepted_submissions + 1  # type: ignore[assignment]
+        is_accepted = self._submission_is_accepted(submission)
+        if is_accepted != was_accepted and bool(getattr(submission, "is_full_submission", True)):
+            problem = self.db.query(Problem).filter(Problem.id == submission.problem_id).first()
+            if problem:
+                delta = 1 if is_accepted else -1
+                self._increment_problem_accepted_submissions(problem, delta, submission.problem_id)
 
         self.db.commit()
         self.db.refresh(submission)
 
         return submission
+
+    @staticmethod
+    def _submission_is_accepted(submission: Submission) -> bool:
+        status = submission.status.value if hasattr(submission.status, "value") else submission.status
+        result = submission.result.value if hasattr(submission.result, "value") else submission.result
+        return status == SubmissionStatus.FINISHED.value and result == SubmissionResult.AC.value
 
     def _to_detail(self, submission: Submission) -> SubmissionDetail:
         """Convert submission to detail response."""

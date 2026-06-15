@@ -47,6 +47,19 @@ from backend.services.function_mode import wrap_function_submission
 DEFAULT_AUTHORING_REPAIR_ATTEMPTS = 6
 MAX_AUTHORING_REPAIR_ATTEMPTS_LIMIT = 8
 SLUG_RESERVED_DRAFT_STATUSES = {"draft", "validating", "validated"}
+SAFE_RUN_CONTEXT_REDACT_KEYS = {
+    "case_results",
+    "code",
+    "current_code",
+    "hidden_testcases",
+    "official_solution_code",
+    "official_solutions",
+    "prompt",
+    "raw_material",
+    "testcases",
+    "testcases_json",
+}
+SAFE_RUN_CONTEXT_TOKEN_METRIC_KEYS = {"completion_tokens", "prompt_tokens", "reasoning_tokens", "total_tokens"}
 
 
 class AgentRunFailedError(ValueError):
@@ -233,10 +246,9 @@ class ProblemDraftValidationAdapter:
 
     def _run_solution(self, draft: AuthoredProblemDraft, testcases: list[dict[str, Any]]) -> list[dict[str, Any]]:
         results: list[dict[str, Any]] = []
-        execution_modes = self._execution_modes_for_draft(draft)
         for solution in draft.official_solutions:
             language = solution.language
-            for execution_mode in execution_modes:
+            for execution_mode in self._execution_modes_for_solution(draft, solution):
                 source_code = self._solution_code_for_mode(solution, execution_mode)
                 try:
                     code = (
@@ -257,7 +269,7 @@ class ProblemDraftValidationAdapter:
                             "solution_language": language,
                             "execution_mode": execution_mode,
                             "problem_mode": draft.mode,
-                            "validation_mode": self._validation_mode_label(draft, execution_mode),
+                            "validation_mode": self._validation_mode_label(draft, solution, execution_mode),
                             "passed": False,
                             "status": "se",
                             "error_message": str(exc),
@@ -284,7 +296,7 @@ class ProblemDraftValidationAdapter:
                             "solution_language": language,
                             "execution_mode": execution_mode,
                             "problem_mode": draft.mode,
-                            "validation_mode": self._validation_mode_label(draft, execution_mode),
+                            "validation_mode": self._validation_mode_label(draft, solution, execution_mode),
                             "passed": passed,
                             "status": "ac" if passed else status_value if status_value != "ac" else "wa",
                             "execute_time": execution.get("execute_time", 0),
@@ -294,16 +306,12 @@ class ProblemDraftValidationAdapter:
                     )
         return results
 
-    def _execution_modes_for_draft(self, draft: AuthoredProblemDraft) -> list[str]:
+    def _execution_modes_for_solution(self, draft: AuthoredProblemDraft, solution: AuthoredOfficialSolution) -> list[str]:
         if draft.mode == "function":
             return ["function"]
         if draft.mode == "acm":
             return ["acm"]
-        has_dual_solution_code = any(
-            solution.acm_code and solution.function_code
-            for solution in draft.official_solutions
-        )
-        return ["acm", "function"] if has_dual_solution_code else ["function"]
+        return ["acm", "function"] if solution.acm_code else ["function"]
 
     def _solution_code_for_mode(self, solution: AuthoredOfficialSolution, execution_mode: str) -> str:
         if execution_mode == "acm" and solution.acm_code:
@@ -312,8 +320,17 @@ class ProblemDraftValidationAdapter:
             return solution.function_code
         return solution.code
 
-    def _validation_mode_label(self, draft: AuthoredProblemDraft, execution_mode: str) -> str:
-        if draft.mode == "both" and execution_mode == "function" and self._execution_modes_for_draft(draft) == ["function"]:
+    def _validation_mode_label(
+        self,
+        draft: AuthoredProblemDraft,
+        solution: AuthoredOfficialSolution,
+        execution_mode: str,
+    ) -> str:
+        if (
+            draft.mode == "both"
+            and execution_mode == "function"
+            and self._execution_modes_for_solution(draft, solution) == ["function"]
+        ):
             return "canonical_function"
         return execution_mode
 
@@ -1200,7 +1217,6 @@ class ProblemAuthoringAgentService:
                     "model_profile": model_profile,
                     "locale": locale,
                     "message_length": len(message.strip()),
-                    "message": message.strip()[:2000],
                     "asked_by": str(current_user.id),
                 },
                 exc.metadata,
@@ -1226,13 +1242,13 @@ class ProblemAuthoringAgentService:
                 "model_profile": model_profile,
                 "locale": locale,
                 "message_length": len(message.strip()),
-                "message": message.strip()[:2000],
                 "asked_by": str(current_user.id),
             },
             {
                 **completion.metadata,
-                "message": answer,
+                "message_length": len(answer),
                 "suggested_actions": suggested_actions,
+                "suggested_action_count": len(suggested_actions),
             },
             "succeeded",
         )
@@ -2359,13 +2375,13 @@ class ProblemAuthoringAgentService:
 
     def _safe_run_context(self, run: AgentRun) -> dict[str, Any]:
         run_input = load_json(run.input_json, {})
-        safe_input = {
-            key: value
-            for key, value in run_input.items()
-            if key not in {"raw_material", "code", "official_solution_code", "official_solutions"}
-        }
-        if "raw_material" in run_input:
-            safe_input["raw_material_length"] = len(str(run_input.get("raw_material") or ""))
+        safe_input: dict[str, Any] = {}
+        for key, value in run_input.items():
+            key_text = str(key)
+            if key_text == "raw_material":
+                safe_input["raw_material_length"] = len(str(value or ""))
+                continue
+            safe_input[key_text] = self._safe_run_context_value(value, key_text)
         steps = (
             self.db.query(AgentStep)
             .filter(AgentStep.run_id == run.id)
@@ -2401,6 +2417,47 @@ class ProblemAuthoringAgentService:
             "input": safe_input,
             "steps": safe_steps,
         }
+
+    @staticmethod
+    def _redact_safe_run_context_key(key: str) -> bool:
+        normalized = key.lower()
+        if normalized in SAFE_RUN_CONTEXT_TOKEN_METRIC_KEYS:
+            return False
+        if normalized in SAFE_RUN_CONTEXT_REDACT_KEYS:
+            return True
+        if normalized.endswith("_code") or normalized.endswith("_secret") or normalized.endswith("_password"):
+            return True
+        if normalized in {"api_key", "api_secret", "password", "secret", "token"}:
+            return True
+        if normalized.endswith("_token") or normalized.endswith("_tokens") or normalized == "tokens":
+            return True
+        return False
+
+    def _safe_run_context_value(self, value: Any, key: str | None = None, depth: int = 0) -> Any:
+        if key and self._redact_safe_run_context_key(key):
+            return f"[redacted {key}; {len(str(value or ''))} chars]"
+        if value is None or isinstance(value, bool | int | float):
+            return value
+        if isinstance(value, str):
+            return self._truncate(value, 500)
+        if depth >= 4:
+            return "[truncated nested value]"
+        if isinstance(value, list):
+            items = [self._safe_run_context_value(item, key, depth + 1) for item in value[:20]]
+            if len(value) > 20:
+                items.append(f"[truncated {len(value) - 20} more items]")
+            return items
+        if isinstance(value, dict):
+            output: dict[str, Any] = {}
+            entries = list(value.items())[:40]
+            for entry_key, entry_value in entries:
+                entry_key_text = str(entry_key)
+                output[entry_key_text] = self._safe_run_context_value(entry_value, entry_key_text, depth + 1)
+            extra_count = len(value) - len(entries)
+            if extra_count > 0:
+                output["__truncated"] = f"{extra_count} more fields"
+            return output
+        return self._truncate(value, 500)
 
     def _truncate(self, value: Any, limit: int) -> str | None:
         if value is None:

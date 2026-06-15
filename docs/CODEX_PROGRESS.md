@@ -3,12 +3,19 @@
 ## 2026-06-15 Logic Audit, Hidden-Case Hardening, And Admin UI Fixes
 
 - [x] Hardened hidden-testcase isolation across judge execution, submission detail responses, AI explain contexts, admin solution-generation contexts, and authoring repair prompts. Hidden failures now return generic status text and redact even short hidden input/output values instead of only values with 8+ characters.
+- [x] Server-side Agent run responses, SSE snapshots, session messages, draft source summaries, and follow-up prompt contexts now redact raw imported material, code fields, testcase collections, `case_results`, prompts, non-metric token fields, and secrets. Agent follow-up messages are persisted as length summaries instead of replaying administrator text or model answers.
 - [x] Added service-layer ownership checks for Problem Agent run follow-up chat and retry operations, returning 403 when a content admin tries to act on another author's run.
+- [x] Split draft permissions so content admins with create, update, or publish rights can read their own Agent runs and drafts, while create/update/publish actions remain separately guarded server-side and in the admin UI.
 - [x] Preserved dual-mode draft official solution variants end to end: draft responses keep `function_code`/`acm_code`, and the admin editor now shows separate function and ACM code fields for `both` mode instead of overwriting one with the other.
+- [x] Changed both-mode draft validation to decide ACM/function execution per official solution language, so a language with ACM code validates both modes while a function-only language validates as canonical function mode.
 - [x] Fixed workbench judge-mode persistence so reloading a dual-mode problem no longer resets an explicit ACM selection back to function mode when ACM is still supported.
+- [x] Tightened submission state transitions: stale error/result/finish timestamps and stale runtime metrics are cleared when status changes, zero runtime metrics persist, accepted counts are incremented and decremented consistently for full submissions only, NULL total submission counts are treated as zero, hidden failure errors are sanitized in list/create/run/detail responses, and omitted judge mode now defaults function-only problems to function mode while explicit unsupported modes fail with 400.
+- [x] Added Alembic revision `20260615_0012` with `submissions.is_full_submission`; public sample runs no longer affect problem submission or accepted counters, and counter updates use SQL expressions instead of plain read/modify/write increments.
+- [x] Fixed public problem list behavior so `sort=ac_rate` uses `coalesce`d acceptance-rate columns instead of silently sorting by creation time or NULL ordering, and clamped negative/overlarge submission counters in list/detail/admin overview responses.
+- [x] Fixed admin editing edge cases: explicit `hint: null` and testcase `io_metadata: null` now clear stored values, and formal testcase create/update order is one-based (`ge=1`) across backend validation and frontend inputs.
 - [x] Tightened frontend admin navigation and publish actions around actual content permissions, and made corrupt cached AI explanations self-heal by dropping invalid localStorage entries.
 - [x] Updated README, Chinese README, deployment docs, and the acceptance harness doc for `.env.*` ignore wording and the current local API port `127.0.0.1:8010`.
-- [x] Verification passed: `uv run ruff check .`; `uv run pytest` (260 passed, 2 existing FastAPI `regex` warnings); `cd frontend && npm run build` (existing Vite large chunk warnings); `cd frontend && npm test` (11 files / 52 tests).
+- [x] Verification passed: `uv run ruff check .`; `uv run pytest` (283 passed); `cd frontend && npm test` (11 files / 57 tests); `cd frontend && npm run build` (existing Vite large chunk warnings).
 
 ## 2026-06-11 Library Default, Auth Refresh, And Dev Proxy
 
@@ -119,7 +126,7 @@
 - [x] Added `source_metadata_json` through Alembic revision `20260606_0008` and included safe source summaries in admin draft responses while keeping public problem APIs free of raw material.
 - [x] Added an import-specific prompt, schema, service path, and `POST /api/v1/admin/agent/problem-imports`; runs use `problem_import` and record `extract_rewrite`, validation, and persistence steps.
 - [x] Reused the existing authoring validation, repair, slug, persistence, and official-solution checks so imported material still becomes a normal `ProblemDraft` requiring administrator approval.
-- [x] Added the admin UI `导入题目` tab with source URL, large raw-material textarea, adaptation notes, existing model/language controls, imported draft chips, and admin-only source preview.
+- [x] Added the admin UI `导入题目` tab with source URL, large raw-material textarea, adaptation notes, existing model/language controls, and imported draft chips. Admin draft summaries now show source URL, notes, and raw-material length only, not the pasted raw text.
 - [x] Updated README, README.zh-CN, acceptance harness, and project-guide docs for the import workflow, source metadata boundary, frontend admin tab, and migration note.
 - [x] Verification passed: `uv run ruff check .`; `uv run pytest` (183 passed, existing FastAPI `regex` warnings); `cd frontend && npm test` (10 files / 32 tests, existing jsdom canvas notices); `cd frontend && npm run build` (existing large chunk warnings).
 

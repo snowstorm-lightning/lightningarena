@@ -81,6 +81,33 @@ def _testcase(problem_id: uuid.UUID, order: int, hidden: bool = False) -> Proble
     )
 
 
+def test_problem_sort_expression_uses_acceptance_rate_columns():
+    expression = ProblemService._sort_expression("ac_rate")
+    compiled = str(expression.compile(compile_kwargs={"literal_binds": True}))
+
+    assert "accepted_submissions" in compiled
+    assert "total_submissions" in compiled
+    assert "coalesce" in compiled.lower()
+    assert ProblemService._sort_expression("unknown") is Problem.created_at
+
+
+def test_problem_submission_counts_are_clamped():
+    problem = _problem()
+    problem.total_submissions = -3
+    problem.accepted_submissions = 7
+
+    assert ProblemService._total_submissions(problem) == 0
+    assert ProblemService._accepted_submissions(problem) == 0
+    assert ProblemService._ac_rate(problem) == 0.0
+
+    problem.total_submissions = 3
+    problem.accepted_submissions = 7
+
+    assert ProblemService._total_submissions(problem) == 3
+    assert ProblemService._accepted_submissions(problem) == 3
+    assert ProblemService._ac_rate(problem) == 1.0
+
+
 def _metadata_case(
     problem_id: uuid.UUID,
     order: int,
