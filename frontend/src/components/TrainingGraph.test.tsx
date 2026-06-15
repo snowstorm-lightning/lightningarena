@@ -16,6 +16,7 @@ test("renders training graph nodes", () => {
           total_submissions: 10,
           accepted_submissions: 5,
           ac_rate: 0.5,
+          is_completed: false,
           is_public: true,
           mode: "acm",
           created_at: "2026-05-12T00:00:00",

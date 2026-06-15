@@ -22,6 +22,7 @@ class ProblemListItem(BaseModel):
     total_submissions: int
     accepted_submissions: int
     ac_rate: float
+    is_completed: bool = False
     is_public: bool
     mode: str = "acm"
     function_signature: str | None = None

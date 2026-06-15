@@ -130,6 +130,52 @@ describe("API error formatting", () => {
     fetchMock.mockRestore();
   });
 
+  test("loads problem list pagination and keeps the legacy array helper", async () => {
+    clearAuthTokens();
+    const problem = {
+      id: "problem-1",
+      title: "Two Sum",
+      slug: "two-sum",
+      difficulty: "easy",
+      tags: ["Array"],
+      total_submissions: 10,
+      accepted_submissions: 6,
+      ac_rate: 0.6,
+      is_completed: true,
+      is_public: true,
+      mode: "function",
+      created_at: "2026-06-07T00:00:00Z",
+    };
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        success: true,
+        data: [problem],
+        pagination: { page: 2, page_size: 20, total: 41, completed: 7, total_pages: 3 },
+      }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        success: true,
+        data: [problem],
+        pagination: { page: 1, page_size: 20, total: 41, completed: 7, total_pages: 3 },
+      }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }));
+
+    const page = await api.problemList({ page: 2 });
+    const legacyItems = await api.problems({});
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/v1/problems?page=2");
+    expect(page.pagination).toMatchObject({ page: 2, page_size: 20, total: 41, completed: 7, total_pages: 3 });
+    expect(page.data[0]?.is_completed).toBe(true);
+    expect(legacyItems).toHaveLength(1);
+    expect(legacyItems[0]?.id).toBe("problem-1");
+
+    fetchMock.mockRestore();
+  });
+
   test("posts problem imports to the admin import endpoint", async () => {
     clearAuthTokens();
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({

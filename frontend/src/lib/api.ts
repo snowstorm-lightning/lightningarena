@@ -31,6 +31,19 @@ export type ProblemFilters = {
   page_size?: number;
 };
 
+export type ProblemListPagination = {
+  page: number;
+  page_size: number;
+  total: number;
+  completed: number;
+  total_pages: number;
+};
+
+export type ProblemListResult = {
+  data: ProblemListItem[];
+  pagination: ProblemListPagination;
+};
+
 export type AIModelProfile = "default" | "deepseek" | "deepseek-pro" | "qwen-local";
 export type AIProfile = {
   value: AIModelProfile;
@@ -358,6 +371,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function parseProblemListResult(data: any): ProblemListResult {
+  const pagination = data?.pagination ?? {};
+  return {
+    data: problemListItemSchema.array().parse(data?.data ?? []),
+    pagination: {
+      page: Number(pagination.page ?? 1),
+      page_size: Number(pagination.page_size ?? 20),
+      total: Number(pagination.total ?? 0),
+      completed: Number(pagination.completed ?? 0),
+      total_pages: Number(pagination.total_pages ?? 0),
+    },
+  };
+}
+
 function safeErrorText(value: string, fallback: string): string {
   const text = value.trim();
   if (!text) return fallback;
@@ -681,16 +708,18 @@ export const api = {
   async adminRejectProblemDraft(draftId: string): Promise<ProblemDraft> {
     return request(`/api/v1/admin/problem-drafts/${draftId}/reject`, { method: "POST" }, (data: any) => data);
   },
-  async problems(filters: ProblemFilters): Promise<ProblemListItem[]> {
+  async problemList(filters: ProblemFilters): Promise<ProblemListResult> {
     const params = new URLSearchParams();
     if (filters.keyword) params.set("keyword", filters.keyword);
     if (filters.difficulty) params.set("difficulty", filters.difficulty);
     if (filters.tags) params.set("tags", filters.tags);
     params.set("page", String(filters.page ?? 1));
     if (filters.page_size) params.set("page_size", String(filters.page_size));
-    return request(`/api/v1/problems?${params}`, { method: "GET" }, (data: any) =>
-      problemListItemSchema.array().parse(data.data ?? []),
-    );
+    return request(`/api/v1/problems?${params}`, { method: "GET" }, parseProblemListResult);
+  },
+  async problems(filters: ProblemFilters): Promise<ProblemListItem[]> {
+    const result = await api.problemList(filters);
+    return result.data;
   },
   async problem(id: string, locale = "zh", judgeMode?: JudgeMode): Promise<ProblemDetail> {
     const params = new URLSearchParams({ locale });

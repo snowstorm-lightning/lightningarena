@@ -19,10 +19,12 @@ Upgrade the current FastAPI + PostgreSQL + Redis + Docker Worker + static fronte
 - Submission state handling now clears stale errors/results/finish timestamps and stale runtime metrics, preserves zero runtime metrics, adjusts accepted counts in both directions for full submissions only, treats NULL total submission counts as zero, sanitizes hidden failure errors across list/create/run/detail responses, and defaults omitted judge mode to function for function-only problems while rejecting explicit unsupported modes with 400.
 - Alembic revision `20260615_0012` adds `submissions.is_full_submission`; public sample runs no longer affect problem submission or accepted counters, and counter updates use SQL expressions instead of plain read/modify/write increments.
 - Public problem `sort=ac_rate` now sorts by `coalesce`d acceptance-rate columns, and list/detail/admin overview counters clamp inconsistent negative or over-accepted submission counts.
+- Public problem listing now returns `pagination.completed` and per-item `is_completed`. Completion is the current user's distinct full-submission AC problem count under the active filters; run-only public sample records are excluded. The frontend keeps the old array helper for graph callers and uses the paginated helper in the library.
+- The problem library now shows a responsive summary strip with filtered total, completed, and current-page counts. Pagination buttons use backend `total_pages`, and localized client-side search reports loaded matches after fetching all pages for that filter.
 - Admin problem edits can explicitly clear `hint`, testcase edits can explicitly clear `io_metadata`, and formal testcase order is one-based (`ge=1`) in backend validation and frontend controls.
 - LocalStorage corruption in cached AI explanations no longer breaks retrieval; invalid cache entries are removed and treated as a miss.
 - README and README.zh-CN now state that Agent trace/follow-up summaries omit raw imported material, hidden testcases, and solution code.
-- Verification passed: `uv run ruff check .`; `uv run pytest` (283 passed); `cd frontend && npm test` (11 files / 57 tests); `cd frontend && npm run build` (existing Vite large chunk warnings).
+- Verification passed: `uv run ruff check .`; `uv run pytest` (285 passed); `cd frontend && npm test` (11 files / 59 tests); `cd frontend && npm run build` (existing Vite large chunk warnings). Local API smoke after `docker compose restart api` returned the new problem-list fields, and headless Chromium screenshots at desktop and mobile widths showed the summary strip without visible overflow.
 
 ## 2026-06-11 Library Default, Auth Refresh, And Dev Proxy
 

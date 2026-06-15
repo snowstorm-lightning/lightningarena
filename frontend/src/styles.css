@@ -2177,10 +2177,48 @@ p {
 
 .library-controls {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
   margin: 0 0 12px;
+}
+
+.library-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.library-summary span {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 6px 10px;
+  border: var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-soft);
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+.library-summary strong {
+  color: var(--color-ink-strong);
+  font-size: var(--font-size-lg);
+  line-height: 1;
+}
+
+.layout-control {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-left: auto;
 }
 
 .layout-toggle button {
@@ -3892,6 +3930,10 @@ p {
 @media (max-width: 900px) {
   .library-controls {
     justify-content: flex-start;
+  }
+
+  .layout-control {
+    margin-left: 0;
   }
 
   .problem-row {

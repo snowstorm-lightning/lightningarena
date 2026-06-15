@@ -1,6 +1,13 @@
 import { describe, expect, test } from "vitest";
 
-import { aiExplainSchema, aiHintSchema, aiReviewSchema, problemDetailSchema, problemDiscussionSchema } from "./schemas";
+import {
+  aiExplainSchema,
+  aiHintSchema,
+  aiReviewSchema,
+  problemDetailSchema,
+  problemDiscussionSchema,
+  problemListItemSchema,
+} from "./schemas";
 
 describe("AI response schemas", () => {
   test("validates explain, review, and hint payloads", () => {
@@ -58,6 +65,24 @@ describe("problem schemas", () => {
     });
 
     expect(detail.sample_testcases[0]?.explanation).toBe("中文示例解释");
+  });
+
+  test("defaults problem completion state for older list payloads", () => {
+    const item = problemListItemSchema.parse({
+      id: "problem-1",
+      title: "Two Sum",
+      slug: "two-sum",
+      difficulty: "easy",
+      tags: ["Array"],
+      total_submissions: 0,
+      accepted_submissions: 0,
+      ac_rate: 0,
+      is_public: true,
+      mode: "function",
+      created_at: "2026-06-07T00:00:00Z",
+    });
+
+    expect(item.is_completed).toBe(false);
   });
 
   test("parses nested discussion replies with action metadata defaults", () => {

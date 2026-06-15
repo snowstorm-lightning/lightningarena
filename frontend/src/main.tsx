@@ -621,12 +621,14 @@ function LibraryPage({
   selectedId,
   selectedTag,
   locale,
+  currentUser,
   onSelect,
   onGraph,
 }: {
   selectedId: string | null;
   selectedTag: string;
   locale: Locale;
+  currentUser: CurrentUser | null;
   onSelect: (id: string) => void;
   onGraph: () => void;
 }) {
@@ -670,29 +672,49 @@ function LibraryPage({
   const needsLocalizedSearch = !LOCALE_META[locale].sourceText && Array.from(trimmedKeyword).some((char) => char.charCodeAt(0) > 127);
   const filters: ProblemFilters = { keyword: needsLocalizedSearch ? "" : keyword, difficulty, tags: canonicalTagQuery(tags, locale), page };
   const problemsQuery = useQuery({
-    queryKey: ["problems", filters, needsLocalizedSearch],
+    queryKey: ["problems", "library", filters, needsLocalizedSearch, currentUser?.id ?? "guest"],
     queryFn: async () => {
-      if (!needsLocalizedSearch) return api.problems(filters);
+      if (!needsLocalizedSearch) return api.problemList(filters);
       const localizedFilters = { ...filters, page: 1, page_size: 100 };
-      const [firstPage, secondPage] = await Promise.all([
-        api.problems(localizedFilters),
-        api.problems({ ...localizedFilters, page: 2 }),
-      ]);
+      const firstPage = await api.problemList(localizedFilters);
+      const remainingPages = Array.from(
+        { length: Math.max(0, firstPage.pagination.total_pages - 1) },
+        (_item, index) => index + 2,
+      );
+      const extraPages = await Promise.all(
+        remainingPages.map((pageNumber) => api.problemList({ ...localizedFilters, page: pageNumber })),
+      );
       const seen = new Set<string>();
-      return [...firstPage, ...secondPage].filter((item) => {
+      const matched = [firstPage, ...extraPages].flatMap((result) => result.data).filter((item) => {
         if (seen.has(item.id)) return false;
         seen.add(item.id);
-        return true;
+        return matchesLocalizedProblem(item, locale, keyword);
       });
+      return {
+        data: matched,
+        pagination: {
+          page: 1,
+          page_size: matched.length || 100,
+          total: matched.length,
+          completed: matched.filter((item) => item.is_completed).length,
+          total_pages: matched.length > 0 ? 1 : 0,
+        },
+      };
     },
   });
-  const problems = (problemsQuery.data ?? []).filter((problem) => matchesLocalizedProblem(problem, locale, keyword));
+  const problemResult = problemsQuery.data;
+  const problems = problemResult?.data ?? [];
+  const pagination = problemResult?.pagination ?? { page, page_size: 20, total: 0, completed: 0, total_pages: 0 };
+  const totalProblems = Math.max(0, pagination.total);
+  const completedProblems = clamp(pagination.completed, 0, totalProblems);
+  const totalPages = Math.max(0, pagination.total_pages);
   const aiCount = problems.filter((problem) => getProblemMode(problem).isAiPractice).length;
   const functionCount = problems.filter((problem) => getProblemMode(problem).supportsFunction).length;
   const averageAc = problems.length
     ? percent(problems.reduce((sum, problem) => sum + clamp(problem.ac_rate, 0, 1), 0) / problems.length)
     : 0;
   const recommendation = problems.find((problem) => problem.ac_rate < 0.45) ?? problems[0];
+  const nextDisabled = problemsQuery.isLoading || totalPages <= 0 || page >= totalPages;
 
   function resetFilters() {
     setKeyword("");
@@ -750,7 +772,7 @@ function LibraryPage({
             <button title={text.resetFilters} onClick={resetFilters} tabIndex={sidebarOpen ? 0 : -1}>{text.resetFilters}</button>
           </div>
           <div className="side-metrics">
-            <Metric label={text.currentProblems} value={problems.length} />
+            <Metric label={text.currentPageProblems} value={problems.length} />
             <Metric label={text.functionMode} value={functionCount} />
             <Metric label={text.aiAlgorithms} value={aiCount} />
             <Metric label={text.averageAc} value={`${averageAc}%`} />
@@ -780,14 +802,21 @@ function LibraryPage({
           </div>
         </div>
         <div className="library-controls">
-          <span className="muted">{text.layout}</span>
-          <div className="segmented layout-toggle" role="group" aria-label={text.layoutOptions}>
-            <button className={layout === "list" ? "active" : ""} aria-pressed={layout === "list"} onClick={() => setLayout("list")}>
-              {text.listLayout}
-            </button>
-            <button className={layout === "card" ? "active" : ""} aria-pressed={layout === "card"} onClick={() => setLayout("card")}>
-              {text.cardLayout}
-            </button>
+          <div className="library-summary" aria-label={localeText(locale, { zh: "题库统计", en: "Problem statistics" })}>
+            <span><strong>{totalProblems}</strong>{needsLocalizedSearch ? text.loadedMatches : text.totalProblems}</span>
+            <span><strong>{completedProblems}</strong>{text.completedProblems}</span>
+            <span><strong>{problems.length}</strong>{text.currentPageProblems}</span>
+          </div>
+          <div className="layout-control">
+            <span className="muted">{text.layout}</span>
+            <div className="segmented layout-toggle" role="group" aria-label={text.layoutOptions}>
+              <button className={layout === "list" ? "active" : ""} aria-pressed={layout === "list"} onClick={() => setLayout("list")}>
+                {text.listLayout}
+              </button>
+              <button className={layout === "card" ? "active" : ""} aria-pressed={layout === "card"} onClick={() => setLayout("card")}>
+                {text.cardLayout}
+              </button>
+            </div>
           </div>
         </div>
         <div className={layout === "list" ? "problem-list problem-list-rows" : "problem-list"} aria-label={localeText(locale, { zh: "题目列表", en: "Problem list" })}>
@@ -799,9 +828,9 @@ function LibraryPage({
           ))}
         </div>
         <div className="pager">
-          <button disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>{text.previous}</button>
-          <span>{text.page} {page}</span>
-          <button disabled={problems.length === 0} onClick={() => setPage((value) => value + 1)}>{text.next}</button>
+          <button disabled={page <= 1 || problemsQuery.isLoading} onClick={() => setPage((value) => Math.max(1, value - 1))}>{text.previous}</button>
+          <span>{text.page} {page}{totalPages > 0 ? ` / ${totalPages}` : ""}</span>
+          <button disabled={nextDisabled} onClick={() => setPage((value) => value + 1)}>{text.next}</button>
         </div>
       </section>
     </main>
@@ -5926,7 +5955,7 @@ function App() {
         </Suspense>
       ) : null}
       {view === "admin" ? <AdminPage locale={locale} currentUser={currentUser} onBack={() => setView("library")} /> : null}
-      {view === "library" ? <LibraryPage selectedId={selectedId} selectedTag={graphTag} locale={locale} onSelect={openProblem} onGraph={() => setView("graph")} /> : null}
+      {view === "library" ? <LibraryPage selectedId={selectedId} selectedTag={graphTag} locale={locale} currentUser={currentUser} onSelect={openProblem} onGraph={() => setView("graph")} /> : null}
       {view === "workbench" ? (
         <Workspace
           problemId={selectedId}

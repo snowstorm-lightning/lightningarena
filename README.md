@@ -68,8 +68,9 @@ frontend tour, operations, and code entry points.
    top navigation. Signed-in language preference is stored on the account;
    guests use browser language plus local storage. The library, workbench,
    graph, auth flow, and admin console follow the same theme system.
-2. **Problem library** - search, filter by tag/difficulty, switch between visual
-   cards and a dense OJ-style list, and jump into recommended practice.
+2. **Problem library** - search, filter by tag/difficulty, see filtered total,
+   completed, and current-page counts, switch between visual cards and a dense
+   OJ-style list, and jump into recommended practice.
 3. **Coding workbench** - read the statement, code in Monaco, edit public-run
    inputs, compare official expected output with your output, submit for hidden
    judging, and watch realtime status. Wrong answers keep the judge feedback,
@@ -91,7 +92,7 @@ is saved to the user profile after sign-in.
 | Problem Library | Coding Workbench |
 | --- | --- |
 | ![FastOJ problem library with filters, problem cards, mode badges, and acceptance stats](docs/screenshots/library-en.png) | ![FastOJ workbench with statement panel, Monaco editor, adjustable editor/result split, editable run inputs, official expected output, output diff, and AI judge copilot](docs/screenshots/workbench-en.png) |
-| Searchable practice catalog with light/dark themes, filters, card/list layouts, mode badges, and training metrics. | Focused coding surface with the statement, starter frame, adjustable editor/result split, editable sample input, official expected output, your output, diff, and AI judge assistant in one view; after a wrong run, the assistant uses the judge feedback to suggest causes and fixes. |
+| Searchable practice catalog with light/dark themes, filters, card/list layouts, mode badges, filtered total/completed/current-page counts, and training metrics. | Focused coding surface with the statement, starter frame, adjustable editor/result split, editable sample input, official expected output, your output, diff, and AI judge assistant in one view; after a wrong run, the assistant uses the judge feedback to suggest causes and fixes. |
 
 | Training Graph | Auth Flow |
 | --- | --- |

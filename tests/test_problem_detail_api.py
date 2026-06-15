@@ -1,9 +1,11 @@
 import json
 import uuid
+from types import SimpleNamespace
 
 from backend.core.time import utc_now
-from backend.models import Difficulty, Problem
+from backend.models import Difficulty, Problem, Submission
 from backend.models import TestCase as ProblemTestCase
+from backend.schemas.problem import ProblemFilter
 from backend.services.problem_service import ProblemService
 
 
@@ -106,6 +108,96 @@ def test_problem_submission_counts_are_clamped():
     assert ProblemService._total_submissions(problem) == 3
     assert ProblemService._accepted_submissions(problem) == 3
     assert ProblemService._ac_rate(problem) == 1.0
+
+
+class RecordingSubmissionQuery:
+    def __init__(self, rows):
+        self.rows = rows
+        self.criteria = []
+        self.distinct_called = False
+
+    def filter(self, *criteria):
+        self.criteria.extend(criteria)
+        return self
+
+    def distinct(self):
+        self.distinct_called = True
+        return self
+
+    def all(self):
+        return self.rows
+
+
+class RecordingSubmissionDb:
+    def __init__(self, rows):
+        self.query_obj = RecordingSubmissionQuery(rows)
+        self.entities = None
+
+    def query(self, *entities):
+        self.entities = entities
+        return self.query_obj
+
+
+class CountingProblemQuery:
+    def __init__(self):
+        self.join_calls = []
+        self.criteria = []
+        self.entities = None
+
+    def join(self, *args):
+        self.join_calls.append(args)
+        return self
+
+    def filter(self, *criteria):
+        self.criteria.extend(criteria)
+        return self
+
+    def with_entities(self, *entities):
+        self.entities = entities
+        return self
+
+    def scalar(self):
+        return 3
+
+
+def _criterion_left_names(criteria) -> set[str]:
+    return {
+        name
+        for criterion in criteria
+        if (name := getattr(getattr(criterion, "left", None), "name", None))
+    }
+
+
+def test_completed_problem_ids_count_only_distinct_full_ac_submissions():
+    problem_id = uuid.uuid4()
+    db = RecordingSubmissionDb([(problem_id,), (problem_id,)])
+    service = ProblemService(db)  # type: ignore[arg-type]
+
+    completed = service._completed_problem_ids("user-1", [str(problem_id)])
+
+    assert completed == {str(problem_id)}
+    assert db.entities == (Submission.problem_id,)
+    assert db.query_obj.distinct_called is True
+    assert _criterion_left_names(db.query_obj.criteria) >= {
+        "user_id",
+        "problem_id",
+        "status",
+        "result",
+        "is_full_submission",
+    }
+
+
+def test_completed_problem_count_uses_filtered_public_problem_query():
+    query = CountingProblemQuery()
+    service = ProblemService(SimpleNamespace())
+    service._filtered_problem_query = lambda _filters: query  # type: ignore[method-assign]
+
+    completed = service._completed_problem_count(ProblemFilter(), "user-1")
+
+    assert completed == 3
+    assert query.join_calls
+    assert _criterion_left_names(query.criteria) >= {"user_id", "status", "result", "is_full_submission"}
+    assert "distinct" in str(query.entities[0]).lower()
 
 
 def _metadata_case(

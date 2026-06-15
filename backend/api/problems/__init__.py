@@ -141,6 +141,7 @@ async def get_problems(
     sort: str = Query("created_at", pattern="^(created_at|ac_rate|difficulty)$"),
     order: str = Query("desc", pattern="^(asc|desc)$"),
     db: Session = Depends(get_db),
+    current_user: User | None = Depends(_get_optional_current_user),
 ):
     """Get paginated problem list with filters."""
     filters = ProblemFilter(
@@ -154,7 +155,7 @@ async def get_problems(
     )
 
     service = ProblemService(db)
-    problems, total = service.get_problems(filters)
+    problems, total, completed = service.get_problems(filters, str(current_user.id) if current_user else None)
 
     total_pages = math.ceil(total / page_size) if total > 0 else 0
 
@@ -165,6 +166,7 @@ async def get_problems(
             "page": page,
             "page_size": page_size,
             "total": total,
+            "completed": completed,
             "total_pages": total_pages,
         },
     }

@@ -24,6 +24,7 @@ const twoSum: ProblemListItem = {
   total_submissions: 10,
   accepted_submissions: 6,
   ac_rate: 0.6,
+  is_completed: false,
   is_public: true,
   mode: "function",
   created_at: "2026-01-01T00:00:00Z",

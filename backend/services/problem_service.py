@@ -6,7 +6,7 @@ from sqlalchemy import asc, case, desc, func, or_
 from sqlalchemy.orm import Session
 
 from backend.core.locales import DEFAULT_LOCALE
-from backend.models import Problem, TestCase
+from backend.models import Problem, Submission, SubmissionResult, SubmissionStatus, TestCase
 from backend.schemas.problem import ProblemDetail, ProblemFilter, ProblemListItem, SampleTestCase
 from backend.scripts.seed_explanations import sample_explanation_for_slug
 from backend.services.problem_modes import FUNCTION_SIGNATURES
@@ -131,11 +131,8 @@ class ProblemService:
             return "function"
         return problem.mode or "acm"
 
-    def get_problems(self, filters: ProblemFilter) -> tuple[list[ProblemListItem], int]:
-        """Get paginated and filtered problem list."""
+    def _filtered_problem_query(self, filters: ProblemFilter):
         query = self.db.query(Problem).filter(Problem.is_public.is_(True))
-
-        # Apply filters
         if filters.difficulty:
             query = query.filter(Problem.difficulty == filters.difficulty)  # type: ignore[arg-type]
 
@@ -152,9 +149,47 @@ class ProblemService:
             tags = [tag.strip() for tag in filters.tags.split(",") if tag.strip()]
             if tags:
                 query = query.filter(Problem.tags.contains(tags))
+        return query
+
+    def _completed_problem_ids(self, user_id: str | None, problem_ids: list[object]) -> set[str]:
+        if not user_id or not problem_ids:
+            return set()
+        rows = (
+            self.db.query(Submission.problem_id)
+            .filter(
+                Submission.user_id == user_id,
+                Submission.problem_id.in_(problem_ids),
+                Submission.status == SubmissionStatus.FINISHED,
+                Submission.result == SubmissionResult.AC,
+                Submission.is_full_submission.is_(True),
+            )
+            .distinct()
+            .all()
+        )
+        return {str(row[0]) for row in rows}
+
+    def _completed_problem_count(self, filters: ProblemFilter, user_id: str | None) -> int:
+        if not user_id:
+            return 0
+        query = (
+            self._filtered_problem_query(filters)
+            .join(Submission, Submission.problem_id == Problem.id)
+            .filter(
+                Submission.user_id == user_id,
+                Submission.status == SubmissionStatus.FINISHED,
+                Submission.result == SubmissionResult.AC,
+                Submission.is_full_submission.is_(True),
+            )
+        )
+        return int(query.with_entities(func.count(func.distinct(Problem.id))).scalar() or 0)
+
+    def get_problems(self, filters: ProblemFilter, user_id: str | None = None) -> tuple[list[ProblemListItem], int, int]:
+        """Get paginated and filtered problem list."""
+        query = self._filtered_problem_query(filters)
 
         # Get total count before pagination
         total = query.count()
+        completed_total = self._completed_problem_count(filters, user_id)
 
         # Apply sorting
         sort_column = self._sort_expression(filters.sort)
@@ -168,6 +203,7 @@ class ProblemService:
         query = query.offset(offset).limit(filters.page_size)
 
         problems = query.all()
+        completed_problem_ids = self._completed_problem_ids(user_id, [problem.id for problem in problems])
 
         # Convert to response models
         result = []
@@ -183,6 +219,7 @@ class ProblemService:
                     total_submissions=self._total_submissions(problem),
                     accepted_submissions=self._accepted_submissions(problem),
                     ac_rate=ac_rate,
+                    is_completed=str(problem.id) in completed_problem_ids,
                     is_public=problem.is_public,  # type: ignore[arg-type]
                     mode=self._mode(problem),
                     function_signature=self._function_signature(problem),
@@ -190,7 +227,7 @@ class ProblemService:
                 )
             )
 
-        return result, total
+        return result, total, completed_total
 
     def get_problem_by_id(
         self,

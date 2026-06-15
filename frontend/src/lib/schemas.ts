@@ -38,6 +38,7 @@ export const problemListItemSchema = z.object({
   total_submissions: z.number(),
   accepted_submissions: z.number(),
   ac_rate: z.number(),
+  is_completed: z.boolean().default(false),
   is_public: z.boolean(),
   mode: z.string().default("acm"),
   function_signature: z.string().nullable().optional(),
