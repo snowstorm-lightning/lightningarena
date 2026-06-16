@@ -39,7 +39,7 @@ test("renders an interactive visualization and advances steps", async () => {
   expect(screen.getByText("mid=0 sees 0")).toBeInTheDocument();
 });
 
-test("chooses reusable templates for problems without dedicated demos", () => {
+test("chooses solution-aligned templates for high-risk problems", () => {
   const cases = [
     {
       slug: "single-number",
@@ -57,7 +57,43 @@ test("chooses reusable templates for problems without dedicated demos", () => {
       slug: "maximum-depth-of-binary-tree",
       title: "Maximum Depth of Binary Tree",
       tags: ["Tree", "Depth-First Search"],
-      template: "Tree Traversal Return Value",
+      template: "One plus the Deeper Child",
+    },
+    {
+      slug: "binary-tree-inorder-traversal",
+      title: "Binary Tree Inorder Traversal",
+      tags: ["Stack", "Tree", "Depth-First Search", "Binary Tree"],
+      template: "Left-Root-Right DFS",
+    },
+    {
+      slug: "invert-binary-tree",
+      title: "Invert Binary Tree",
+      tags: ["Tree", "Depth-First Search", "Breadth-First Search"],
+      template: "Recursively Swap Left and Right",
+    },
+    {
+      slug: "symmetric-tree",
+      title: "Symmetric Tree",
+      tags: ["Tree", "Depth-First Search", "Breadth-First Search"],
+      template: "Compare Mirror Pairs",
+    },
+    {
+      slug: "diameter-of-binary-tree",
+      title: "Diameter of Binary Tree",
+      tags: ["Tree", "Depth-First Search"],
+      template: "Return Depth and Update Diameter",
+    },
+    {
+      slug: "binary-tree-level-order-traversal",
+      title: "Binary Tree Level Order Traversal",
+      tags: ["Tree", "Breadth-First Search", "Binary Tree"],
+      template: "Queue Processes One Level at a Time",
+    },
+    {
+      slug: "convert-sorted-array-to-binary-search-tree",
+      title: "Convert Sorted Array to Binary Search Tree",
+      tags: ["Array", "Divide and Conquer", "Tree", "Binary Search Tree"],
+      template: "Recursive Middle Builds a Balanced BST",
     },
     {
       slug: "lru-cache",
@@ -76,6 +112,12 @@ test("chooses reusable templates for problems without dedicated demos", () => {
       title: "Maximum Subarray",
       tags: ["Array", "Dynamic Programming"],
       template: "Kadane Current Segment",
+    },
+    {
+      slug: "longest-consecutive-sequence",
+      title: "Longest Consecutive Sequence",
+      tags: ["Array", "Hash Table"],
+      template: "Count Only from Sequence Starts",
     },
     {
       slug: "find-the-duplicate-number",
@@ -102,6 +144,12 @@ test("chooses reusable templates for problems without dedicated demos", () => {
       template: "Fixed-length Counting Window",
     },
     {
+      slug: "subarray-sum-equals-k",
+      title: "Subarray Sum Equals K",
+      tags: ["Array", "Hash Table", "Prefix Sum"],
+      template: "Prefix Sum Counts Find Complements",
+    },
+    {
       slug: "rotate-array",
       title: "Rotate Array",
       tags: ["Array", "Math", "Two Pointers"],
@@ -118,6 +166,24 @@ test("chooses reusable templates for problems without dedicated demos", () => {
       title: "First Missing Positive",
       tags: ["Array", "Hash Table"],
       template: "In-place Placement Finds the Gap",
+    },
+    {
+      slug: "set-matrix-zeroes",
+      title: "Set Matrix Zeroes",
+      tags: ["Array", "Matrix"],
+      template: "Record Zero Rows and Columns First",
+    },
+    {
+      slug: "spiral-matrix",
+      title: "Spiral Matrix",
+      tags: ["Array", "Matrix", "Simulation"],
+      template: "Four Boundaries Spiral Inward",
+    },
+    {
+      slug: "rotate-image",
+      title: "Rotate Image",
+      tags: ["Array", "Matrix"],
+      template: "Reverse Rows then Transpose",
     },
     {
       slug: "search-a-2d-matrix-ii",
@@ -138,6 +204,12 @@ test("chooses reusable templates for problems without dedicated demos", () => {
       template: "Find the Sorted Half",
     },
     {
+      slug: "find-first-and-last-position-of-element-in-sorted-array",
+      title: "Find First and Last Position of Element in Sorted Array",
+      tags: ["Array", "Binary Search"],
+      template: "Two lower_bounds Find Both Ends",
+    },
+    {
       slug: "find-minimum-in-rotated-sorted-array",
       title: "Find Minimum in Rotated Sorted Array",
       tags: ["Array", "Binary Search"],
@@ -154,6 +226,72 @@ test("chooses reusable templates for problems without dedicated demos", () => {
       title: "Next Permutation",
       tags: ["Array", "Two Pointers"],
       template: "Next Lexicographic Permutation",
+    },
+    {
+      slug: "reverse-linked-list",
+      title: "Reverse Linked List",
+      tags: ["Linked List", "Recursion"],
+      template: "Reverse next Pointers with prev/cur",
+    },
+    {
+      slug: "palindrome-linked-list",
+      title: "Palindrome Linked List",
+      tags: ["Linked List", "Two Pointers", "Stack"],
+      template: "Collect Values then Compare Ends",
+    },
+    {
+      slug: "linked-list-cycle",
+      title: "Linked List Cycle",
+      tags: ["Linked List", "Two Pointers"],
+      template: "Floyd Slow/Fast Cycle Detection",
+    },
+    {
+      slug: "linked-list-cycle-ii",
+      title: "Linked List Cycle II",
+      tags: ["Linked List", "Two Pointers"],
+      template: "Floyd Finds the Cycle Entry",
+    },
+    {
+      slug: "merge-two-sorted-lists",
+      title: "Merge Two Sorted Lists",
+      tags: ["Linked List", "Recursion", "Two Pointers"],
+      template: "Dummy Tail Appends the Smaller Node",
+    },
+    {
+      slug: "remove-nth-node-from-end-of-list",
+      title: "Remove Nth Node From End of List",
+      tags: ["Linked List", "Two Pointers"],
+      template: "Fast/Slow Keep an n-node Gap",
+    },
+    {
+      slug: "swap-nodes-in-pairs",
+      title: "Swap Nodes in Pairs",
+      tags: ["Linked List", "Recursion"],
+      template: "Swap the Two Nodes after prev",
+    },
+    {
+      slug: "reverse-nodes-in-k-group",
+      title: "Reverse Nodes in k-Group",
+      tags: ["Linked List", "Recursion"],
+      template: "Reverse Complete Groups of k",
+    },
+    {
+      slug: "intersection-of-two-linked-lists",
+      title: "Intersection of Two Linked Lists",
+      tags: ["Linked List", "Two Pointers"],
+      template: "Two Pointers Switch Heads to Align Lengths",
+    },
+    {
+      slug: "copy-list-with-random-pointer",
+      title: "Copy List with Random Pointer",
+      tags: ["Linked List", "Hash Table"],
+      template: "Clone Map Connects next/random",
+    },
+    {
+      slug: "sort-list",
+      title: "Sort List",
+      tags: ["Linked List", "Two Pointers", "Sorting", "Merge Sort"],
+      template: "Read Values, Sort, Rebuild",
     },
     {
       slug: "merge-k-sorted-lists",
@@ -240,6 +378,42 @@ test("chooses reusable templates for problems without dedicated demos", () => {
       template: "Index Stack with Invalid Baseline",
     },
     {
+      slug: "minimum-window-substring",
+      title: "Minimum Window Substring",
+      tags: ["String", "Hash Table", "Sliding Window"],
+      template: "Coverage Counting Window",
+    },
+    {
+      slug: "decode-string",
+      title: "Decode String",
+      tags: ["String", "Stack", "Recursion"],
+      template: "Stack of Prefix and Repeat Count",
+    },
+    {
+      slug: "partition-labels",
+      title: "Partition Labels",
+      tags: ["String", "Greedy", "Hash Table", "Two Pointers"],
+      template: "Close Partitions by Last Occurrence",
+    },
+    {
+      slug: "number-of-islands",
+      title: "Number of Islands",
+      tags: ["Array", "Depth-First Search", "Breadth-First Search", "Matrix"],
+      template: "Flood-fill Each New Land Cell",
+    },
+    {
+      slug: "course-schedule",
+      title: "Course Schedule",
+      tags: ["Depth-First Search", "Breadth-First Search", "Graph", "Topological Sort"],
+      template: "Course Indegree Topological Sort",
+    },
+    {
+      slug: "implement-trie-prefix-tree",
+      title: "Implement Trie Prefix Tree",
+      tags: ["Hash Table", "String", "Design", "Trie"],
+      template: "Character Path with Terminal Marker",
+    },
+    {
       slug: "path-sum-iii",
       title: "Path Sum III",
       tags: ["Tree", "Depth-First Search", "Prefix Sum"],
@@ -252,10 +426,118 @@ test("chooses reusable templates for problems without dedicated demos", () => {
       template: "Reverse Preorder Rewires Right Chain",
     },
     {
+      slug: "validate-binary-search-tree",
+      title: "Validate Binary Search Tree",
+      tags: ["Tree", "Depth-First Search", "Binary Search Tree"],
+      template: "Recursive Lower/Upper Bounds",
+    },
+    {
+      slug: "kth-smallest-element-in-a-bst",
+      title: "Kth Smallest Element in a BST",
+      tags: ["Tree", "Depth-First Search", "Binary Search Tree"],
+      template: "Inorder Finds the kth BST Value",
+    },
+    {
+      slug: "binary-tree-right-side-view",
+      title: "Binary Tree Right Side View",
+      tags: ["Tree", "Depth-First Search", "Breadth-First Search"],
+      template: "Last Node of Each Level",
+    },
+    {
+      slug: "construct-binary-tree-from-preorder-and-inorder-traversal",
+      title: "Construct Binary Tree from Preorder and Inorder Traversal",
+      tags: ["Array", "Hash Table", "Divide and Conquer", "Tree"],
+      template: "Preorder Root and Inorder Split",
+    },
+    {
+      slug: "lowest-common-ancestor-of-a-binary-tree",
+      title: "Lowest Common Ancestor of a Binary Tree",
+      tags: ["Tree", "Depth-First Search", "Binary Tree"],
+      template: "Left and Right Return Target Hits",
+    },
+    {
+      slug: "binary-tree-maximum-path-sum",
+      title: "Binary Tree Maximum Path Sum",
+      tags: ["Dynamic Programming", "Tree", "Depth-First Search"],
+      template: "One-side Gain and Split Path",
+    },
+    {
+      slug: "permutations",
+      title: "Permutations",
+      tags: ["Array", "Backtracking"],
+      template: "Sorted Permutation Enumeration",
+    },
+    {
+      slug: "subsets",
+      title: "Subsets",
+      tags: ["Array", "Backtracking", "Bit Manipulation"],
+      template: "Include or Exclude Each Number",
+    },
+    {
+      slug: "letter-combinations-of-a-phone-number",
+      title: "Letter Combinations of a Phone Number",
+      tags: ["String", "Backtracking"],
+      template: "Digit Mapping Builds Prefixes",
+    },
+    {
+      slug: "combination-sum",
+      title: "Combination Sum",
+      tags: ["Array", "Backtracking"],
+      template: "Remaining Target with start Avoids Duplicates",
+    },
+    {
+      slug: "generate-parentheses",
+      title: "Generate Parentheses",
+      tags: ["String", "Backtracking"],
+      template: "Backtracking with Open/Close Counts",
+    },
+    {
+      slug: "word-search",
+      title: "Word Search",
+      tags: ["Array", "Backtracking", "Matrix"],
+      template: "Grid DFS Matches the Word",
+    },
+    {
+      slug: "palindrome-partitioning",
+      title: "Palindrome Partitioning",
+      tags: ["String", "Dynamic Programming", "Backtracking"],
+      template: "Split by Palindromic Prefixes",
+    },
+    {
+      slug: "n-queens",
+      title: "N-Queens",
+      tags: ["Array", "Backtracking"],
+      template: "Prune by Column and Two Diagonals",
+    },
+    {
       slug: "longest-palindromic-substring",
       title: "Longest Palindromic Substring",
       tags: ["String", "Dynamic Programming", "Two Pointers"],
       template: "Expand Around Centers",
+    },
+    {
+      slug: "pascals-triangle",
+      title: "Pascal's Triangle",
+      tags: ["Array", "Dynamic Programming"],
+      template: "Adjacent Sums Build the Next Row",
+    },
+    {
+      slug: "unique-paths",
+      title: "Unique Paths",
+      tags: ["Math", "Dynamic Programming", "Combinatorics"],
+      template: "Combinatorics Counts the Paths",
+    },
+    {
+      slug: "longest-common-subsequence",
+      title: "Longest Common Subsequence",
+      tags: ["String", "Dynamic Programming"],
+      template: "One-row Rolling LCS",
+    },
+    {
+      slug: "edit-distance",
+      title: "Edit Distance",
+      tags: ["String", "Dynamic Programming"],
+      template: "One-row Edit Distance",
     },
     {
       slug: "longest-increasing-subsequence",
@@ -294,16 +576,22 @@ test("chooses reusable templates for problems without dedicated demos", () => {
       template: "Squared-distance Ranking Vote",
     },
     {
+      slug: "kmeans-one-iteration",
+      title: "KMeans One Iteration",
+      tags: ["AI", "ML", "KMeans"],
+      template: "One Assignment Pass with Fixed Centroids",
+    },
+    {
+      slug: "softmax-cross-entropy",
+      title: "Softmax Cross Entropy",
+      tags: ["AI", "ML", "Softmax"],
+      template: "Stable Softmax then Negative Log",
+    },
+    {
       slug: "logistic-regression-sigmoid",
       title: "Logistic Regression Sigmoid",
       tags: ["AI", "ML", "Logistic Regression"],
       template: "Linear Score to Stable Sigmoid",
-    },
-    {
-      slug: "course-schedule",
-      title: "Course Schedule",
-      tags: ["Graph", "Topological Sort", "Breadth-First Search"],
-      template: "Topological Sort by Indegree",
     },
   ];
 
