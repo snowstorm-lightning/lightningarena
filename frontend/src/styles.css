@@ -2498,6 +2498,7 @@ p {
 
 .workbench-page.is-resizing .workbench-grid {
   transition: none;
+  overscroll-behavior: contain;
 }
 
 .statement-sidebar,
@@ -2599,6 +2600,8 @@ p {
   border-radius: 999px;
   background: transparent;
   cursor: col-resize;
+  touch-action: none;
+  user-select: none;
 }
 
 .resize-handle::after {
@@ -2699,6 +2702,8 @@ p {
   cursor: row-resize;
   position: relative;
   border-radius: 999px;
+  touch-action: none;
+  user-select: none;
 }
 
 .editor-result-resizer::after {

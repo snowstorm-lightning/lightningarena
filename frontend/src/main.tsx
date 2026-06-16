@@ -303,8 +303,15 @@ const DEFAULT_RIGHT_PANEL_WIDTH = 430;
 const DEFAULT_EDITOR_HEIGHT = 390;
 const DEFAULT_AGENT_LEFT_DRAWER_WIDTH = 300;
 const DEFAULT_AGENT_RIGHT_DRAWER_WIDTH = 460;
+const WORKBENCH_MAX_WIDTH = 1540;
+const WORKBENCH_VIEWPORT_GUTTER = 20;
+const WORKBENCH_FIXED_HORIZONTAL = 34 * 2 + 4 * 4;
+const WORKBENCH_CODE_MIN_WIDTH = 380;
 const SIDE_PANEL_SNAP_WIDTH = 88;
 const SIDE_PANEL_DRAG_MIN = 56;
+const SIDE_PANEL_COLLAPSED_WIDTH = 18;
+const LEFT_PANEL_MAX_WIDTH = 860;
+const RIGHT_PANEL_MAX_WIDTH = 820;
 const AGENT_DRAWER_RAIL_WIDTH = 30;
 const AGENT_LEFT_DRAWER_MIN = 220;
 const AGENT_LEFT_DRAWER_MAX = 520;
@@ -321,6 +328,17 @@ type EditorStackEdge = "normal" | "editor-at-top" | "result-at-bottom";
 function cssPixels(value: string): number {
   const parsed = Number.parseFloat(value);
   return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function workbenchAvailableWidth(): number {
+  if (typeof window === "undefined") return WORKBENCH_MAX_WIDTH;
+  return Math.max(0, Math.min(WORKBENCH_MAX_WIDTH, window.innerWidth - WORKBENCH_VIEWPORT_GUTTER));
+}
+
+function sidePanelMaxWidth(side: "left" | "right", otherPanelWidth: number): number {
+  const absoluteMax = side === "left" ? LEFT_PANEL_MAX_WIDTH : RIGHT_PANEL_MAX_WIDTH;
+  const available = workbenchAvailableWidth() - WORKBENCH_FIXED_HORIZONTAL - WORKBENCH_CODE_MIN_WIDTH - otherPanelWidth;
+  return Math.max(SIDE_PANEL_DRAG_MIN, Math.min(absoluteMax, available));
 }
 
 function editorResizeBounds(panel: HTMLElement | null): { min: number; max: number } {
@@ -1729,12 +1747,21 @@ function Workspace({
 
   function startResize(side: "left" | "right", event: React.PointerEvent<HTMLDivElement>) {
     event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture?.(event.pointerId);
     const startX = event.clientX;
     const panelOpen = side === "left" ? leftOpen : rightOpen;
-    const startWidth = panelOpen ? (side === "left" ? leftWidth : rightWidth) : SIDE_PANEL_DRAG_MIN;
-    const maxWidth = side === "left" ? 860 : 820;
+    const otherPanelWidth = side === "left"
+      ? rightOpen ? rightWidth : SIDE_PANEL_COLLAPSED_WIDTH
+      : leftOpen ? leftWidth : SIDE_PANEL_COLLAPSED_WIDTH;
+    const maxWidth = sidePanelMaxWidth(side, otherPanelWidth);
+    const startWidth = clamp(panelOpen ? (side === "left" ? leftWidth : rightWidth) : SIDE_PANEL_DRAG_MIN, SIDE_PANEL_DRAG_MIN, maxWidth);
     const defaultWidth = side === "left" ? DEFAULT_LEFT_PANEL_WIDTH : DEFAULT_RIGHT_PANEL_WIDTH;
     let latestWidth = startWidth;
+    const resizeTarget = event.currentTarget;
+    const previousCursor = document.body.style.cursor;
+    const previousUserSelect = document.body.style.userSelect;
+    const previousTouchAction = document.body.style.touchAction;
     if (!panelOpen) {
       if (side === "left") {
         setLeftOpen(true);
@@ -1747,14 +1774,16 @@ function Workspace({
     setResizing(side);
     document.body.style.cursor = "col-resize";
     document.body.style.userSelect = "none";
+    document.body.style.touchAction = "none";
     const onMove = (moveEvent: PointerEvent) => {
+      moveEvent.preventDefault();
       const delta = side === "left" ? moveEvent.clientX - startX : startX - moveEvent.clientX;
       const next = clamp(startWidth + delta, SIDE_PANEL_DRAG_MIN, maxWidth);
       latestWidth = next;
       if (side === "left") setLeftWidth(next);
       else setRightWidth(next);
     };
-    const onUp = () => {
+    const onUp = (upEvent: PointerEvent) => {
       if (latestWidth <= SIDE_PANEL_SNAP_WIDTH) {
         if (side === "left") {
           setLeftOpen(false);
@@ -1765,8 +1794,10 @@ function Workspace({
         }
       }
       setResizing(null);
-      document.body.style.cursor = "";
-      document.body.style.userSelect = "";
+      document.body.style.cursor = previousCursor;
+      document.body.style.userSelect = previousUserSelect;
+      document.body.style.touchAction = previousTouchAction;
+      if (resizeTarget.hasPointerCapture?.(upEvent.pointerId)) resizeTarget.releasePointerCapture(upEvent.pointerId);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
     };
@@ -1776,6 +1807,8 @@ function Workspace({
 
   function startEditorResize(event: React.PointerEvent<HTMLDivElement>) {
     event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture?.(event.pointerId);
     const startY = event.clientY;
     const bounds = editorResizeBounds(codingPanelRef.current);
     const currentHeight = editorStackEdge === "editor-at-top"
@@ -1786,17 +1819,25 @@ function Workspace({
     const startHeight = clamp(currentHeight, bounds.min, bounds.max);
     if (startHeight !== editorHeight) setEditorHeight(startHeight);
     setResizing("editor");
+    const resizeTarget = event.currentTarget;
+    const previousCursor = document.body.style.cursor;
+    const previousUserSelect = document.body.style.userSelect;
+    const previousTouchAction = document.body.style.touchAction;
     document.body.style.cursor = "row-resize";
     document.body.style.userSelect = "none";
+    document.body.style.touchAction = "none";
     const onMove = (moveEvent: PointerEvent) => {
+      moveEvent.preventDefault();
       const nextHeight = clamp(startHeight + moveEvent.clientY - startY, bounds.min, bounds.max);
       setEditorHeight(nextHeight);
       setEditorStackEdge(edgeForEditorHeight(nextHeight, bounds));
     };
-    const onUp = () => {
+    const onUp = (upEvent: PointerEvent) => {
       setResizing(null);
-      document.body.style.cursor = "";
-      document.body.style.userSelect = "";
+      document.body.style.cursor = previousCursor;
+      document.body.style.userSelect = previousUserSelect;
+      document.body.style.touchAction = previousTouchAction;
+      if (resizeTarget.hasPointerCapture?.(upEvent.pointerId)) resizeTarget.releasePointerCapture(upEvent.pointerId);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
     };
