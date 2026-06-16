@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from "react";
 
 import {
   getAlgorithmVisualization,
+  type AlgorithmVisualization,
   type AlgorithmVisualStep,
   type VisualBitRow,
   type VisualCell,
@@ -34,6 +35,7 @@ function LinearVisual({
   pointers?: VisualPointer[];
   windowRange?: { start: number; end: number };
 }) {
+  if (!values.length) return null;
   return (
     <div className="visual-linear">
       {values.map((cell, index) => {
@@ -50,6 +52,7 @@ function LinearVisual({
 }
 
 function HashVisual({ rows }: { rows: NonNullable<AlgorithmVisualStep["hashRows"]> }) {
+  if (!rows.length) return null;
   return (
     <div className="visual-hash-table">
       {rows.map((row) => (
@@ -63,13 +66,21 @@ function HashVisual({ rows }: { rows: NonNullable<AlgorithmVisualStep["hashRows"
 }
 
 function GridVisual({ grid }: { grid: VisualCell[][] }) {
+  if (!grid.length) return null;
+  const colCount = Math.max(1, ...grid.map((row) => row.length));
+  const paddedCells = grid.flatMap((row, rowIndex) => (
+    Array.from({ length: colCount }, (_, colIndex) => ({
+      cell: row[colIndex] ?? { value: "", state: "muted" as const },
+      key: `${rowIndex}-${colIndex}`,
+    }))
+  ));
   return (
-    <div className="visual-grid" style={{ "--visual-cols": grid[0]?.length ?? 1 } as CSSProperties}>
-      {grid.flatMap((row, rowIndex) => row.map((cell, colIndex) => (
-        <div className={cell.state ? `visual-cell ${cell.state}` : "visual-cell"} key={`${rowIndex}-${colIndex}`}>
+    <div className="visual-grid" style={{ "--visual-cols": colCount } as CSSProperties}>
+      {paddedCells.map(({ cell, key }) => (
+        <div className={cell.state ? `visual-cell ${cell.state}` : "visual-cell"} key={key}>
           <span>{cell.value}</span>
         </div>
-      )))}
+      ))}
     </div>
   );
 }
@@ -91,15 +102,20 @@ function DpVisual({
   rows?: string[];
   cols?: string[];
 }) {
+  if (!table.length) return null;
   const dependencyKeys = new Set((dependencies ?? []).map(cellRefKey));
   const hasLabels = Boolean(rows?.length || cols?.length);
   const hasAxisColumn = Boolean(rows?.length || cols?.length);
-  const colCount = (table[0]?.length ?? 1) + (hasAxisColumn ? 1 : 0);
+  const dataColCount = Math.max(1, cols?.length ?? 0, ...table.map((row) => row.length));
+  const colCount = dataColCount + (hasAxisColumn ? 1 : 0);
   return (
     <div className={hasLabels ? "visual-grid dp-grid labeled" : "visual-grid dp-grid"} style={{ "--visual-cols": colCount } as CSSProperties}>
       {hasAxisColumn ? <div className="visual-axis-cell" /> : null}
-      {cols?.map((label) => <div className="visual-axis-cell" key={`col-${label}`}>{label}</div>)}
-      {table.flatMap((row, rowIndex) => row.flatMap((value, colIndex) => {
+      {hasAxisColumn ? Array.from({ length: dataColCount }, (_, index) => (
+        <div className="visual-axis-cell" key={`col-${index}`}>{cols?.[index] ?? ""}</div>
+      )) : null}
+      {table.flatMap((row, rowIndex) => Array.from({ length: dataColCount }, (_, colIndex) => {
+        const value = row[colIndex] ?? null;
         const active = activeCell?.row === rowIndex && activeCell.col === colIndex;
         const dependency = dependencyKeys.has(`${rowIndex}:${colIndex}`);
         return (
@@ -129,6 +145,7 @@ function StackVisual({ locale, stack }: { locale: Locale; stack: NonNullable<Alg
 }
 
 function VariablesVisual({ variables }: { variables: VisualVariable[] }) {
+  if (!variables.length) return null;
   return (
     <div className="visual-variables">
       {variables.map((item) => (
@@ -142,6 +159,7 @@ function VariablesVisual({ variables }: { variables: VisualVariable[] }) {
 }
 
 function GraphVisual({ graph }: { graph: { nodes: VisualGraphNode[]; edges: VisualGraphEdge[]; frontier?: string[] } }) {
+  if (!graph.nodes.length && !graph.edges.length && !graph.frontier?.length) return null;
   const stateByNode = new Map(graph.nodes.map((node) => [node.id, node.state]));
   return (
     <div className="visual-graph-pane">
@@ -164,7 +182,7 @@ function GraphVisual({ graph }: { graph: { nodes: VisualGraphNode[]; edges: Visu
       </div>
       {graph.frontier?.length ? (
         <div className="visual-queue">
-          {graph.frontier.map((item) => <span key={item}>{item}</span>)}
+          {graph.frontier.map((item, index) => <span key={`${item}-${index}`}>{item}</span>)}
         </div>
       ) : null}
     </div>
@@ -172,6 +190,7 @@ function GraphVisual({ graph }: { graph: { nodes: VisualGraphNode[]; edges: Visu
 }
 
 function DsuVisual({ rows }: { rows: VisualDsuRow[] }) {
+  if (!rows.length) return null;
   return (
     <div className="visual-dsu">
       {rows.map((row) => (
@@ -186,6 +205,7 @@ function DsuVisual({ rows }: { rows: VisualDsuRow[] }) {
 }
 
 function BitVisual({ rows }: { rows: VisualBitRow[] }) {
+  if (!rows.length) return null;
   const bitCount = Math.max(...rows.map((row) => row.bits.length));
   return (
     <div className="visual-bit-table" style={{ "--visual-bit-cols": bitCount } as CSSProperties}>
@@ -224,6 +244,7 @@ function LabeledPills({ label, items, muted = false }: { label: string; items?: 
 }
 
 function TopoVisual({ locale, topo }: { locale: Locale; topo: VisualTopoState }) {
+  if (!topo.nodes.length && !topo.edges.length && !topo.queue?.length && !topo.order?.length) return null;
   return (
     <div className="visual-topo">
       <div className="visual-topo-nodes">
@@ -268,35 +289,44 @@ function StaticVisual({ problem, locale }: { problem?: ProblemDetail; locale: Lo
   return (
     <section className="visual-panel" aria-label={localeText(locale, { zh: "图形化讲解", en: "Visual explanation" })}>
       <h3>{localeText(locale, visual.title)}</h3>
-      <div className="visual-flow">
+      <ol className="visual-flow">
         {localeValue(locale, visual.steps).map((step, index) => (
-          <div className="visual-step" key={step}>
+          <li className="visual-step" key={step}>
             <span>{index + 1}</span>
             <p>{step}</p>
-          </div>
+          </li>
         ))}
-      </div>
+      </ol>
     </section>
   );
 }
 
 function StepStage({ locale, step }: { locale: Locale; step: AlgorithmVisualStep }) {
+  const stageLabel = [
+    localeText(locale, { zh: "当前可视化状态", en: "Current visualization state" }),
+    localeText(locale, step.title),
+    step.operation ? localeText(locale, step.operation) : "",
+    step.decision ? localeText(locale, step.decision) : "",
+    step.delta ? localeText(locale, step.delta) : "",
+    step.result ?? "",
+  ].filter((item) => item.trim()).join(" · ");
+
   return (
-    <div className="visual-stage">
-      {step.variables ? <VariablesVisual variables={step.variables} /> : null}
-      {step.bitRows ? <BitVisual rows={step.bitRows} /> : null}
-      {step.array ? <LinearVisual values={step.array} pointers={step.pointers} /> : null}
-      {step.chars ? <LinearVisual values={step.chars} pointers={step.pointers} windowRange={step.window} /> : null}
-      {step.hashRows ? <HashVisual rows={step.hashRows} /> : null}
-      {step.grid ? <GridVisual grid={step.grid} /> : null}
-      {step.dp ? <DpVisual table={step.dp} activeCell={step.activeCell} dependencies={step.dependencies} rows={step.dpRows} cols={step.dpCols} /> : null}
-      {step.stack ? <StackVisual locale={locale} stack={step.stack} /> : null}
+    <div className="visual-stage" role="group" tabIndex={0} aria-label={stageLabel}>
+      {step.bitRows?.length ? <BitVisual rows={step.bitRows} /> : null}
+      {step.array?.length ? <LinearVisual values={step.array} pointers={step.pointers} /> : null}
+      {step.chars?.length ? <LinearVisual values={step.chars} pointers={step.pointers} windowRange={step.window} /> : null}
+      {step.grid?.length ? <GridVisual grid={step.grid} /> : null}
+      {step.dp?.length ? <DpVisual table={step.dp} activeCell={step.activeCell} dependencies={step.dependencies} rows={step.dpRows} cols={step.dpCols} /> : null}
       {step.graph ? <GraphVisual graph={step.graph} /> : null}
-      {step.dsu ? <DsuVisual rows={step.dsu} /> : null}
       {step.topo ? <TopoVisual locale={locale} topo={step.topo} /> : null}
-      {step.queue ? (
+      {step.hashRows?.length ? <HashVisual rows={step.hashRows} /> : null}
+      {step.stack ? <StackVisual locale={locale} stack={step.stack} /> : null}
+      {step.dsu?.length ? <DsuVisual rows={step.dsu} /> : null}
+      {step.variables?.length ? <VariablesVisual variables={step.variables} /> : null}
+      {step.queue?.length ? (
         <div className="visual-queue">
-          {step.queue.map((item) => <span key={item}>{item}</span>)}
+          {step.queue.map((item, index) => <span key={`${item}-${index}`}>{item}</span>)}
         </div>
       ) : null}
       {step.result ? <div className="visual-result">{step.result}</div> : null}
@@ -328,6 +358,26 @@ function StepInsights({ locale, step }: { locale: Locale; step: AlgorithmVisualS
   );
 }
 
+function VisualMeta({ demo, locale }: { demo: AlgorithmVisualization; locale: Locale }) {
+  const items = [
+    demo.fitLabel ? { label: localeText(locale, { zh: "来源", en: "Source" }), value: localeText(locale, demo.fitLabel), compact: true } : null,
+    demo.templateName ? { label: localeText(locale, { zh: "模板", en: "Template" }), value: localeText(locale, demo.templateName), compact: true } : null,
+    { label: localeText(locale, { zh: "输入", en: "Input" }), value: demo.input, compact: false },
+    { label: localeText(locale, { zh: "不变量", en: "Invariant" }), value: localeText(locale, demo.invariant), compact: false },
+  ].filter((item): item is { label: string; value: string; compact: boolean } => Boolean(item));
+
+  return (
+    <div className="visual-demo-meta">
+      {items.map((item) => (
+        <div className={item.compact ? "visual-demo-meta-item compact" : "visual-demo-meta-item"} key={item.label}>
+          <span>{item.label}</span>
+          <strong>{item.value}</strong>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function AlgorithmVisualizer({ problem, locale }: { problem?: ProblemDetail; locale: Locale }) {
   const demo = useMemo(() => getAlgorithmVisualization(problem), [problem]);
   const [stepIndex, setStepIndex] = useState(0);
@@ -336,17 +386,23 @@ export function AlgorithmVisualizer({ problem, locale }: { problem?: ProblemDeta
   useEffect(() => {
     setStepIndex(0);
     setPlaying(false);
-  }, [demo?.slug]);
+  }, [demo]);
 
   useEffect(() => {
-    if (!playing || !demo) return undefined;
+    if (!demo) return;
+    setStepIndex((value) => Math.min(Math.max(value, 0), Math.max(demo.steps.length - 1, 0)));
+    if (demo.steps.length <= 1) setPlaying(false);
+  }, [demo?.steps.length]);
+
+  useEffect(() => {
+    if (!playing || !demo || !demo.steps.length) return undefined;
     const timer = window.setInterval(() => {
       setStepIndex((value) => (value >= demo.steps.length - 1 ? 0 : value + 1));
     }, 1200);
     return () => window.clearInterval(timer);
   }, [demo, playing]);
 
-  if (!demo) return <StaticVisual problem={problem} locale={locale} />;
+  if (!demo || !demo.steps.length) return <StaticVisual problem={problem} locale={locale} />;
 
   const step = demo.steps[stepIndex] ?? demo.steps[0];
   const atStart = stepIndex === 0;
@@ -362,23 +418,18 @@ export function AlgorithmVisualizer({ problem, locale }: { problem?: ProblemDeta
         </div>
         <strong>{stepIndex + 1}/{demo.steps.length}</strong>
       </div>
-      <div className="visual-demo-meta">
-        {demo.fitLabel ? <span>{localeText(locale, demo.fitLabel)}</span> : null}
-        {demo.templateName ? <span>{localeText(locale, { zh: "模板", en: "Template" })}: {localeText(locale, demo.templateName)}</span> : null}
-        <span>{demo.input}</span>
-        <span>{localeText(locale, demo.invariant)}</span>
-      </div>
-      <StepStage locale={locale} step={step} />
-      <StepInsights locale={locale} step={step} />
+      <VisualMeta demo={demo} locale={locale} />
       <div className="visual-narration" aria-live="polite">
         <strong>{localeText(locale, step.title)}</strong>
         <p>{localeText(locale, step.description)}</p>
       </div>
+      <StepInsights locale={locale} step={step} />
+      <StepStage locale={locale} step={step} />
       <div className="visual-controls">
         <button disabled={atStart} onClick={() => setStepIndex((value) => Math.max(0, value - 1))}>
           {localeText(locale, { zh: "上一步", en: "Previous" })}
         </button>
-        <button onClick={() => setPlaying((value) => !value)}>
+        <button aria-pressed={playing} onClick={() => setPlaying((value) => !value)}>
           {playing ? localeText(locale, { zh: "暂停", en: "Pause" }) : localeText(locale, { zh: "播放", en: "Play" })}
         </button>
         <button disabled={atEnd} onClick={() => setStepIndex((value) => Math.min(demo.steps.length - 1, value + 1))}>
@@ -389,6 +440,7 @@ export function AlgorithmVisualizer({ problem, locale }: { problem?: ProblemDeta
         </button>
         <input
           aria-label={localeText(locale, { zh: "选择步骤", en: "Choose step" })}
+          aria-valuetext={localeText(locale, step.title)}
           max={demo.steps.length - 1}
           min={0}
           type="range"

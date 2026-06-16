@@ -599,10 +599,16 @@ function moveZeroesDemo(): AlgorithmVisualization {
         pointers: [{ index: 2, label: "read" }, { index: 1, label: "write" }],
       },
       {
-        title: text("写入 3 和 12", "Write 3 and 12"),
-        description: text("连续写入剩余非零值，前缀变成 [1,3,12]。", "Write the remaining non-zero values; the prefix becomes [1,3,12]."),
+        title: text("写入 3", "Write 3"),
+        description: text("read=3 读到非零值 3，把它写到 write=1。", "read=3 sees non-zero 3, so write it at write=1."),
+        array: cells([1, 3, 0, 3, 12], [3], [0, 1]),
+        pointers: [{ index: 3, label: "read" }, { index: 2, label: "next write" }],
+      },
+      {
+        title: text("写入 12", "Write 12"),
+        description: text("read=4 读到 12，写到 write=2，非零前缀变成 [1,3,12]。", "read=4 sees 12 and writes it at write=2; the non-zero prefix becomes [1,3,12]."),
         array: cells([1, 3, 12, 3, 12], [4], [0, 1, 2]),
-        pointers: [{ index: 4, label: "read" }, { index: 3, label: "write" }],
+        pointers: [{ index: 4, label: "read" }, { index: 3, label: "next write" }],
       },
       {
         title: text("填充尾部零", "Fill trailing zeroes"),
@@ -782,25 +788,29 @@ function binarySearchDemo(): AlgorithmVisualization {
         title: text("检查 mid=2", "Check mid=2"),
         description: text("nums[2] = 5 >= 2，答案在左半边，right = 2。", "nums[2] = 5 >= 2, so the answer is on the left; set right = 2."),
         array: cells([1, 3, 5, 6], [2]),
-        pointers: [{ index: 0, label: "L" }, { index: 2, label: "M" }, { index: 4, label: "R" }],
+        pointers: [{ index: 0, label: "L" }, { index: 2, label: "M" }],
+        variables: [{ name: "right before", value: "4 (exclusive)" }, { name: "right after", value: "2 (exclusive)", changed: true }],
       },
       {
         title: text("检查 mid=1", "Check mid=1"),
         description: text("nums[1] = 3 >= 2，继续收缩右边界。", "nums[1] = 3 >= 2, so keep shrinking the right boundary."),
         array: cells([1, 3, 5, 6], [1], [2, 3]),
-        pointers: [{ index: 0, label: "L" }, { index: 1, label: "M/R" }],
+        pointers: [{ index: 0, label: "L" }, { index: 1, label: "M" }],
+        variables: [{ name: "right before", value: "2 (exclusive)" }, { name: "right after", value: "1 (exclusive)", changed: true }],
       },
       {
         title: text("检查 mid=0", "Check mid=0"),
         description: text("nums[0] = 1 < 2，答案在右侧，left = 1。", "nums[0] = 1 < 2, so the answer is on the right; set left = 1."),
         array: cells([1, 3, 5, 6], [0], [2, 3]),
-        pointers: [{ index: 0, label: "M" }, { index: 1, label: "R" }],
+        pointers: [{ index: 0, label: "M" }],
+        variables: [{ name: "left before", value: "0" }, { name: "left after", value: "1", changed: true }, { name: "right", value: "1 (exclusive)" }],
       },
       {
         title: text("区间为空", "Range is empty"),
         description: text("left == right == 1，插入位置就是 1。", "left == right == 1, so the insert position is 1."),
         array: cells([1, 3, 5, 6], [], [0, 1, 2, 3]),
-        pointers: [{ index: 1, label: "L/R" }],
+        pointers: [{ index: 1, label: "insert" }],
+        variables: [{ name: "left", value: "1" }, { name: "right", value: "1" }],
         result: "answer = 1",
       },
     ],
@@ -1395,7 +1405,7 @@ function stackTemplate(problem: VisualProblem): AlgorithmVisualization {
         result: "valid if empty",
       },
     ],
-    "()[]{}",
+    "([])",
   );
 }
 
@@ -1927,11 +1937,11 @@ function aiTemplate(problem: VisualProblem, key: TemplateKey): AlgorithmVisualiz
       "numeric",
       text("注意力分数流", "Attention Score Flow"),
       text("query 与 key 打分，softmax 后加权 value。", "Score query against keys, softmax the scores, then weight values."),
-      text("mask 或缩放只影响 softmax 前的分数，value 加权使用归一化概率。", "Masking or scaling affects pre-softmax scores; value weighting uses normalized probabilities."),
+      text("缩放只影响 softmax 前的分数，value 加权使用归一化概率。", "Scaling affects pre-softmax scores; value weighting uses normalized probabilities."),
       "O(tokens * dim)",
       [
         { title: text("点积打分", "Dot-product scores"), description: text("query 和每个 key 做点积，并按维度缩放。", "Dot query with each key and scale by dimension."), array: cells(["0.71", "0.00"], [0]) },
-        { title: text("应用 mask / softmax", "Apply mask and softmax"), description: text("不可见位置概率归零，可见位置归一化。", "Masked positions get zero probability; visible scores normalize."), array: cells(["0.67", "0.33", "0.00"], [0, 1], [2]) },
+        { title: text("softmax 归一化", "Normalize with softmax"), description: text("两个 key 的分数转成概率，概率和为 1。", "The two key scores become probabilities that sum to 1."), array: cells(["0.67", "0.33"], [0, 1]) },
         { title: text("加权 value", "Weight values"), description: text("把每个 value 乘以对应概率再相加。", "Multiply each value by its probability and sum."), result: "weighted value vector" },
       ],
       "[1,0]\n[[1,0],[0,1]]\n[[10,0],[0,10]]",
@@ -2170,7 +2180,7 @@ function validParenthesesCurated(problem: VisualProblem): AlgorithmVisualization
         description: text("[ 在更内层，所以 ] 必须先于 ) 被匹配。", "[ is nested deeper, so ] must be matched before )."),
         operation: text("push(']')", "push(']')"),
         decision: text("新约束覆盖在旧约束上方。", "The new requirement sits above the old one."),
-        delta: text("栈从 [)] 变成 [), ]]。", "The stack changes from [)] to [), ]]."),
+        delta: text("栈从 [\")\"] 变成 [\")\", \"]\"]，右侧是栈顶。", "The stack changes from [\")\"] to [\")\", \"]\"]; the right side is the top."),
         chars: cells(["(", "[", "]", ")"], [1], [0]),
         stack: [{ index: 0, value: ")" }, { index: 1, value: "]", state: "active" }],
       },
@@ -2194,7 +2204,7 @@ function validParenthesesCurated(problem: VisualProblem): AlgorithmVisualization
         result: "valid = true",
       },
     ],
-    "()[]{}",
+    "([])",
   );
 }
 
@@ -2557,7 +2567,7 @@ function productExceptSelfCurated(problem: VisualProblem): AlgorithmVisualizatio
         decision: text("answer[1] 原本是左侧乘积 1，乘上右侧乘积 12 就是不含 nums[1] 的总乘积。", "answer[1] was the left product 1; multiplying by right product 12 gives the product except nums[1]."),
         delta: text("answer[1]: 1 -> 12。", "answer[1]: 1 -> 12."),
         array: cells([1, 2, 3, 4], [1], [2, 3]),
-        variables: [{ name: "suffix", value: "12" }, { name: "answer", value: "[24,12,8,6]", changed: true }],
+        variables: [{ name: "suffix", value: "12" }, { name: "answer", value: "[1,12,8,6]", changed: true }],
       },
       {
         title: text("处理完所有位置", "Finish all indices"),
@@ -2565,7 +2575,8 @@ function productExceptSelfCurated(problem: VisualProblem): AlgorithmVisualizatio
         operation: text("return answer", "return answer"),
         decision: text("即使数组里有 0，这种左右乘积也不需要特殊分支。", "Even with zeros, left/right products need no special division branch."),
         delta: text("答案是 [24,12,8,6]。", "The answer is [24,12,8,6]."),
-        array: cells([24, 12, 8, 6], [], [0, 1, 2, 3]),
+        array: cells([1, 2, 3, 4], [], [0, 1, 2, 3]),
+        variables: [{ name: "answer", value: "[24,12,8,6]", changed: true }],
         result: "[24,12,8,6]",
       },
     ],
@@ -2625,6 +2636,34 @@ function firstMissingPositiveCurated(problem: VisualProblem): AlgorithmVisualiza
 }
 
 function matrixStaircaseSearchCurated(problem: VisualProblem): AlgorithmVisualization {
+  const matrix = [
+    [1, 4, 7, 11, 15],
+    [2, 5, 8, 12, 19],
+    [3, 6, 9, 16, 22],
+    [10, 13, 14, 17, 24],
+    [18, 21, 23, 26, 30],
+  ];
+  const matrixGrid = (states: Record<string, VisualCell["state"]>): VisualCell[][] => matrix.map((row, rowIndex) => row.map((value, colIndex) => ({
+    value: String(value),
+    state: states[`${rowIndex},${colIndex}`],
+  })));
+  const removedColumns234 = {
+    "0,2": "done",
+    "0,3": "done",
+    "0,4": "done",
+    "1,2": "muted",
+    "1,3": "muted",
+    "1,4": "muted",
+    "2,2": "muted",
+    "2,3": "muted",
+    "2,4": "muted",
+    "3,2": "muted",
+    "3,3": "muted",
+    "3,4": "muted",
+    "4,2": "muted",
+    "4,3": "muted",
+    "4,4": "muted",
+  } satisfies Record<string, VisualCell["state"]>;
   return makeCurated(
     problem,
     "binary-search",
@@ -2640,7 +2679,7 @@ function matrixStaircaseSearchCurated(problem: VisualProblem): AlgorithmVisualiz
         operation: text("row=0, col=4", "row=0, col=4"),
         decision: text("15 太大，本列下面只会更大，所以整列可以排除。", "15 is too large; values below it in this column are even larger, so remove the column."),
         delta: text("col: 4 -> 3。", "col: 4 -> 3."),
-        grid: [[{ value: "1" }, { value: "4" }, { value: "7" }, { value: "11" }, { value: "15", state: "active" }], [{ value: "2" }, { value: "5" }, { value: "8" }, { value: "12" }, { value: "19", state: "muted" }]],
+        grid: matrixGrid({ "0,4": "active", "1,4": "muted", "2,4": "muted", "3,4": "muted", "4,4": "muted" }),
         activeCell: { row: 0, col: 4 },
         variables: [{ name: "target", value: "5" }],
       },
@@ -2650,7 +2689,7 @@ function matrixStaircaseSearchCurated(problem: VisualProblem): AlgorithmVisualiz
         operation: text("while value > target: col--", "while value > target: col--"),
         decision: text("每次左移都删掉一整列候选。", "Each left move removes a whole candidate column."),
         delta: text("来到值 4。", "Arrive at value 4."),
-        grid: [[{ value: "1" }, { value: "4", state: "active" }, { value: "7", state: "done" }, { value: "11", state: "done" }, { value: "15", state: "done" }], [{ value: "2" }, { value: "5" }, { value: "8", state: "muted" }, { value: "12", state: "muted" }, { value: "19", state: "muted" }]],
+        grid: matrixGrid({ ...removedColumns234, "0,1": "active" }),
         activeCell: { row: 0, col: 1 },
       },
       {
@@ -2659,7 +2698,7 @@ function matrixStaircaseSearchCurated(problem: VisualProblem): AlgorithmVisualiz
         operation: text("row++", "row++"),
         decision: text("下移会保留当前列中更大的候选。", "Moving down keeps larger candidates in the same column."),
         delta: text("来到下一行的 5。", "Move to 5 in the next row."),
-        grid: [[{ value: "1", state: "muted" }, { value: "4", state: "done" }], [{ value: "2" }, { value: "5", state: "active" }], [{ value: "3" }, { value: "6" }]],
+        grid: matrixGrid({ ...removedColumns234, "0,0": "muted", "0,1": "done", "1,1": "active" }),
         activeCell: { row: 1, col: 1 },
       },
       {
@@ -2668,7 +2707,7 @@ function matrixStaircaseSearchCurated(problem: VisualProblem): AlgorithmVisualiz
         operation: text("matrix[row][col] == target", "matrix[row][col] == target"),
         decision: text("每一步排除都不丢失可能答案。", "Every elimination preserves all possible answers."),
         delta: text("搜索结束。", "Search ends."),
-        grid: [[{ value: "1" }, { value: "4" }], [{ value: "2" }, { value: "5", state: "match" }]],
+        grid: matrixGrid({ ...removedColumns234, "0,0": "muted", "0,1": "done", "1,1": "match" }),
         result: "true",
       },
     ],
@@ -2705,13 +2744,14 @@ function medianSortedArraysCurated(problem: VisualProblem): AlgorithmVisualizati
         result: "2.0",
       },
       {
-        title: text("偶数长度取两个中间值平均", "Even length averages two middles"),
-        description: text("如果合并结果是 [1,2,3,4]，中位数是 (2+3)/2。", "If the merged result is [1,2,3,4], the median is (2+3)/2."),
+        title: text("偶数长度规则作为旁注", "Even-length rule as a side note"),
+        description: text("当前样例是奇数长度；如果总长度为偶数，才取两个中间值平均。", "This sample has odd length; only an even total length averages the two middle values."),
         operation: text("(nums[mid-1] + nums[mid]) / 2", "(nums[mid-1] + nums[mid]) / 2"),
-        decision: text("偶数长度没有单个中心点。", "Even length has no single center."),
-        delta: text("返回 2.5。", "Return 2.5."),
-        array: cells([1, 2, 3, 4], [1, 2], [0, 3]),
-        result: "2.5",
+        decision: text("这条分支不改变当前样例的合并数组。", "This branch does not change the merged array for the current sample."),
+        delta: text("当前样例仍返回 2.0。", "The current sample still returns 2.0."),
+        array: cells([1, 2, 3], [1], [0, 2]),
+        variables: [{ name: "even branch", value: "average two middles" }],
+        result: "2.0",
       },
     ],
     "[1,3]\n[2]",
@@ -4290,6 +4330,22 @@ function findAllAnagramsCurated(problem: VisualProblem): AlgorithmVisualization 
 }
 
 function searchMatrixFlatCurated(problem: VisualProblem): AlgorithmVisualization {
+  const matrix = [
+    [1, 3, 5, 7],
+    [10, 11, 16, 20],
+    [23, 30, 34, 60],
+  ];
+  const grid = (states: Record<string, VisualCell["state"]>): VisualCell[][] => matrix.map((row, rowIndex) => row.map((value, colIndex) => ({
+    value: String(value),
+    state: states[`${rowIndex},${colIndex}`],
+  })));
+  const mutedFrom = (startIndex: number): Record<string, VisualCell["state"]> => {
+    const states: Record<string, VisualCell["state"]> = {};
+    for (let index = startIndex; index < 12; index += 1) {
+      states[`${Math.floor(index / 4)},${index % 4}`] = "muted";
+    }
+    return states;
+  };
   return makeCurated(
     problem,
     "binary-search",
@@ -4305,7 +4361,8 @@ function searchMatrixFlatCurated(problem: VisualProblem): AlgorithmVisualization
         operation: text("left=0, right=rows*cols-1", "left=0, right=rows*cols-1"),
         decision: text("矩阵每行递增且下一行首元素更大，才能这样摊平。", "Flattening works because rows are sorted and each next row starts larger."),
         delta: text("target=3。", "target=3."),
-        grid: [[{ value: "1" }, { value: "3", state: "match" }, { value: "5" }, { value: "7" }], [{ value: "10" }, { value: "11" }, { value: "16" }, { value: "20" }], [{ value: "23" }, { value: "30" }, { value: "34" }, { value: "60" }]],
+        grid: grid({}),
+        variables: [{ name: "target", value: "3" }, { name: "left..right", value: "0..11" }],
       },
       {
         title: text("检查 mid 并换算坐标", "Check mid and map to coordinates"),
@@ -4313,16 +4370,34 @@ function searchMatrixFlatCurated(problem: VisualProblem): AlgorithmVisualization
         operation: text("value = matrix[mid // cols][mid % cols]", "value = matrix[mid // cols][mid % cols]"),
         decision: text("value 太大，保留左半边。", "value is too large, so keep the left half."),
         delta: text("right=4。", "right=4."),
-        grid: [[{ value: "1" }, { value: "3" }, { value: "5" }, { value: "7" }], [{ value: "10" }, { value: "11", state: "active" }, { value: "16", state: "muted" }, { value: "20", state: "muted" }]],
-        variables: [{ name: "mid", value: "5" }, { name: "(row,col)", value: "(1,1)" }],
+        grid: grid({ ...mutedFrom(6), "1,1": "active" }),
+        variables: [{ name: "mid", value: "5" }, { name: "(row,col)", value: "(1,1)" }, { name: "right", value: "4", changed: true }],
       },
       {
-        title: text("收敛到目标", "Converge to target"),
-        description: text("继续二分会检查到虚拟下标 1，对应矩阵中的 3。", "Continuing binary search checks virtual index 1, which maps to 3."),
+        title: text("继续检查 mid=2", "Continue with mid=2"),
+        description: text("虚拟下标 2 对应值 5，仍然比 3 大，右边界收缩到 1。", "Flattened index 2 maps to 5, still greater than 3, so right shrinks to 1."),
+        operation: text("mid=2 -> row=0,col=2", "mid=2 -> row=0,col=2"),
+        decision: text("下标 2 及其右侧都不可能是答案。", "Index 2 and everything to its right cannot be the answer."),
+        delta: text("right=1。", "right=1."),
+        grid: grid({ ...mutedFrom(3), "0,2": "active" }),
+        variables: [{ name: "mid", value: "2" }, { name: "(row,col)", value: "(0,2)" }],
+      },
+      {
+        title: text("检查 mid=0", "Check mid=0"),
+        description: text("虚拟下标 0 对应值 1，比 3 小，所以左边界右移。", "Flattened index 0 maps to 1, which is less than 3, so move left rightward."),
+        operation: text("left = mid + 1", "left = mid + 1"),
+        decision: text("值 1 太小，不可能是答案。", "Value 1 is too small, so it cannot be the answer."),
+        delta: text("left=1。", "left=1."),
+        grid: grid({ ...mutedFrom(3), "0,0": "done" }),
+        variables: [{ name: "left", value: "1", changed: true }, { name: "right", value: "1" }],
+      },
+      {
+        title: text("命中虚拟下标 1", "Hit flattened index 1"),
+        description: text("虚拟下标 1 映射到 row=0,col=1，值正好是 3。", "Flattened index 1 maps to row=0,col=1, whose value is 3."),
         operation: text("value == target", "value == target"),
         decision: text("命中后返回 true。", "Return true when hit."),
         delta: text("搜索结束。", "Search ends."),
-        grid: [[{ value: "1" }, { value: "3", state: "match" }, { value: "5" }, { value: "7" }]],
+        grid: grid({ ...mutedFrom(2), "0,0": "done", "0,1": "match" }),
         result: "true",
       },
     ],
@@ -4808,7 +4883,7 @@ function decodeStringCurated(problem: VisualProblem): AlgorithmVisualization {
       },
       {
         title: text("右括号触发拼接", "Closing bracket expands a segment"),
-        description: text("内层 c 重复 2 次得到 acc，再由外层重复 3 次得到 accaccacc。", "Inner c repeated twice gives acc; the outer layer repeats it three times into accaccacc."),
+        description: text("先把内层 c 重复 2 次得到 cc，再拼回前缀 a 得到 acc；外层再重复 3 次。", "First repeat inner c twice into cc, append it after prefix a to get acc, then repeat the outer layer three times."),
         operation: text("current = prefix + current * repeat", "current = prefix + current * repeat"),
         decision: text("每个 `]` 只结算当前最内层。", "Each `]` resolves only the innermost level."),
         delta: text("返回 accaccacc。", "Return accaccacc."),
@@ -5144,6 +5219,7 @@ function longestConsecutiveCurated(problem: VisualProblem): AlgorithmVisualizati
 }
 
 function minimumWindowSubstringCurated(problem: VisualProblem): AlgorithmVisualization {
+  const sourceChars = ["A", "D", "O", "B", "E", "C", "O", "D", "E", "B", "A", "N", "C"];
   return makeCurated(
     problem,
     "sliding-window",
@@ -5159,6 +5235,7 @@ function minimumWindowSubstringCurated(problem: VisualProblem): AlgorithmVisuali
         operation: text("need = Counter(t); missing = len(t)", "need = Counter(t); missing = len(t)"),
         decision: text("窗口外还缺 3 个字符。", "The empty window is missing 3 characters."),
         delta: text("missing=3。", "missing=3."),
+        chars: cells(sourceChars, []),
         hashRows: [{ key: "A", value: "1", state: "active" }, { key: "B", value: "1" }, { key: "C", value: "1" }],
       },
       {
@@ -5167,7 +5244,7 @@ function minimumWindowSubstringCurated(problem: VisualProblem): AlgorithmVisuali
         operation: text("if need[ch] > 0: missing--", "if need[ch] > 0: missing--"),
         decision: text("missing 变成 0，开始尝试收缩左端。", "missing becomes 0, so start shrinking left."),
         delta: text("best 暂时是 ADOBEC。", "The temporary best is ADOBEC."),
-        chars: cells(["A", "D", "O", "B", "E", "C"], [0, 5]),
+        chars: cells(sourceChars, [0, 3, 5]),
         window: { start: 0, end: 5 },
         variables: [{ name: "missing", value: "0", changed: true }],
       },
@@ -5177,8 +5254,9 @@ function minimumWindowSubstringCurated(problem: VisualProblem): AlgorithmVisuali
         operation: text("while missing == 0: update best; move left", "while missing == 0: update best; move left"),
         decision: text("移走必要字符后 missing 才会重新变大。", "missing grows again only when a required character is removed."),
         delta: text("最终答案是 BANC。", "Final answer is BANC."),
-        chars: cells(["B", "A", "N", "C"], [0, 3]),
-        window: { start: 0, end: 3 },
+        chars: cells(sourceChars, [9, 10, 11, 12], [0, 1, 2, 3, 4, 5]),
+        window: { start: 9, end: 12 },
+        variables: [{ name: "best", value: "BANC (9..12)", changed: true }],
         result: "BANC",
       },
     ],
@@ -6214,6 +6292,12 @@ function palindromePartitionCurated(problem: VisualProblem): AlgorithmVisualizat
 }
 
 function nQueensCurated(problem: VisualProblem): AlgorithmVisualization {
+  const emptyBoard = (states: Record<string, VisualCell["state"]>, values: Record<string, string> = {}): VisualCell[][] => (
+    Array.from({ length: 4 }, (_, row) => Array.from({ length: 4 }, (_, col) => ({
+      value: values[`${row},${col}`] ?? ".",
+      state: states[`${row},${col}`],
+    })))
+  );
   return makeCurated(
     problem,
     "backtracking",
@@ -6229,7 +6313,7 @@ function nQueensCurated(problem: VisualProblem): AlgorithmVisualization {
         operation: text("cols.add(col); diag1.add(row-col); diag2.add(row+col)", "cols.add(col); diag1.add(row-col); diag2.add(row+col)"),
         decision: text("记录列和两条对角线，供后续行剪枝。", "Record the column and diagonals for pruning later rows."),
         delta: text("row 0 已放置。", "row 0 is placed."),
-        grid: [[{ value: "Q", state: "active" }, { value: "." }, { value: "." }, { value: "." }], [{ value: "." }, { value: "." }, { value: "." }, { value: "." }]],
+        grid: emptyBoard({ "0,0": "active", "1,0": "blocked", "1,1": "blocked", "1,2": "candidate", "1,3": "candidate" }, { "0,0": "Q", "1,0": "x", "1,1": "x" }),
       },
       {
         title: text("冲突位置直接跳过", "Skip conflicting cells"),
@@ -6237,7 +6321,7 @@ function nQueensCurated(problem: VisualProblem): AlgorithmVisualization {
         operation: text("if col in cols or row-col in diag1 or row+col in diag2: continue", "if col in cols or row-col in diag1 or row+col in diag2: continue"),
         decision: text("剪枝越早，搜索树越小。", "Earlier pruning keeps the search tree smaller."),
         delta: text("只尝试安全列。", "Only safe columns are tried."),
-        grid: [[{ value: "Q", state: "done" }, { value: "." }, { value: "." }, { value: "." }], [{ value: "x", state: "blocked" }, { value: "x", state: "blocked" }, { value: ".", state: "candidate" }, { value: ".", state: "candidate" }]],
+        grid: emptyBoard({ "0,0": "done", "1,0": "blocked", "1,1": "blocked", "1,2": "candidate", "1,3": "candidate", "2,0": "blocked", "2,2": "blocked" }, { "0,0": "Q", "1,0": "x", "1,1": "x", "2,0": "x", "2,2": "x" }),
       },
       {
         title: text("放满 n 行记录棋盘", "Record when all rows are filled"),
@@ -6245,6 +6329,10 @@ function nQueensCurated(problem: VisualProblem): AlgorithmVisualization {
         operation: text("answer.append([''.join(line) for line in board])", "answer.append([''.join(line) for line in board])"),
         decision: text("回溯撤销集合和棋盘，继续找其它解。", "Backtrack by undoing the sets and board, then search for other solutions."),
         delta: text("n=4 有 2 个解。", "n=4 has 2 solutions."),
+        grid: emptyBoard(
+          { "0,1": "match", "1,3": "match", "2,0": "match", "3,2": "match" },
+          { "0,1": "Q", "1,3": "Q", "2,0": "Q", "3,2": "Q" },
+        ),
         result: "2 boards",
       },
     ],
@@ -6399,7 +6487,9 @@ function longestCommonSubsequenceCurated(problem: VisualProblem): AlgorithmVisua
         decision: text("prev 是更新前的 dp[col-1]。", "prev is dp[col-1] before the update."),
         delta: text("dp=[0,1,1,1]。", "dp=[0,1,1,1]."),
         dp: [[0, 1, 1, 1]],
+        dpCols: ["", "a", "c", "e"],
         activeCell: { row: 0, col: 1 },
+        dependencies: [{ row: 0, col: 0 }],
       },
       {
         title: text("字符不同取上方或左方最大", "Different chars take max of up and left"),
@@ -6407,6 +6497,10 @@ function longestCommonSubsequenceCurated(problem: VisualProblem): AlgorithmVisua
         operation: text("dp[col] = max(dp[col], dp[col-1])", "dp[col] = max(dp[col], dp[col-1])"),
         decision: text("最终 dp[-1] 是答案。", "Final dp[-1] is the answer."),
         delta: text("abcde 与 ace 的 LCS 长度是 3。", "LCS length of abcde and ace is 3."),
+        dp: [[0, 1, 2, 3]],
+        dpCols: ["", "a", "c", "e"],
+        activeCell: { row: 0, col: 3 },
+        dependencies: [{ row: 0, col: 2 }],
         result: "3",
       },
     ],
@@ -6439,6 +6533,9 @@ function editDistanceCurated(problem: VisualProblem): AlgorithmVisualization {
         operation: text("prev = dp[0]; dp[0] = row", "prev = dp[0]; dp[0] = row"),
         decision: text("把非空前缀变成空串只能删除。", "A non-empty prefix becomes empty only by deletion."),
         delta: text("第 1 行起点为 1。", "Row 1 starts with 1."),
+        dp: [[1, 1, 2, 3]],
+        dpCols: ["", "r", "o", "s"],
+        activeCell: { row: 0, col: 0 },
         variables: [{ name: "dp[0]", value: "1", changed: true }, { name: "prev", value: "0" }],
       },
       {
@@ -6447,6 +6544,10 @@ function editDistanceCurated(problem: VisualProblem): AlgorithmVisualization {
         operation: text("1 + min(replace, delete, insert)", "1 + min(replace, delete, insert)"),
         decision: text("saved/prev 用来保存一维滚动时的左上角。", "saved/prev preserves the diagonal value during one-row updates."),
         delta: text("答案 dp[-1]=3。", "Answer dp[-1]=3."),
+        dp: [[5, 4, 4, 3]],
+        dpCols: ["", "r", "o", "s"],
+        activeCell: { row: 0, col: 3 },
+        dependencies: [{ row: 0, col: 2 }],
         result: "3",
       },
     ],

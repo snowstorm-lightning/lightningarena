@@ -27,6 +27,27 @@ const sortColorsProblem: ProblemDetail = {
   created_at: "2026-06-16T00:00:00",
 };
 
+const seedProblemSlugs = [
+  "two-sum", "add-two-numbers", "longest-substring-without-repeating-characters", "valid-parentheses", "alien-dictionary", "two-car-parking-lot",
+  "maximum-subarray", "group-anagrams", "merge-intervals", "climbing-stairs", "container-with-most-water", "logistic-regression-sigmoid",
+  "knn-majority-vote", "kmeans-one-iteration", "scaled-dot-product-attention", "softmax-cross-entropy", "attention-mask-apply", "longest-consecutive-sequence",
+  "move-zeroes", "3sum", "trapping-rain-water", "find-all-anagrams-in-a-string", "subarray-sum-equals-k", "sliding-window-maximum",
+  "minimum-window-substring", "rotate-array", "product-of-array-except-self", "first-missing-positive", "set-matrix-zeroes", "spiral-matrix",
+  "rotate-image", "search-a-2d-matrix-ii", "intersection-of-two-linked-lists", "reverse-linked-list", "palindrome-linked-list", "linked-list-cycle",
+  "linked-list-cycle-ii", "merge-two-sorted-lists", "remove-nth-node-from-end-of-list", "swap-nodes-in-pairs", "reverse-nodes-in-k-group", "copy-list-with-random-pointer",
+  "sort-list", "merge-k-sorted-lists", "lru-cache", "binary-tree-inorder-traversal", "maximum-depth-of-binary-tree", "invert-binary-tree",
+  "symmetric-tree", "diameter-of-binary-tree", "binary-tree-level-order-traversal", "convert-sorted-array-to-binary-search-tree", "validate-binary-search-tree", "kth-smallest-element-in-a-bst",
+  "binary-tree-right-side-view", "flatten-binary-tree-to-linked-list", "construct-binary-tree-from-preorder-and-inorder-traversal", "path-sum-iii", "lowest-common-ancestor-of-a-binary-tree", "binary-tree-maximum-path-sum",
+  "number-of-islands", "rotting-oranges", "course-schedule", "implement-trie-prefix-tree", "permutations", "subsets",
+  "letter-combinations-of-a-phone-number", "combination-sum", "generate-parentheses", "word-search", "palindrome-partitioning", "n-queens",
+  "search-insert-position", "search-a-2d-matrix", "find-first-and-last-position-of-element-in-sorted-array", "search-in-rotated-sorted-array", "find-minimum-in-rotated-sorted-array", "median-of-two-sorted-arrays",
+  "min-stack", "decode-string", "daily-temperatures", "largest-rectangle-in-histogram", "kth-largest-element-in-an-array", "top-k-frequent-elements",
+  "find-median-from-data-stream", "best-time-to-buy-and-sell-stock", "jump-game", "jump-game-ii", "partition-labels", "pascals-triangle",
+  "house-robber", "perfect-squares", "coin-change", "word-break", "longest-increasing-subsequence", "maximum-product-subarray",
+  "partition-equal-subset-sum", "longest-valid-parentheses", "unique-paths", "minimum-path-sum", "longest-palindromic-substring", "longest-common-subsequence",
+  "edit-distance", "single-number", "majority-element", "sort-colors", "next-permutation", "find-the-duplicate-number",
+];
+
 test("renders an interactive visualization and advances steps", async () => {
   const user = userEvent.setup();
   render(<AlgorithmVisualizer problem={sortColorsProblem} locale="en" />);
@@ -602,6 +623,54 @@ test("chooses solution-aligned templates for high-risk problems", () => {
   }
 });
 
+test("keeps all seeded problems on curated or specific demo visualizations", () => {
+  const templateSlugs = seedProblemSlugs.filter((slug) => {
+    const demo = getAlgorithmVisualization({ slug, title: slug, tags: [] });
+    return !demo || demo.source === "template";
+  });
+
+  expect(templateSlugs).toEqual([]);
+});
+
+test("keeps high-risk visualizations anchored to the original input shape", () => {
+  const matrixDemo = getAlgorithmVisualization({ slug: "search-a-2d-matrix", title: "Search a 2D Matrix", tags: ["Matrix", "Binary Search"] });
+  if (!matrixDemo) throw new Error("missing matrix visualization");
+  const matrixGrids = matrixDemo.steps.flatMap((step) => (step.grid ? [step.grid] : []));
+  expect(matrixGrids.every((grid) => grid.length === 3 && grid.every((row) => row.length === 4))).toBe(true);
+  expect(matrixDemo.steps[0].grid?.flat().some((cell) => cell.state === "match")).toBe(false);
+
+  const windowDemo = getAlgorithmVisualization({ slug: "minimum-window-substring", title: "Minimum Window Substring", tags: ["Sliding Window"] });
+  if (!windowDemo) throw new Error("missing minimum-window visualization");
+  const charSteps = windowDemo.steps.filter((step) => step.chars?.length);
+  expect(charSteps.every((step) => step.chars?.length === 13)).toBe(true);
+  expect(windowDemo.steps.at(-1)?.window).toEqual({ start: 9, end: 12 });
+
+  const queensDemo = getAlgorithmVisualization({ slug: "n-queens", title: "N-Queens", tags: ["Backtracking"] });
+  if (!queensDemo) throw new Error("missing n-queens visualization");
+  const queenGrids = queensDemo.steps.flatMap((step) => (step.grid ? [step.grid] : []));
+  expect(queenGrids.every((grid) => grid.length === 4 && grid.every((row) => row.length === 4))).toBe(true);
+  expect(queenGrids.at(-1)?.flat().filter((cell) => cell.value === "Q")).toHaveLength(4);
+
+  const productDemo = getAlgorithmVisualization({ slug: "product-of-array-except-self", title: "Product of Array Except Self", tags: ["Array"] });
+  if (!productDemo) throw new Error("missing product visualization");
+  expect(productDemo.steps.at(-1)?.array?.map((cell) => cell.value)).toEqual(["1", "2", "3", "4"]);
+  expect(productDemo.steps.at(-1)?.variables?.find((item) => item.name === "answer")?.value).toBe("[24,12,8,6]");
+
+  const medianDemo = getAlgorithmVisualization({ slug: "median-of-two-sorted-arrays", title: "Median of Two Sorted Arrays", tags: ["Array"] });
+  if (!medianDemo) throw new Error("missing median visualization");
+  expect(medianDemo.steps.map((step) => step.array?.map((cell) => cell.value)).filter(Boolean)).toEqual([
+    ["1", "2", "3"],
+    ["1", "2", "3"],
+    ["1", "2", "3"],
+  ]);
+
+  for (const slug of ["longest-common-subsequence", "edit-distance"]) {
+    const demo = getAlgorithmVisualization({ slug, title: slug, tags: ["Dynamic Programming"] });
+    if (!demo) throw new Error(`missing ${slug} visualization`);
+    expect(demo.steps.every((step) => step.dp?.length && step.dpCols?.length === 4)).toBe(true);
+  }
+});
+
 test("keeps local teaching inputs aligned with curated step state", () => {
   const demo = getAlgorithmVisualization({
     slug: "single-number",
@@ -730,7 +799,8 @@ test("renders solution-generated visualization for a new imported problem", asyn
 
   render(<AlgorithmVisualizer problem={problem} locale="en" />);
 
-  expect(screen.getByText("Template: Solution-generated")).toBeInTheDocument();
+  expect(screen.getByText("Template")).toBeInTheDocument();
+  expect(screen.getByText("Solution-generated")).toBeInTheDocument();
   expect(screen.getByText("Offline DSU Sweep")).toBeInTheDocument();
   expect(screen.getByText("query limit")).toBeInTheDocument();
 
@@ -885,4 +955,73 @@ test("renders generated bitRows and topo state from agent visualization specs", 
   expect(screen.getByText("pop A; indegree[B]--")).toBeInTheDocument();
   expect(screen.getAllByText("B: 1 -> 0").length).toBeGreaterThan(0);
   expect(screen.getByText("A -> B")).toBeInTheDocument();
+});
+
+test("renders compact metadata labels and uneven generated grids without crashing", async () => {
+  const user = userEvent.setup();
+  const problem: ProblemDetail = {
+    ...sortColorsProblem,
+    id: "p-generated-layout",
+    title: "Generated Layout",
+    slug: "generated-layout",
+    tags: ["Dynamic Programming", "Matrix"],
+    visualization: {
+      kind: "dp",
+      title: "Generated Layout Trace",
+      subtitle: "Exercise uneven panes.",
+      invariant: "Rows can have different logical lengths.",
+      input: "ragged grid and one-row dp",
+      complexity: "O(n)",
+      steps: [
+        {
+          title: "Show ragged grid",
+          description: "The renderer pads missing cells so rows stay aligned.",
+          operation: "render grid",
+          decision: "Missing cells are muted placeholders.",
+          delta: "layout remains rectangular",
+          state: {
+            grid: [[1, 2, 3], [4]],
+          },
+        },
+        {
+          title: "Show labeled one-row DP",
+          description: "Column labels still align when the table has one row.",
+          operation: "render dp",
+          decision: "Labels define the visual column count.",
+          delta: "active cell is highlighted",
+          state: {
+            dp: [[1, null, 3], [4]],
+            rows: ["r0", "r1"],
+            cols: ["", "a", "b"],
+            activeCell: { row: 1, col: 0 },
+            dependencies: [{ row: 0, col: 2 }],
+          },
+        },
+      ],
+    },
+  };
+
+  const { container } = render(<AlgorithmVisualizer problem={problem} locale="en" />);
+
+  expect(screen.getByText("Source")).toBeInTheDocument();
+  expect(screen.getByText("Input")).toBeInTheDocument();
+  expect(screen.getByText("Invariant")).toBeInTheDocument();
+  expect(screen.getByText("Show ragged grid")).toBeInTheDocument();
+  expect(screen.getByText("layout remains rectangular")).toBeInTheDocument();
+  expect(container.querySelectorAll(".visual-demo-meta-item")).toHaveLength(4);
+  expect(container.querySelectorAll(".visual-demo-meta-item.compact")).toHaveLength(2);
+
+  const grid = container.querySelector(".visual-grid:not(.dp-grid)") as HTMLElement;
+  expect(grid.style.getPropertyValue("--visual-cols")).toBe("3");
+  expect(grid.querySelectorAll(".visual-cell.muted")).toHaveLength(2);
+
+  await user.click(screen.getByRole("button", { name: "Next" }));
+
+  expect(screen.getByText("Show labeled one-row DP")).toBeInTheDocument();
+  expect(screen.getByText("active cell is highlighted")).toBeInTheDocument();
+  const dpGrid = container.querySelector(".dp-grid") as HTMLElement;
+  expect(dpGrid.style.getPropertyValue("--visual-cols")).toBe("4");
+  expect(dpGrid.querySelectorAll(".visual-cell.active")).toHaveLength(1);
+  expect(dpGrid.querySelectorAll(".visual-cell.candidate")).toHaveLength(1);
+  expect(dpGrid.querySelectorAll(".visual-cell.muted")).toHaveLength(3);
 });

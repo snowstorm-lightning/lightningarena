@@ -567,6 +567,8 @@
 - [x] `docker compose up --build -d api worker` and `docker compose exec -T api uv run alembic -c backend/alembic.ini upgrade head` passed; API and worker are healthy.
 - [x] Removed the runtime online least-squares structured-import template. Structured parsing now stays generic and is only a preflight for ACM materials with samples plus Python code; final imported drafts go through model rewrite and normal validation.
 - [x] Structured ACM preflight now validates parsed samples against the provided official solution and records the result in trace/source metadata before handing off to model import.
+- [x] Algorithm visualizer clarity pass keeps original input shapes stable for matrix binary search, minimum-window substring, N-Queens, rolling DP, product-except-self, and median demos; generated ragged grid/DP rendering now pads safely and is covered by regression tests.
+- [x] Latest visualizer verification passed: `cd frontend && npm test` (14 files / 76 tests) and `cd frontend && npm run build` with existing Vite large chunk warnings.
 - [ ] Browser manual acceptance path.
 
 ## Checkpoint
