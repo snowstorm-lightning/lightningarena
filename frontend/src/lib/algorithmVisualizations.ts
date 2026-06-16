@@ -1088,7 +1088,7 @@ function makeTemplate(
     templateName,
     title: templateTitle(problem, templateName),
     subtitle,
-    input: sampleInput(problem, fallbackInput),
+    input: fallbackInput,
     invariant,
     complexity,
     steps,
@@ -1115,7 +1115,7 @@ function makeCurated(
     templateName,
     title: templateTitle(problem, templateName),
     subtitle,
-    input: sampleInput(problem, fallbackInput),
+    input: fallbackInput,
     invariant,
     complexity,
     steps,
@@ -2457,6 +2457,802 @@ function findDuplicateCurated(problem: VisualProblem): AlgorithmVisualization {
   );
 }
 
+function trappingRainWaterCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "two-pointers",
+    "pointers",
+    text("左右最高墙接水", "Two Walls Trap Water"),
+    text("官方解法从两端向中间走，每次处理较低一侧。", "The official solution walks inward from both ends and processes the lower side."),
+    text("较低一侧的可接水量只取决于这一侧已经见过的最高墙。", "The lower side's trapped water depends only on that side's running maximum."),
+    "O(n) time / O(1) space",
+    [
+      {
+        title: text("放置左右指针", "Place left and right"),
+        description: text("样例 height=[0,1,0,2,1,0,1,3,2,1,2,1]。left/right 夹住还没结算的区间。", "For height=[0,1,0,2,1,0,1,3,2,1,2,1], left/right bound the unresolved region."),
+        operation: text("left=0, right=11, leftMax=0, rightMax=0", "left=0, right=11, leftMax=0, rightMax=0"),
+        decision: text("比较两端高度，较低端先结算。", "Compare both ends and settle the lower end first."),
+        delta: text("还没有累加雨水。", "No water has been added yet."),
+        array: cells([0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1], [0, 11]),
+        pointers: [{ index: 0, label: "L" }, { index: 11, label: "R" }],
+        variables: [{ name: "water", value: "0" }, { name: "leftMax", value: "0" }, { name: "rightMax", value: "0" }],
+      },
+      {
+        title: text("处理左侧低墙", "Settle the lower left side"),
+        description: text("height[left]=0 小于右侧 1，因此当前位置最多只能由 leftMax 决定。", "height[left]=0 is lower than the right side 1, so its water is decided by leftMax."),
+        operation: text("leftMax=max(0,0); water += leftMax-height[0]", "leftMax=max(0,0); water += leftMax-height[0]"),
+        decision: text("左侧最高墙还是 0，这格接不到水。", "The left maximum is still 0, so this slot traps no water."),
+        delta: text("left 前进到 1。", "left moves to 1."),
+        array: cells([0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1], [1, 11], [0]),
+        pointers: [{ index: 1, label: "L" }, { index: 11, label: "R" }],
+        variables: [{ name: "water", value: "0" }, { name: "leftMax", value: "0" }, { name: "rightMax", value: "0" }],
+      },
+      {
+        title: text("右侧更低时处理右侧", "Settle right when it is lower"),
+        description: text("当左侧高度 1 不小于右侧高度 1，代码走右侧分支，更新 rightMax。", "When the left height 1 is not lower than the right height 1, the code settles the right side and updates rightMax."),
+        operation: text("rightMax=max(0,1); water += rightMax-height[11]", "rightMax=max(0,1); water += rightMax-height[11]"),
+        decision: text("右端是新的右侧最高墙，也接不到水。", "The right end becomes the new right maximum and traps no water."),
+        delta: text("right 前进到 10，rightMax=1。", "right moves to 10, rightMax=1."),
+        array: cells([0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1], [1, 10], [0, 11]),
+        pointers: [{ index: 1, label: "L" }, { index: 10, label: "R" }],
+        variables: [{ name: "water", value: "0" }, { name: "leftMax", value: "0" }, { name: "rightMax", value: "1", changed: true }],
+      },
+      {
+        title: text("低洼处累加差值", "Add water over a valley"),
+        description: text("走到下标 2 时，左侧最高墙是 1，当前高度是 0，因此这格接 1 单位水。", "At index 2, leftMax is 1 and height is 0, so this slot traps 1 unit."),
+        operation: text("water += 1 - height[2] = 1", "water += 1 - height[2] = 1"),
+        decision: text("右侧仍有更高边界，所以左侧低洼可以安全结算。", "The right side still has a high boundary, so the left valley can be settled safely."),
+        delta: text("water: 0 -> 1。", "water: 0 -> 1."),
+        array: cells([0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1], [2, 10], [0, 1, 11]),
+        pointers: [{ index: 2, label: "L" }, { index: 10, label: "R" }],
+        variables: [{ name: "water", value: "1", changed: true }, { name: "leftMax", value: "1" }, { name: "rightMax", value: "1" }],
+      },
+      {
+        title: text("持续结算直到相遇", "Continue until pointers meet"),
+        description: text("每个位置只处理一次，所有低洼差值累加后得到总水量。", "Each position is processed once; all valley gaps add up to the total water."),
+        operation: text("repeat lower-side settlement", "repeat lower-side settlement"),
+        decision: text("不会回头，因为已处理格子的水量已经由较低侧最高墙确定。", "No backtracking is needed because settled slots are already determined by the lower-side maximum."),
+        delta: text("最终 water=6。", "Final water=6."),
+        array: cells([0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1], [], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]),
+        variables: [{ name: "water", value: "6", changed: true }],
+        result: "answer = 6",
+      },
+    ],
+    "[0,1,0,2,1,0,1,3,2,1,2,1]",
+  );
+}
+
+function productExceptSelfCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "prefix-sum",
+    "scan",
+    text("左右乘积两次扫描", "Left and Right Products"),
+    text("不用除法，先写入左侧乘积，再从右往左补上右侧乘积。", "Without division, write left products first, then multiply right products from the right."),
+    text("answer[i] 始终保存 i 左侧乘积，第二趟再乘上 i 右侧乘积。", "answer[i] first stores the product on the left of i, then receives the product on the right of i."),
+    "O(n) time / O(1) extra space",
+    [
+      {
+        title: text("准备答案数组", "Prepare the answer array"),
+        description: text("样例 nums=[1,2,3,4]。初始 answer 全是 1，prefix 表示当前下标左侧乘积。", "For nums=[1,2,3,4], answer starts as all 1s and prefix is the product to the left of the current index."),
+        operation: text("answer=[1,1,1,1], prefix=1", "answer=[1,1,1,1], prefix=1"),
+        decision: text("下标 0 左侧没有数字，左侧乘积按 1 处理。", "Index 0 has no left numbers, so its left product is 1."),
+        delta: text("开始从左到右扫描。", "Start the left-to-right scan."),
+        array: cells([1, 2, 3, 4], [0]),
+        variables: [{ name: "prefix", value: "1" }, { name: "answer", value: "[1,1,1,1]" }],
+      },
+      {
+        title: text("写入左侧乘积", "Write left products"),
+        description: text("处理到下标 2 前，prefix=1*2=2，所以 answer[2]=2。", "Before index 2, prefix=1*2=2, so answer[2]=2."),
+        operation: text("answer[i]=prefix; prefix*=nums[i]", "answer[i]=prefix; prefix*=nums[i]"),
+        decision: text("只记录左侧，不碰右侧，避免使用除法。", "Record only the left side and do not look at the right side yet."),
+        delta: text("第一趟结束 answer=[1,1,2,6]。", "After the first pass, answer=[1,1,2,6]."),
+        array: cells([1, 2, 3, 4], [2], [0, 1]),
+        variables: [{ name: "prefix", value: "6", changed: true }, { name: "answer", value: "[1,1,2,6]", changed: true }],
+      },
+      {
+        title: text("从右侧乘回去", "Multiply right products back"),
+        description: text("suffix 表示当前下标右侧乘积。处理下标 1 时，suffix=3*4=12。", "suffix is the product to the right of the current index. At index 1, suffix=3*4=12."),
+        operation: text("answer[1] *= suffix", "answer[1] *= suffix"),
+        decision: text("answer[1] 原本是左侧乘积 1，乘上右侧乘积 12 就是不含 nums[1] 的总乘积。", "answer[1] was the left product 1; multiplying by right product 12 gives the product except nums[1]."),
+        delta: text("answer[1]: 1 -> 12。", "answer[1]: 1 -> 12."),
+        array: cells([1, 2, 3, 4], [1], [2, 3]),
+        variables: [{ name: "suffix", value: "12" }, { name: "answer", value: "[24,12,8,6]", changed: true }],
+      },
+      {
+        title: text("处理完所有位置", "Finish all indices"),
+        description: text("每个位置都得到左侧乘积乘右侧乘积。", "Every index receives left product times right product."),
+        operation: text("return answer", "return answer"),
+        decision: text("即使数组里有 0，这种左右乘积也不需要特殊分支。", "Even with zeros, left/right products need no special division branch."),
+        delta: text("答案是 [24,12,8,6]。", "The answer is [24,12,8,6]."),
+        array: cells([24, 12, 8, 6], [], [0, 1, 2, 3]),
+        result: "[24,12,8,6]",
+      },
+    ],
+    "[1,2,3,4]",
+  );
+}
+
+function firstMissingPositiveCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "arrays",
+    "pointers",
+    text("原地归位找缺口", "In-place Placement Finds the Gap"),
+    text("把值 x 尽量放到下标 x-1；整理后第一个错位处就是答案。", "Place value x at index x-1 when possible; the first mismatch after placement is the answer."),
+    text("只有 1..n 的值有目标位置，其他值不会影响最小缺失正数。", "Only values in 1..n have target slots; other values cannot be the smallest missing positive."),
+    "O(n) time / O(1) space",
+    [
+      {
+        title: text("确定每个值的家", "Give each value a home slot"),
+        description: text("样例 nums=[3,4,-1,1]。值 3 应该去下标 2，值 1 应该去下标 0。", "For nums=[3,4,-1,1], value 3 belongs at index 2 and value 1 belongs at index 0."),
+        operation: text("target = nums[i] - 1", "target = nums[i] - 1"),
+        decision: text("只移动范围 1..n 且没有已经归位的值。", "Move only values in 1..n whose target slot does not already hold them."),
+        delta: text("开始从左到右整理。", "Start rearranging left to right."),
+        array: cells([3, 4, -1, 1], [0]),
+        pointers: [{ index: 0, label: "i" }, { index: 2, label: "target" }],
+      },
+      {
+        title: text("交换 3 到下标 2", "Swap 3 into index 2"),
+        description: text("nums[0]=3，目标位置是 2，那里不是 3，所以交换。", "nums[0]=3 targets index 2, which does not hold 3, so swap."),
+        operation: text("swap nums[0], nums[2]", "swap nums[0], nums[2]"),
+        decision: text("交换后下标 2 已经正确。", "After the swap, index 2 is correct."),
+        delta: text("[3,4,-1,1] -> [-1,4,3,1]。", "[3,4,-1,1] -> [-1,4,3,1]."),
+        array: cells([-1, 4, 3, 1], [0], [2]),
+        pointers: [{ index: 0, label: "i" }],
+      },
+      {
+        title: text("继续把 4 和 1 放回去", "Place 4 and 1 as well"),
+        description: text("下标 1 的 4 去下标 3，换回来的 1 再去下标 0。", "The 4 at index 1 goes to index 3, and the 1 swapped back then goes to index 0."),
+        operation: text("swap 4 -> slot 3; swap 1 -> slot 0", "swap 4 -> slot 3; swap 1 -> slot 0"),
+        decision: text("while 循环会一直处理当前位置，直到当前位置不能再归位。", "The while loop keeps handling the current index until it cannot place anything else."),
+        delta: text("数组整理成 [1,-1,3,4]。", "The array becomes [1,-1,3,4]."),
+        array: cells([1, -1, 3, 4], [1], [0, 2, 3]),
+        variables: [{ name: "placed", value: "1,3,4", changed: true }],
+      },
+      {
+        title: text("扫描第一个错位", "Scan for the first mismatch"),
+        description: text("下标 1 应该放 2，但实际是 -1，所以缺失的最小正数是 2。", "Index 1 should contain 2, but it contains -1, so the smallest missing positive is 2."),
+        operation: text("if nums[i] != i+1 return i+1", "if nums[i] != i+1 return i+1"),
+        decision: text("前面的下标都已正确，第一次错位就是最小缺口。", "Earlier slots are correct, so the first mismatch is the smallest gap."),
+        delta: text("返回 2。", "Return 2."),
+        array: cells([1, -1, 3, 4], [1], [0]),
+        result: "answer = 2",
+      },
+    ],
+    "[3,4,-1,1]",
+  );
+}
+
+function matrixStaircaseSearchCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "binary-search",
+    "grid",
+    text("右上角阶梯搜索", "Top-right Staircase Search"),
+    text("这题不是把矩阵摊平成一维二分，而是从右上角每步排除一行或一列。", "This problem does not flatten the matrix into one binary search; it starts top-right and removes a row or column each step."),
+    text("右上角同时是当前行最大值、当前列最小值。", "The top-right cell is both the current row's largest and the current column's smallest."),
+    "O(rows + cols) time / O(1) space",
+    [
+      {
+        title: text("从右上角开始", "Start from the top-right"),
+        description: text("样例 target=5，当前值 15 比目标大。", "For target=5, the current value 15 is larger than the target."),
+        operation: text("row=0, col=4", "row=0, col=4"),
+        decision: text("15 太大，本列下面只会更大，所以整列可以排除。", "15 is too large; values below it in this column are even larger, so remove the column."),
+        delta: text("col: 4 -> 3。", "col: 4 -> 3."),
+        grid: [[{ value: "1" }, { value: "4" }, { value: "7" }, { value: "11" }, { value: "15", state: "active" }], [{ value: "2" }, { value: "5" }, { value: "8" }, { value: "12" }, { value: "19", state: "muted" }]],
+        activeCell: { row: 0, col: 4 },
+        variables: [{ name: "target", value: "5" }],
+      },
+      {
+        title: text("继续左移", "Keep moving left"),
+        description: text("11 和 7 仍然比 5 大，继续排除所在列。", "11 and 7 are still greater than 5, so remove their columns as well."),
+        operation: text("while value > target: col--", "while value > target: col--"),
+        decision: text("每次左移都删掉一整列候选。", "Each left move removes a whole candidate column."),
+        delta: text("来到值 4。", "Arrive at value 4."),
+        grid: [[{ value: "1" }, { value: "4", state: "active" }, { value: "7", state: "done" }, { value: "11", state: "done" }, { value: "15", state: "done" }], [{ value: "2" }, { value: "5" }, { value: "8", state: "muted" }, { value: "12", state: "muted" }, { value: "19", state: "muted" }]],
+        activeCell: { row: 0, col: 1 },
+      },
+      {
+        title: text("当前值太小就下移", "Move down when too small"),
+        description: text("4 比 5 小，当前行左边都更小，所以整行可以排除。", "4 is smaller than 5; everything to its left in this row is smaller, so remove the row."),
+        operation: text("row++", "row++"),
+        decision: text("下移会保留当前列中更大的候选。", "Moving down keeps larger candidates in the same column."),
+        delta: text("来到下一行的 5。", "Move to 5 in the next row."),
+        grid: [[{ value: "1", state: "muted" }, { value: "4", state: "done" }], [{ value: "2" }, { value: "5", state: "active" }], [{ value: "3" }, { value: "6" }]],
+        activeCell: { row: 1, col: 1 },
+      },
+      {
+        title: text("命中目标", "Find the target"),
+        description: text("当前值等于 target，返回 true。", "The current value equals target, so return true."),
+        operation: text("matrix[row][col] == target", "matrix[row][col] == target"),
+        decision: text("每一步排除都不丢失可能答案。", "Every elimination preserves all possible answers."),
+        delta: text("搜索结束。", "Search ends."),
+        grid: [[{ value: "1" }, { value: "4" }], [{ value: "2" }, { value: "5", state: "match" }]],
+        result: "true",
+      },
+    ],
+    "[[1,4,7,11,15],[2,5,8,12,19],[3,6,9,16,22],[10,13,14,17,24],[18,21,23,26,30]]\n5",
+  );
+}
+
+function medianSortedArraysCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "sorting",
+    "scan",
+    text("合并后取中位数", "Merge Then Read Median"),
+    text("当前官方题解直接合并两个有序数组，再读取中间位置。", "The current official solution merges the two sorted arrays and then reads the middle position."),
+    text("合并结果保持全局有序，中位数只取决于总长度的中间一个或两个元素。", "The merged array is globally sorted; the median depends on the middle one or two values."),
+    "O((m+n) log(m+n)) in current Python solution",
+    [
+      {
+        title: text("合并两个数组", "Merge both arrays"),
+        description: text("样例 nums1=[1,3], nums2=[2]，合并后是 [1,2,3]。", "For nums1=[1,3], nums2=[2], the merged array is [1,2,3]."),
+        operation: text("nums = sorted(nums1 + nums2)", "nums = sorted(nums1 + nums2)"),
+        decision: text("这里展示的是当前官方实现，不是经典分割二分。", "This visualization follows the current official implementation, not the classic partition binary search."),
+        delta: text("总长度为 3。", "Total length is 3."),
+        array: cells([1, 2, 3], [1]),
+        variables: [{ name: "mid", value: "1" }],
+      },
+      {
+        title: text("奇数长度读取中间值", "Odd length reads the middle"),
+        description: text("长度为奇数，nums[mid] 就是中位数。", "With odd length, nums[mid] is the median."),
+        operation: text("return float(nums[mid])", "return float(nums[mid])"),
+        decision: text("左右两边元素数量相同。", "The same number of elements sits on both sides."),
+        delta: text("返回 2.0。", "Return 2.0."),
+        array: cells([1, 2, 3], [1], [0, 2]),
+        result: "2.0",
+      },
+      {
+        title: text("偶数长度取两个中间值平均", "Even length averages two middles"),
+        description: text("如果合并结果是 [1,2,3,4]，中位数是 (2+3)/2。", "If the merged result is [1,2,3,4], the median is (2+3)/2."),
+        operation: text("(nums[mid-1] + nums[mid]) / 2", "(nums[mid-1] + nums[mid]) / 2"),
+        decision: text("偶数长度没有单个中心点。", "Even length has no single center."),
+        delta: text("返回 2.5。", "Return 2.5."),
+        array: cells([1, 2, 3, 4], [1, 2], [0, 3]),
+        result: "2.5",
+      },
+    ],
+    "[1,3]\n[2]",
+  );
+}
+
+function bestTimeStockCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "greedy",
+    "scan",
+    text("最低买入价扫描", "Running Minimum Buy Price"),
+    text("官方解法维护历史最低买入价，每天尝试今天卖出。", "The official solution tracks the lowest buy price seen so far and tries selling today."),
+    text("处理第 i 天时，low 是 i 之前和当天能用的最低买入价，best 是已知最大利润。", "At day i, low is the cheapest buy price seen so far, and best is the best profit known."),
+    "O(n) time / O(1) space",
+    [
+      {
+        title: text("初始化最低价", "Initialize the lowest price"),
+        description: text("样例 prices=[7,1,5,3,6,4]。先假设第 0 天买入。", "For prices=[7,1,5,3,6,4], initially buy on day 0."),
+        operation: text("low=7, best=0", "low=7, best=0"),
+        decision: text("没有未来价格前，利润只能是 0。", "Before seeing a future price, profit is 0."),
+        delta: text("开始扫描。", "Start scanning."),
+        array: cells([7, 1, 5, 3, 6, 4], [0]),
+        variables: [{ name: "low", value: "7" }, { name: "best", value: "0" }],
+      },
+      {
+        title: text("发现更低买点", "Find a cheaper buy"),
+        description: text("第 1 天价格是 1，比 low=7 更低，更新买入价。", "Day 1 price is 1, lower than low=7, so update the buy price."),
+        operation: text("low = min(low, price)", "low = min(low, price)"),
+        decision: text("在更低处买，未来所有卖出都不会更差。", "Buying lower cannot hurt any future sale."),
+        delta: text("low: 7 -> 1。", "low: 7 -> 1."),
+        array: cells([7, 1, 5, 3, 6, 4], [1], [0]),
+        variables: [{ name: "low", value: "1", changed: true }, { name: "best", value: "0" }],
+      },
+      {
+        title: text("尝试今天卖出", "Try selling today"),
+        description: text("第 2 天价格是 5，如果在 low=1 买入，利润是 4。", "Day 2 price is 5; buying at low=1 gives profit 4."),
+        operation: text("best = max(best, price - low)", "best = max(best, price - low)"),
+        decision: text("每一天都只需要问：今天卖出是否更好？", "Each day only asks: is selling today better?"),
+        delta: text("best: 0 -> 4。", "best: 0 -> 4."),
+        array: cells([7, 1, 5, 3, 6, 4], [2], [0, 1]),
+        variables: [{ name: "low", value: "1" }, { name: "best", value: "4", changed: true }],
+      },
+      {
+        title: text("扫描结束", "Finish scanning"),
+        description: text("第 4 天价格 6 带来最大利润 5。", "Day 4 price 6 gives the maximum profit 5."),
+        operation: text("6 - 1 = 5", "6 - 1 = 5"),
+        decision: text("最佳交易是第 1 天买入，第 4 天卖出。", "The best trade is buy on day 1 and sell on day 4."),
+        delta: text("返回 5。", "Return 5."),
+        array: cells([7, 1, 5, 3, 6, 4], [1, 4], [0, 2, 3, 5]),
+        result: "answer = 5",
+      },
+    ],
+    "[7,1,5,3,6,4]",
+  );
+}
+
+function jumpGameCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "greedy",
+    "scan",
+    text("最远可达边界", "Farthest Reach Boundary"),
+    text("扫描时维护已经能到达的最远下标。", "Scan while maintaining the farthest index currently reachable."),
+    text("如果当前位置超过 farthest，说明前面的跳跃都无法抵达这里。", "If the current index passes farthest, no previous jump can reach it."),
+    "O(n) time / O(1) space",
+    [
+      {
+        title: text("从下标 0 出发", "Start at index 0"),
+        description: text("样例 nums=[2,3,1,1,4]，下标 0 最远能到 2。", "For nums=[2,3,1,1,4], index 0 can reach up to 2."),
+        operation: text("farthest=max(0, 0+2)", "farthest=max(0, 0+2)"),
+        decision: text("下标 0 可达，所以可以用它扩展边界。", "Index 0 is reachable, so it can extend the boundary."),
+        delta: text("farthest=2。", "farthest=2."),
+        array: cells([2, 3, 1, 1, 4], [0, 2]),
+        pointers: [{ index: 0, label: "i" }, { index: 2, label: "far" }],
+      },
+      {
+        title: text("下标 1 扩展到终点", "Index 1 reaches the end"),
+        description: text("下标 1 在当前边界内，nums[1]=3 可以把 farthest 扩展到 4。", "Index 1 is inside the boundary, and nums[1]=3 extends farthest to 4."),
+        operation: text("farthest=max(2, 1+3)=4", "farthest=max(2, 1+3)=4"),
+        decision: text("farthest 已经覆盖最后一个下标。", "farthest already covers the last index."),
+        delta: text("可以到达终点。", "The end is reachable."),
+        array: cells([2, 3, 1, 1, 4], [1, 4], [0]),
+        pointers: [{ index: 1, label: "i" }, { index: 4, label: "far" }],
+        result: "reachable",
+      },
+      {
+        title: text("失败条件是什么", "What failure looks like"),
+        description: text("如果扫描到某个 index > farthest，就说明这里无法被任何已见位置跳到。", "If the scan reaches index > farthest, that index cannot be reached from any seen position."),
+        operation: text("if index > farthest: return false", "if index > farthest: return false"),
+        decision: text("只有这种情况才失败。", "Only this condition fails."),
+        delta: text("本例从未失败，返回 true。", "This sample never fails, so return true."),
+        array: cells([2, 3, 1, 1, 4], [], [0, 1, 2, 3, 4]),
+        result: "true",
+      },
+    ],
+    "[2,3,1,1,4]",
+  );
+}
+
+function jumpGameIiCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "greedy",
+    "scan",
+    text("按层扩展跳跃范围", "Layered Jump Range Expansion"),
+    text("当前层内的所有下标都能用相同步数到达，扫完层边界后才增加一步。", "All indices in the current layer are reachable with the same number of jumps; increment jumps only after crossing the layer boundary."),
+    text("end 是当前步数能覆盖的右边界，farthest 是下一步能覆盖的最远位置。", "end is the boundary reachable with current jumps; farthest is the next boundary."),
+    "O(n) time / O(1) space",
+    [
+      {
+        title: text("第 0 层从下标 0 开始", "Layer 0 starts at index 0"),
+        description: text("样例 nums=[2,3,1,1,4]，第 0 层边界 end=0。", "For nums=[2,3,1,1,4], layer 0 has boundary end=0."),
+        operation: text("farthest=max(0, 0+2)=2", "farthest=max(0, 0+2)=2"),
+        decision: text("扫描到 end 时，必须跳一次进入下一层。", "When the scan reaches end, one jump is needed to enter the next layer."),
+        delta: text("jumps=1, end=2。", "jumps=1, end=2."),
+        array: cells([2, 3, 1, 1, 4], [0, 2]),
+        pointers: [{ index: 0, label: "i/end" }, { index: 2, label: "far" }],
+        variables: [{ name: "jumps", value: "1", changed: true }],
+      },
+      {
+        title: text("扫描第 1 层候选", "Scan layer 1 candidates"),
+        description: text("下标 1 和 2 都是 1 步可达。下标 1 能把下一层扩到 4。", "Indices 1 and 2 are reachable in one jump. Index 1 extends the next layer to 4."),
+        operation: text("farthest=max(2, 1+3)=4", "farthest=max(2, 1+3)=4"),
+        decision: text("先不立刻加步数，因为还没扫完当前层。", "Do not increment immediately because the current layer has not ended."),
+        delta: text("farthest=4。", "farthest=4."),
+        array: cells([2, 3, 1, 1, 4], [1, 4], [0]),
+        pointers: [{ index: 1, label: "i" }, { index: 2, label: "end" }, { index: 4, label: "far" }],
+        variables: [{ name: "jumps", value: "1" }, { name: "farthest", value: "4", changed: true }],
+      },
+      {
+        title: text("到达层边界后提交一次跳跃", "Commit at the layer boundary"),
+        description: text("扫描到 i=end=2，当前层结束，进入下一层。", "At i=end=2, the current layer ends and we enter the next layer."),
+        operation: text("jumps++; end=farthest", "jumps++; end=farthest"),
+        decision: text("新边界 end=4 已覆盖终点。", "The new boundary end=4 covers the target."),
+        delta: text("jumps=2。", "jumps=2."),
+        array: cells([2, 3, 1, 1, 4], [2, 4], [0, 1]),
+        pointers: [{ index: 2, label: "i" }, { index: 4, label: "end/far" }],
+        result: "answer = 2",
+      },
+    ],
+    "[2,3,1,1,4]",
+  );
+}
+
+function houseRobberCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "dynamic-programming",
+    "dp",
+    text("抢或不抢滚动状态", "Rob or Skip Rolling State"),
+    text("每间房只有抢和不抢两种选择，抢当前就必须接在上一个 skip 后面。", "Each house has two choices: rob it or skip it; robbing current must follow the previous skip."),
+    text("take 表示抢当前房后的收益，skip 表示不抢当前房后的最好收益。", "take is the profit after robbing current; skip is the best profit after skipping current."),
+    "O(n) time / O(1) space",
+    [
+      {
+        title: text("初始没有收益", "Start with no profit"),
+        description: text("样例 nums=[1,2,3,1]。处理前 take=0, skip=0。", "For nums=[1,2,3,1], before processing take=0 and skip=0."),
+        operation: text("take = skip = 0", "take = skip = 0"),
+        decision: text("还没有房屋可选。", "No house has been considered yet."),
+        delta: text("准备扫描每间房。", "Prepare to scan houses."),
+        array: cells([1, 2, 3, 1]),
+        variables: [{ name: "take", value: "0" }, { name: "skip", value: "0" }],
+      },
+      {
+        title: text("处理第一间房", "Process the first house"),
+        description: text("抢第 0 间得到 1；不抢仍是 0。", "Robbing house 0 gives 1; skipping remains 0."),
+        operation: text("take, skip = skip + value, max(skip, take)", "take, skip = skip + value, max(skip, take)"),
+        decision: text("抢当前时不能接旧 take，只能接旧 skip。", "Robbing current cannot follow old take; it must follow old skip."),
+        delta: text("take=1, skip=0。", "take=1, skip=0."),
+        array: cells([1, 2, 3, 1], [0]),
+        variables: [{ name: "take", value: "1", changed: true }, { name: "skip", value: "0" }],
+      },
+      {
+        title: text("在抢与不抢之间切换", "Switch between rob and skip"),
+        description: text("处理值 3 时，抢它得到旧 skip+3=4；不抢它保留前一轮最好 2。", "At value 3, robbing it gives old skip+3=4; skipping keeps the previous best 2."),
+        operation: text("take=1+3=4; skip=max(1,2)=2", "take=1+3=4; skip=max(1,2)=2"),
+        decision: text("两个状态一起滚动，避免建整张 DP 表。", "The two states roll together without a full DP table."),
+        delta: text("take=4, skip=2。", "take=4, skip=2."),
+        array: cells([1, 2, 3, 1], [2], [0, 1]),
+        variables: [{ name: "take", value: "4", changed: true }, { name: "skip", value: "2", changed: true }],
+      },
+      {
+        title: text("取最终较大值", "Take the final maximum"),
+        description: text("最后一间处理后，抢或不抢的较大值就是答案。", "After the last house, the larger of rob/skip is the answer."),
+        operation: text("return max(take, skip)", "return max(take, skip)"),
+        decision: text("不需要知道具体抢了哪些房，只需要最大收益。", "We only need the best profit, not the selected houses."),
+        delta: text("答案是 4。", "The answer is 4."),
+        array: cells([1, 2, 3, 1], [], [0, 1, 2, 3]),
+        result: "answer = 4",
+      },
+    ],
+    "[1,2,3,1]",
+  );
+}
+
+function perfectSquaresCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "dynamic-programming",
+    "dp",
+    text("完全平方数 DP", "Perfect Squares DP"),
+    text("官方解法令 dp[i] 表示组成 i 的最少平方数个数。", "The official solution lets dp[i] be the fewest square numbers summing to i."),
+    text("计算 dp[i] 时，只能从已经更小的 dp[i-square] 转移。", "When computing dp[i], transition only from already smaller dp[i-square]."),
+    "O(n sqrt n) time / O(n) space",
+    [
+      {
+        title: text("列出可用平方数", "List usable squares"),
+        description: text("样例 n=12，可用平方数是 1、4、9。", "For n=12, usable squares are 1, 4, and 9."),
+        operation: text("squares = [1,4,9]", "squares = [1,4,9]"),
+        decision: text("只需要不超过 n 的平方数。", "Only squares not greater than n are needed."),
+        delta: text("dp[0]=0，其余先视为无穷大。", "dp[0]=0 and the rest start as infinity."),
+        dp: [[0, "inf", "inf", "inf", "inf", "inf", "inf", "inf", "inf", "inf", "inf", "inf", "inf"]],
+        dpCols: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"],
+        activeCell: { row: 0, col: 0 },
+      },
+      {
+        title: text("计算 dp[4]", "Compute dp[4]"),
+        description: text("可以用 1+1+1+1，也可以直接用 4。取最少得到 1。", "It can be 1+1+1+1, or directly 4. The minimum is 1."),
+        operation: text("dp[4] = 1 + min(dp[3], dp[0])", "dp[4] = 1 + min(dp[3], dp[0])"),
+        decision: text("dp[0]+1 对应直接拿一个 4。", "dp[0]+1 corresponds to using one 4."),
+        delta: text("dp[4]=1。", "dp[4]=1."),
+        dp: [[0, 1, 2, 3, 1, "inf", "inf", "inf", "inf", "inf", "inf", "inf", "inf"]],
+        dpCols: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"],
+        activeCell: { row: 0, col: 4 },
+        dependencies: [{ row: 0, col: 0 }, { row: 0, col: 3 }],
+      },
+      {
+        title: text("计算目标 dp[12]", "Compute target dp[12]"),
+        description: text("12 可以从 11+1、8+4、3+9 转移，最优是 4+4+4。", "12 can come from 11+1, 8+4, or 3+9; the best is 4+4+4."),
+        operation: text("dp[12] = 1 + min(dp[11], dp[8], dp[3])", "dp[12] = 1 + min(dp[11], dp[8], dp[3])"),
+        decision: text("选择最小前驱 dp[8]=2，再加一个 4。", "Choose the smallest predecessor dp[8]=2 and add one 4."),
+        delta: text("dp[12]=3。", "dp[12]=3."),
+        dp: [[0, 1, 2, 3, 1, 2, 3, 4, 2, 1, 2, 3, 3]],
+        dpCols: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"],
+        activeCell: { row: 0, col: 12 },
+        dependencies: [{ row: 0, col: 11 }, { row: 0, col: 8 }, { row: 0, col: 3 }],
+        result: "answer = 3",
+      },
+    ],
+    "12",
+  );
+}
+
+function coinChangeCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "dynamic-programming",
+    "dp",
+    text("金额最少硬币 DP", "Minimum Coins by Amount DP"),
+    text("官方解法按金额从小到大计算 dp[value]。", "The official solution computes dp[value] from small amounts to large amounts."),
+    text("dp[x] 表示凑成金额 x 的最少硬币数；每枚硬币都尝试作为最后一枚。", "dp[x] is the fewest coins for amount x; each coin is tried as the final coin."),
+    "O(amount * coins) time / O(amount) space",
+    [
+      {
+        title: text("初始化金额表", "Initialize amount table"),
+        description: text("样例 coins=[1,2,5], amount=11。dp[0]=0，其余先设成不可达。", "For coins=[1,2,5], amount=11, dp[0]=0 and all other amounts start unreachable."),
+        operation: text("dp=[0,12,12,...]", "dp=[0,12,12,...]"),
+        decision: text("amount+1 充当无穷大，因为答案不可能超过 11 枚 1。", "amount+1 acts as infinity because the answer cannot exceed eleven 1-coins."),
+        delta: text("开始按金额递增填表。", "Start filling by increasing amount."),
+        dp: [[0, "inf", "inf", "inf", "inf", "inf", "inf", "inf", "inf", "inf", "inf", "inf"]],
+        dpCols: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"],
+        activeCell: { row: 0, col: 0 },
+      },
+      {
+        title: text("金额 5 可以直接用硬币 5", "Amount 5 can use coin 5"),
+        description: text("尝试 coin=5 时看 dp[0]+1，得到 1 枚硬币。", "Trying coin=5 checks dp[0]+1 and gives one coin."),
+        operation: text("dp[5]=min(dp[5], dp[0]+1)", "dp[5]=min(dp[5], dp[0]+1)"),
+        decision: text("每次转移都表示“最后拿这一枚 coin”。", "Each transition means this coin is the final coin used."),
+        delta: text("dp[5]=1。", "dp[5]=1."),
+        dp: [[0, 1, 1, 2, 2, 1, "inf", "inf", "inf", "inf", "inf", "inf"]],
+        dpCols: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"],
+        activeCell: { row: 0, col: 5 },
+        dependencies: [{ row: 0, col: 0 }, { row: 0, col: 3 }, { row: 0, col: 4 }],
+      },
+      {
+        title: text("计算目标金额 11", "Compute target amount 11"),
+        description: text("最后一枚可以是 1、2 或 5；最优来自 dp[6]+1，也就是 5+5+1。", "The final coin can be 1, 2, or 5; the best comes from dp[6]+1, giving 5+5+1."),
+        operation: text("dp[11] = 1 + min(dp[10], dp[9], dp[6])", "dp[11] = 1 + min(dp[10], dp[9], dp[6])"),
+        decision: text("所有可达前驱里取硬币数最少的。", "Choose the reachable predecessor with the fewest coins."),
+        delta: text("dp[11]=3。", "dp[11]=3."),
+        dp: [[0, 1, 1, 2, 2, 1, 2, 2, 3, 3, 2, 3]],
+        dpCols: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"],
+        activeCell: { row: 0, col: 11 },
+        dependencies: [{ row: 0, col: 10 }, { row: 0, col: 9 }, { row: 0, col: 6 }],
+        result: "answer = 3",
+      },
+    ],
+    "[1,2,5]\n11",
+  );
+}
+
+function wordBreakCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "dynamic-programming",
+    "dp",
+    text("前缀可切分 DP", "Prefix Segmentation DP"),
+    text("官方解法用 dp[i] 表示 s 的前 i 个字符是否能被词典切分。", "The official solution uses dp[i] to mean whether the first i characters can be segmented."),
+    text("如果存在 j 使 dp[j] 为真且 s[j:i] 是词典单词，则 dp[i] 为真。", "If some dp[j] is true and s[j:i] is a dictionary word, then dp[i] is true."),
+    "O(n^2) time / O(n + dictionary) space",
+    [
+      {
+        title: text("空前缀可切分", "The empty prefix is segmentable"),
+        description: text('样例 s="leetcode"，词典是 ["leet","code"]。dp[0]=true。', 'For s="leetcode" and dict ["leet","code"], dp[0]=true.'),
+        operation: text("dp[0] = true", "dp[0] = true"),
+        decision: text("空前缀作为后续单词的起点。", "The empty prefix can start the first word."),
+        delta: text("准备枚举结束位置 end。", "Prepare to enumerate end positions."),
+        chars: cells(["l", "e", "e", "t", "c", "o", "d", "e"]),
+        dp: [["T", "F", "F", "F", "F", "F", "F", "F", "F"]],
+        dpCols: ["0", "1", "2", "3", "4", "5", "6", "7", "8"],
+        activeCell: { row: 0, col: 0 },
+      },
+      {
+        title: text("找到单词 leet", "Find word leet"),
+        description: text('end=4 时，dp[0] 为真，且 s[0:4]="leet" 在词典中。', 'At end=4, dp[0] is true and s[0:4]="leet" is in the dictionary.'),
+        operation: text("dp[4] = dp[0] && wordSet.has('leet')", "dp[4] = dp[0] && wordSet.has('leet')"),
+        decision: text("前 4 个字符可以被切成一个合法单词。", "The first four characters can form one valid word."),
+        delta: text("dp[4] 变成 true。", "dp[4] becomes true."),
+        chars: cells(["l", "e", "e", "t", "c", "o", "d", "e"], [0, 1, 2, 3]),
+        dp: [["T", "F", "F", "F", "T", "F", "F", "F", "F"]],
+        dpCols: ["0", "1", "2", "3", "4", "5", "6", "7", "8"],
+        activeCell: { row: 0, col: 4 },
+        dependencies: [{ row: 0, col: 0 }],
+      },
+      {
+        title: text("从可切分前缀继续接 code", "Append code after a valid prefix"),
+        description: text('end=8 时，dp[4] 为真，且 s[4:8]="code" 在词典中。', 'At end=8, dp[4] is true and s[4:8]="code" is in the dictionary.'),
+        operation: text("dp[8] = dp[4] && wordSet.has('code')", "dp[8] = dp[4] && wordSet.has('code')"),
+        decision: text("只有起点 j 之前已经能切分，当前单词才有意义。", "The current word matters only if the prefix before j is already segmentable."),
+        delta: text("dp[8]=true，整串可切分。", "dp[8]=true, so the whole string is segmentable."),
+        chars: cells(["l", "e", "e", "t", "c", "o", "d", "e"], [4, 5, 6, 7], [0, 1, 2, 3]),
+        dp: [["T", "F", "F", "F", "T", "F", "F", "F", "T"]],
+        dpCols: ["0", "1", "2", "3", "4", "5", "6", "7", "8"],
+        activeCell: { row: 0, col: 8 },
+        dependencies: [{ row: 0, col: 4 }],
+        result: "true",
+      },
+    ],
+    "leetcode\n[\"leet\",\"code\"]",
+  );
+}
+
+function longestPalindromeCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "two-pointers",
+    "pointers",
+    text("中心扩展", "Expand Around Centers"),
+    text("官方解法枚举每个字符和字符间隙作为中心，向两侧扩展。", "The official solution enumerates each character and gap as a center and expands outward."),
+    text("只要左右字符相等，当前中心就能继续扩成更长回文。", "As long as both sides match, the current center can expand into a longer palindrome."),
+    "O(n^2) time / O(1) space",
+    [
+      {
+        title: text("枚举中心", "Enumerate centers"),
+        description: text('样例 s="babad"。既要试奇数中心，也要试偶数间隙。', 'For s="babad", try both odd centers and even gaps.'),
+        operation: text("expand(i, i) and expand(i, i+1)", "expand(i, i) and expand(i, i+1)"),
+        decision: text("奇数回文如 aba，偶数回文如 bb。", "Odd palindromes look like aba; even palindromes look like bb."),
+        delta: text("从每个中心向两边看。", "Look outward from each center."),
+        chars: cells(["b", "a", "b", "a", "d"], [0]),
+        pointers: [{ index: 0, label: "center" }],
+      },
+      {
+        title: text("以 a 为中心扩展", "Expand around a"),
+        description: text("中心在下标 1，左右都是 b，所以 b-a-b 是回文。", "With center at index 1, both sides are b, so b-a-b is a palindrome."),
+        operation: text("left--, right++ while s[left] == s[right]", "left--, right++ while s[left] == s[right]"),
+        decision: text("相等就继续扩，不相等就停止。", "Keep expanding on equality; stop on mismatch."),
+        delta: text('best 更新为 "bab"。', 'best becomes "bab".'),
+        chars: cells(["b", "a", "b", "a", "d"], [0, 1, 2]),
+        pointers: [{ index: 0, label: "L" }, { index: 1, label: "C" }, { index: 2, label: "R" }],
+        result: "best = bab",
+      },
+      {
+        title: text("另一个中心得到 aba", "Another center finds aba"),
+        description: text("中心在下标 2，也能扩出 a-b-a，长度同样是 3。", "Center at index 2 expands to a-b-a, also length 3."),
+        operation: text("expand(2, 2)", "expand(2, 2)"),
+        decision: text("如果长度没有超过当前 best，可以保持原答案。", "If the length does not exceed the current best, keep the existing answer."),
+        delta: text("best 仍然是 bab。", "best remains bab."),
+        chars: cells(["b", "a", "b", "a", "d"], [1, 2, 3]),
+        pointers: [{ index: 1, label: "L" }, { index: 2, label: "C" }, { index: 3, label: "R" }],
+      },
+      {
+        title: text("全部中心试完", "All centers are checked"),
+        description: text("最长回文区间已经记录在 best 中。", "The longest palindrome interval is stored in best."),
+        operation: text("return s[bestStart:bestEnd]", "return s[bestStart:bestEnd]"),
+        decision: text("每个可能回文都有某个中心，因此不会漏解。", "Every palindrome has a center, so none are missed."),
+        delta: text("返回 bab。", "Return bab."),
+        chars: cells(["b", "a", "b", "a", "d"], [0, 1, 2], [3, 4]),
+        result: "bab",
+      },
+    ],
+    "babad",
+  );
+}
+
+function longestIncreasingSubsequenceCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "binary-search",
+    "binary",
+    text("tails 二分维护最小结尾", "Binary Search on Tails"),
+    text("维护 tails：长度为 len+1 的递增子序列的最小可能结尾。", "Maintain tails: the smallest possible tail of an increasing subsequence of length len+1."),
+    text("tails 越小，后续越容易接上更大的数；每个新数用二分找到替换位置。", "Smaller tails are easier to extend later; each new number binary-searches its replacement position."),
+    "O(n log n) time / O(n) space",
+    [
+      {
+        title: text("开始为空 tails", "Start with empty tails"),
+        description: text("样例 nums=[10,9,2,5,3,7,101,18]。tails 不是最终子序列，只是最优结尾表。", "For nums=[10,9,2,5,3,7,101,18], tails is not the final subsequence; it is a table of best tails."),
+        operation: text("tails=[]", "tails=[]"),
+        decision: text("还没有任何递增子序列。", "There is no increasing subsequence yet."),
+        delta: text("准备逐个读入数字。", "Prepare to read numbers one by one."),
+        array: cells([10, 9, 2, 5, 3, 7, 101, 18]),
+        variables: [{ name: "tails", value: "[]" }],
+      },
+      {
+        title: text("小值替换结尾", "Smaller values replace tails"),
+        description: text("读到 2 后，tails 从 [9] 变成 [2]，长度没变，但结尾更小。", "After reading 2, tails changes from [9] to [2]; the length is unchanged but the tail is smaller."),
+        operation: text("lower_bound(tails, 2) = 0", "lower_bound(tails, 2) = 0"),
+        decision: text("更小结尾给未来留下更多空间。", "A smaller tail leaves more room for future values."),
+        delta: text("tails=[2]。", "tails=[2]."),
+        array: cells([10, 9, 2, 5, 3, 7, 101, 18], [2], [0, 1]),
+        variables: [{ name: "tails", value: "[2]", changed: true }],
+      },
+      {
+        title: text("能接上就扩展长度", "Extend when possible"),
+        description: text("读到 5 时，它大于 tails 最后一个 2，所以追加。", "When reading 5, it is greater than the last tail 2, so append it."),
+        operation: text("tails.append(5)", "tails.append(5)"),
+        decision: text("出现了长度为 2 的递增子序列。", "An increasing subsequence of length 2 now exists."),
+        delta: text("tails=[2,5]。", "tails=[2,5]."),
+        array: cells([10, 9, 2, 5, 3, 7, 101, 18], [3], [0, 1, 2]),
+        variables: [{ name: "tails", value: "[2,5]", changed: true }],
+      },
+      {
+        title: text("最终长度就是答案", "The final length is the answer"),
+        description: text("后续 3 替换 5，7 和 101 扩展，18 替换 101，最终 tails=[2,3,7,18]。", "Later 3 replaces 5, 7 and 101 extend, and 18 replaces 101, ending with tails=[2,3,7,18]."),
+        operation: text("return len(tails)", "return len(tails)"),
+        decision: text("tails 长度表示能构造出的最长递增长度。", "The length of tails is the longest increasing length."),
+        delta: text("答案是 4。", "The answer is 4."),
+        array: cells([10, 9, 2, 5, 3, 7, 101, 18], [], [0, 1, 2, 3, 4, 5, 6, 7]),
+        variables: [{ name: "tails", value: "[2,3,7,18]" }],
+        result: "answer = 4",
+      },
+    ],
+    "[10,9,2,5,3,7,101,18]",
+  );
+}
+
+function maximumProductSubarrayCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "dynamic-programming",
+    "scan",
+    text("最大最小乘积同走", "Track Max and Min Products"),
+    text("负数会把最小乘积翻成最大乘积，所以必须同时维护 high 和 low。", "A negative number can turn the smallest product into the largest, so track high and low together."),
+    text("high/low 表示以当前位置结尾的最大/最小乘积，best 是全局最大。", "high/low are the max/min products ending at the current index; best is the global maximum."),
+    "O(n) time / O(1) space",
+    [
+      {
+        title: text("用第一个数初始化", "Initialize with the first value"),
+        description: text("样例 nums=[2,3,-2,4]。以 2 结尾的最大和最小乘积都是 2。", "For nums=[2,3,-2,4], the max and min product ending at 2 are both 2."),
+        operation: text("best = high = low = 2", "best = high = low = 2"),
+        decision: text("子数组必须非空。", "The subarray must be non-empty."),
+        delta: text("开始向右扫描。", "Start scanning rightward."),
+        array: cells([2, 3, -2, 4], [0]),
+        variables: [{ name: "high", value: "2" }, { name: "low", value: "2" }, { name: "best", value: "2" }],
+      },
+      {
+        title: text("正数扩大最大乘积", "Positive value extends the max product"),
+        description: text("读到 3，high=max(3,2*3)=6。", "Reading 3 gives high=max(3,2*3)=6."),
+        operation: text("high=max(value, high*value)", "high=max(value, high*value)"),
+        decision: text("正数保持大小关系。", "A positive value preserves ordering."),
+        delta: text("best 更新到 6。", "best becomes 6."),
+        array: cells([2, 3, -2, 4], [1], [0]),
+        variables: [{ name: "high", value: "6", changed: true }, { name: "low", value: "3", changed: true }, { name: "best", value: "6", changed: true }],
+      },
+      {
+        title: text("负数先交换 high 和 low", "Swap high and low before a negative"),
+        description: text("读到 -2，原来的最小乘积乘负数可能变成最大，所以先交换。", "When reading -2, the old minimum times a negative may become maximum, so swap first."),
+        operation: text("if value < 0: high, low = low, high", "if value < 0: high, low = low, high"),
+        decision: text("这是这题最容易漏掉的关键。", "This is the key detail most often missed."),
+        delta: text("high 变成 -2，low 变成 -12，best 仍是 6。", "high becomes -2, low becomes -12, best stays 6."),
+        array: cells([2, 3, -2, 4], [2], [0, 1]),
+        variables: [{ name: "high", value: "-2", changed: true }, { name: "low", value: "-12", changed: true }, { name: "best", value: "6" }],
+      },
+      {
+        title: text("结束后读取 best", "Read best at the end"),
+        description: text("读到 4 后，以当前结尾最大是 4，但全局最大仍是前面的 6。", "After reading 4, the max ending here is 4, but the global best remains 6."),
+        operation: text("best=max(best, high)", "best=max(best, high)"),
+        decision: text("答案可以出现在任何结尾，不一定是最后一位。", "The answer may end anywhere, not necessarily at the last index."),
+        delta: text("返回 6。", "Return 6."),
+        array: cells([2, 3, -2, 4], [], [0, 1, 2, 3]),
+        result: "answer = 6",
+      },
+    ],
+    "[2,3,-2,4]",
+  );
+}
+
+function majorityElementCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "arrays",
+    "scan",
+    text("Boyer-Moore 抵消计数", "Boyer-Moore Vote Cancellation"),
+    text("候选值和不同值两两抵消，剩下的候选就是多数元素。", "The candidate and different values cancel in pairs; the survivor is the majority element."),
+    text("count 表示当前候选在未抵消前缀里的净票数。", "count is the candidate's net votes in the uncancelled prefix."),
+    "O(n) time / O(1) space",
+    [
+      {
+        title: text("没有候选时重选", "Choose a candidate when count is zero"),
+        description: text("样例 nums=[2,2,1,1,1,2,2]。count=0 时，当前值成为新候选。", "For nums=[2,2,1,1,1,2,2], when count=0 the current value becomes the new candidate."),
+        operation: text("candidate = 2; count = 1", "candidate = 2; count = 1"),
+        decision: text("还没有未抵消的票。", "There are no uncancelled votes yet."),
+        delta: text("候选是 2。", "Candidate is 2."),
+        array: cells([2, 2, 1, 1, 1, 2, 2], [0]),
+        variables: [{ name: "candidate", value: "2", changed: true }, { name: "count", value: "1", changed: true }],
+      },
+      {
+        title: text("相同值加票，不同值抵消", "Same value adds, different value cancels"),
+        description: text("第二个 2 让 count 增加；后面的 1 会和候选票抵消。", "The second 2 increases count; later 1s cancel candidate votes."),
+        operation: text("count += value == candidate ? 1 : -1", "count += value == candidate ? 1 : -1"),
+        decision: text("一张 2 票和一张非 2 票配对删除，不影响多数元素存在性。", "Pairing one 2 vote with one non-2 vote does not change which value can be the majority."),
+        delta: text("count 先到 2，再被两个 1 抵消到 0。", "count first reaches 2, then two 1s reduce it to 0."),
+        array: cells([2, 2, 1, 1, 1, 2, 2], [3], [0, 1, 2]),
+        variables: [{ name: "candidate", value: "2" }, { name: "count", value: "0", changed: true }],
+      },
+      {
+        title: text("重新选择后继续抵消", "Choose again and continue"),
+        description: text("count=0 后遇到 1，候选暂时变成 1；最后两个 2 又把候选换回 2。", "After count=0, seeing 1 makes it the temporary candidate; the final two 2s restore candidate 2."),
+        operation: text("if count == 0: candidate = value", "if count == 0: candidate = value"),
+        decision: text("题目保证多数元素存在，所以最后候选就是答案。", "The problem guarantees a majority element, so the final candidate is the answer."),
+        delta: text("最终 candidate=2。", "Final candidate=2."),
+        array: cells([2, 2, 1, 1, 1, 2, 2], [], [0, 1, 2, 3, 4, 5, 6]),
+        variables: [{ name: "candidate", value: "2", changed: true }, { name: "count", value: "1" }],
+        result: "answer = 2",
+      },
+    ],
+    "[2,2,1,1,1,2,2]",
+  );
+}
+
 function groupAnagramsCurated(problem: VisualProblem): AlgorithmVisualization {
   return makeCurated(
     problem,
@@ -2487,16 +3283,16 @@ function groupAnagramsCurated(problem: VisualProblem): AlgorithmVisualization {
       },
       {
         title: text("输出所有桶", "Return all buckets"),
-        description: text("每个哈希桶就是一个异位词分组。", "Each hash bucket is one anagram group."),
-        operation: text("return Object.values(map)", "return Object.values(map)"),
-        decision: text("桶之间签名不同，不能合并。", "Buckets with different signatures cannot merge."),
-        delta: text("得到 3 个分组。", "Produce 3 groups."),
+        description: text("每个哈希桶就是一个异位词分组；seed 题解会把组内和组间都排序，保证输出稳定。", "Each hash bucket is one anagram group; the seeded solution sorts inside and across groups for deterministic output."),
+        operation: text("sort each group, then sort groups", "sort each group, then sort groups"),
+        decision: text("桶之间签名不同，不能合并；排序只负责稳定展示。", "Buckets with different signatures cannot merge; sorting only stabilizes presentation."),
+        delta: text("得到确定顺序的 3 个分组。", "Produce three groups in deterministic order."),
         hashRows: [
-          { key: "aet", value: "[eat, tea, ate]", state: "match" },
-          { key: "ant", value: "[tan, nat]" },
+          { key: "aet", value: "[ate, eat, tea]", state: "match" },
           { key: "abt", value: "[bat]" },
+          { key: "ant", value: "[nat, tan]" },
         ],
-        result: "[[eat,tea,ate],[tan,nat],[bat]]",
+        result: "[[ate,eat,tea],[bat],[nat,tan]]",
       },
     ],
     '["eat","tea","tan","ate","nat","bat"]',
@@ -2774,44 +3570,64 @@ function twoCarParkingLotCurated(problem: VisualProblem): AlgorithmVisualization
     "graph-search",
     "grid",
     text("双车状态 BFS", "Two-car State BFS"),
-    text("一个 BFS 状态同时包含两辆车的位置，扩展时检查碰撞和障碍。", "A BFS state contains both car positions; expansion checks collisions and obstacles."),
-    text("visited 要记录两辆车的位置组合，而不是只记录单个格子。", "visited records the pair of car positions, not just individual cells."),
-    "O(states * moves)",
+    text("一个 BFS 状态同时包含 A 车和 B 车的位置；每次只移动其中一辆车一步。", "A BFS state contains both car positions; each transition moves exactly one car by one step."),
+    text("visited 记录两辆车的位置组合；目标是 A 到 a 且 B 到 b，返回布尔值。", "visited records the pair of car positions; the goal is A at a and B at b, returning a boolean."),
+    "O(states * 8 moves)",
     [
       {
         title: text("起点状态入队", "Enqueue the start state"),
-        description: text("两辆车的位置组合是搜索节点。", "The pair of car positions is the search node."),
+        description: text("样例中 A 在左上，B 在左下，目标分别是 a 和 b。组合状态是搜索节点。", "In the sample, A starts top-left and B bottom-left; their targets are a and b. The paired positions form the search node."),
         operation: text("queue.push((A0, B0))", "queue.push((A0, B0))"),
-        decision: text("同一辆车单独到过某格并不代表组合状态已访问。", "A single car visiting a cell does not mean the combined state was visited."),
-        delta: text("visited 增加一个二元状态。", "visited adds one paired state."),
+        decision: text("A 单独到过某格不够，必须连同 B 的位置一起判断是否访问过。", "A car visiting a cell alone is not enough; it must be checked together with the other car's position."),
+        delta: text("visited 增加 (A(0,0), B(2,0))。", "visited adds (A(0,0), B(2,0))."),
         grid: [
-          [{ value: "A", state: "active" }, { value: "." }, { value: "#" }],
-          [{ value: "." }, { value: "B", state: "active" }, { value: "T" }],
+          [{ value: "A", state: "active" }, { value: "." }, { value: "a" }],
+          [{ value: "#", state: "blocked" }, { value: "#", state: "blocked" }, { value: "." }],
+          [{ value: "B", state: "active" }, { value: "." }, { value: "b" }],
         ],
-        queue: ["A(0,0),B(1,1)"],
+        queue: ["A(0,0), B(2,0)"],
       },
       {
-        title: text("同时尝试移动", "Try synchronized moves"),
-        description: text("枚举动作后，过滤撞墙、撞障碍或两车重叠的状态。", "Enumerate moves and filter wall hits, obstacles, or overlapping cars."),
-        operation: text("for move in directions", "for move in directions"),
-        decision: text("非法组合不能入队。", "Invalid paired states are not enqueued."),
-        delta: text("只保留可达且未访问的组合。", "Keep only reachable unvisited pairs."),
+        title: text("只移动一辆车", "Move one car at a time"),
+        description: text("从当前组合出发，可以尝试移动 A，也可以尝试移动 B；另一辆车保持原位。", "From a paired state, try moving A or moving B; the other car stays in place."),
+        operation: text("try move A right; B stays", "try move A right; B stays"),
+        decision: text("新位置不能越界、不能是墙，也不能和另一辆车重叠。", "The new position must be in bounds, not a wall, and not overlap the other car."),
+        delta: text("合法组合 (A(0,1), B(2,0)) 入队。", "Valid pair (A(0,1), B(2,0)) enters the queue."),
         grid: [
-          [{ value: "." }, { value: "A", state: "candidate" }, { value: "#" }],
-          [{ value: "." }, { value: "B", state: "active" }, { value: "T" }],
+          [{ value: "." }, { value: "A", state: "candidate" }, { value: "a" }],
+          [{ value: "#", state: "blocked" }, { value: "#", state: "blocked" }, { value: "." }],
+          [{ value: "B", state: "active" }, { value: "." }, { value: "b" }],
         ],
-        queue: ["A(0,1),B(1,1)"],
+        queue: ["A(0,1), B(2,0)"],
       },
       {
-        title: text("按层得到最短步数", "Layer count gives shortest moves"),
-        description: text("BFS 第一次到达目标组合时，层数就是最少同步移动次数。", "The first target paired state reached by BFS gives the fewest synchronized moves."),
-        operation: text("if state == target return depth", "if state == target return depth"),
-        decision: text("队列按层扩展保证最短。", "Level-order expansion guarantees shortest distance."),
-        delta: text("返回当前 depth。", "Return the current depth."),
-        result: "minimum moves = depth",
+        title: text("过滤非法组合", "Filter invalid paired states"),
+        description: text("如果 A 或 B 走进墙、越界，或两辆车落到同一格，这个组合直接丢弃。", "If A or B hits a wall, leaves the grid, or both cars occupy the same cell, discard that pair."),
+        operation: text("if invalid: continue", "if invalid: continue"),
+        decision: text("BFS 队列里只保留真实可达的停车场状态。", "The BFS queue keeps only physically reachable parking-lot states."),
+        delta: text("visited 避免组合状态重复。", "visited prevents duplicate paired states."),
+        grid: [
+          [{ value: "." }, { value: "A", state: "active" }, { value: "a" }],
+          [{ value: "#", state: "blocked" }, { value: "#", state: "blocked" }, { value: "." }],
+          [{ value: "." }, { value: "B", state: "candidate" }, { value: "b" }],
+        ],
+        queue: ["A(0,1), B(2,1)"],
+      },
+      {
+        title: text("到达各自车位", "Reach both assigned spots"),
+        description: text("只有 A 在 a 且 B 在 b 时才成功；到达后返回 true。", "Success requires A at a and B at b; return true when that paired state is reached."),
+        operation: text("if A == spotA && B == spotB return true", "if A == spotA && B == spotB return true"),
+        decision: text("这题问能否停车，不需要把最短步数作为答案。", "This problem asks whether parking is possible, not for the shortest distance as the output."),
+        delta: text("目标组合可达，返回 true。", "The target pair is reachable, so return true."),
+        grid: [
+          [{ value: "." }, { value: "." }, { value: "A", state: "match" }],
+          [{ value: "#", state: "blocked" }, { value: "#", state: "blocked" }, { value: "." }],
+          [{ value: "." }, { value: "." }, { value: "B", state: "match" }],
+        ],
+        result: "true",
       },
     ],
-    "grid with two cars and targets",
+    '[["A",".","a"],["#","#","."],["B",".","b"]]',
   );
 }
 
@@ -2916,7 +3732,891 @@ function heapTopKCurated(problem: VisualProblem): AlgorithmVisualization {
   );
 }
 
+function topKFrequentCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "heap",
+    "hash",
+    text("计频后稳定取前 K", "Count Frequencies then Take Top K"),
+    text("当前官方解法先用 Counter 统计频率，再按频率降序和值升序排序。", "The current official solution counts frequencies, then sorts by descending frequency and ascending value."),
+    text("排序键是 (-frequency, value)，不是第 k 大数的小根堆。", "The sorting key is (-frequency, value), not a kth-largest min-heap."),
+    "O(n log n) time / O(n) space",
+    [
+      {
+        title: text("统计每个值出现次数", "Count each value"),
+        description: text("样例 nums=[1,1,1,2,2,3], k=2。", "For nums=[1,1,1,2,2,3], k=2."),
+        operation: text("counts = Counter(nums)", "counts = Counter(nums)"),
+        decision: text("Top K Frequent 的候选是“值 + 频率”二元信息。", "Top K Frequent candidates are value-frequency pairs."),
+        delta: text("1 出现 3 次，2 出现 2 次，3 出现 1 次。", "1 appears 3 times, 2 appears 2 times, and 3 appears once."),
+        array: cells([1, 1, 1, 2, 2, 3], [0, 1, 2]),
+        hashRows: [{ key: "1", value: "3", state: "match" }, { key: "2", value: "2" }, { key: "3", value: "1" }],
+      },
+      {
+        title: text("按频率排序", "Sort by frequency"),
+        description: text("频率高的在前；频率相同则值小的在前，保证输出稳定。", "Higher frequency comes first; ties use smaller value first for deterministic output."),
+        operation: text("sorted(counts.items(), key=(-freq, value))", "sorted(counts.items(), key=(-freq, value))"),
+        decision: text("这一步和第 k 大元素的数值堆不是同一个问题。", "This is different from a value heap for kth largest."),
+        delta: text("排序后是 [(1,3),(2,2),(3,1)]。", "Sorted pairs are [(1,3),(2,2),(3,1)]."),
+        hashRows: [{ key: "1", value: "freq=3", state: "match" }, { key: "2", value: "freq=2", state: "match" }, { key: "3", value: "freq=1" }],
+        queue: ["1:3", "2:2", "3:1"],
+      },
+      {
+        title: text("取前 k 个值", "Take the first k values"),
+        description: text("只返回值，不返回频率。", "Return values only, not frequencies."),
+        operation: text("return first k values", "return first k values"),
+        decision: text("前两个频率最高的是 1 和 2。", "The two highest-frequency values are 1 and 2."),
+        delta: text("返回 [1,2]。", "Return [1,2]."),
+        array: cells([1, 2], [], [0, 1]),
+        result: "[1,2]",
+      },
+    ],
+    "[1,1,1,2,2,3]\n2",
+  );
+}
+
+function slidingWindowMaximumCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "sliding-window",
+    "window",
+    text("单调队列维护窗口最大值", "Monotonic Queue for Window Maximum"),
+    text("队列里保存窗口内可能成为最大值的下标，且对应值递减。", "The deque stores indices inside the window whose values decrease from front to back."),
+    text("队首永远是当前窗口最大值；过期下标必须先出队。", "The deque front is the current window maximum; expired indices must be removed first."),
+    "O(n) time / O(k) space",
+    [
+      {
+        title: text("建立第一个窗口", "Build the first window"),
+        description: text("样例 nums=[1,3,-1,-3,5,3,6,7], k=3。读到 3 时弹掉更小的 1。", "For nums=[1,3,-1,-3,5,3,6,7], k=3. Reading 3 pops the smaller 1."),
+        operation: text("while nums[deque[-1]] <= value: pop back", "while nums[deque[-1]] <= value: pop back"),
+        decision: text("更小且更靠左的值不可能再成为未来窗口最大值。", "A smaller older value cannot become a future window maximum."),
+        delta: text("deque=[1,2]，队首值 3。", "deque=[1,2], front value is 3."),
+        array: cells([1, 3, -1, -3, 5, 3, 6, 7], [0, 1, 2]),
+        window: { start: 0, end: 2 },
+        queue: ["1:3", "2:-1"],
+        result: "max=3",
+      },
+      {
+        title: text("窗口右移并清理过期下标", "Slide and remove expired indices"),
+        description: text("当 right=3 时，窗口是 [1,3]，下标 0 已经过期；队首下标 1 仍有效。", "When right=3, the window is [1,3]; index 0 is expired, while front index 1 remains valid."),
+        operation: text("if deque[0] <= right-k: popleft()", "if deque[0] <= right-k: popleft()"),
+        decision: text("队列里只能保留当前窗口内的下标。", "The deque may contain only indices inside the current window."),
+        delta: text("当前窗口最大值仍是 nums[1]=3。", "The current maximum is still nums[1]=3."),
+        array: cells([1, 3, -1, -3, 5, 3, 6, 7], [1, 2, 3], [0]),
+        window: { start: 1, end: 3 },
+        queue: ["1:3", "2:-1", "3:-3"],
+        result: "max=3",
+      },
+      {
+        title: text("新大值清空较弱候选", "A larger value removes weaker candidates"),
+        description: text("读到 5 时，3、-1、-3 都比 5 小，全部从队尾弹出。", "Reading 5 pops 3, -1, and -3 from the back because all are smaller."),
+        operation: text("push index 4", "push index 4"),
+        decision: text("5 在更右边且更大，会支配这些旧候选。", "5 is newer and larger, so it dominates those old candidates."),
+        delta: text("deque=[4]，输出 5。", "deque=[4], output 5."),
+        array: cells([1, 3, -1, -3, 5, 3, 6, 7], [2, 3, 4], [0, 1]),
+        window: { start: 2, end: 4 },
+        queue: ["4:5"],
+        result: "max=5",
+      },
+      {
+        title: text("得到所有窗口最大值", "Produce all window maxima"),
+        description: text("后续同理，队首依次给出每个窗口最大值。", "The same rule gives every later window maximum from the deque front."),
+        operation: text("answer.push(nums[deque[0]])", "answer.push(nums[deque[0]])"),
+        decision: text("每个下标最多进队出队一次。", "Each index enters and leaves the deque at most once."),
+        delta: text("答案是 [3,3,5,5,6,7]。", "The answer is [3,3,5,5,6,7]."),
+        array: cells([3, 3, 5, 5, 6, 7], [], [0, 1, 2, 3, 4, 5]),
+        result: "[3,3,5,5,6,7]",
+      },
+    ],
+    "[1,3,-1,-3,5,3,6,7]\n3",
+  );
+}
+
+function mergeKSortedListsCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "heap",
+    "heap",
+    text("最小堆合并 K 路", "Min-heap K-way Merge"),
+    text("堆中保存每条链表当前最小的未输出节点。", "The heap stores the current smallest unmerged node from each list."),
+    text("每次弹出全局最小值，再把它所在链表的下一个节点入堆。", "Pop the global minimum, then push the next node from the same list."),
+    "O(N log k) time / O(k) space",
+    [
+      {
+        title: text("每条链表头节点入堆", "Push every list head"),
+        description: text("样例三条链表头分别是 1、1、2。", "The sample list heads are 1, 1, and 2."),
+        operation: text("push (value, listId, node)", "push (value, listId, node)"),
+        decision: text("堆顶就是所有链表当前头里最小的节点。", "The heap top is the smallest among all current list heads."),
+        delta: text("heap=[1:L0, 1:L1, 2:L2]。", "heap=[1:L0, 1:L1, 2:L2]."),
+        queue: ["1:L0", "1:L1", "2:L2"],
+        array: cells(["L0:1->4->5", "L1:1->3->4", "L2:2->6"], [0, 1, 2]),
+      },
+      {
+        title: text("弹出最小并推进来源链表", "Pop minimum and advance its list"),
+        description: text("弹出 L0 的 1 后，把 L0 的下一个节点 4 入堆。", "After popping 1 from L0, push L0's next node 4."),
+        operation: text("pop 1:L0; push 4:L0", "pop 1:L0; push 4:L0"),
+        decision: text("其他链表头保持在堆里等待比较。", "Other list heads remain in the heap for comparison."),
+        delta: text("输出链表追加 1。", "Append 1 to the output list."),
+        queue: ["1:L1", "2:L2", "4:L0"],
+        result: "merged = 1",
+      },
+      {
+        title: text("持续弹出形成有序结果", "Keep popping to form sorted output"),
+        description: text("堆每次只暴露当前最小节点，所以输出天然有序。", "The heap exposes the current minimum each time, so the output stays sorted."),
+        operation: text("repeat until heap empty", "repeat until heap empty"),
+        decision: text("堆为空表示所有链表都已经耗尽。", "An empty heap means all lists are exhausted."),
+        delta: text("最终合并为 [1,1,2,3,4,4,5,6]。", "The final merged list is [1,1,2,3,4,4,5,6]."),
+        array: cells([1, 1, 2, 3, 4, 4, 5, 6], [], [0, 1, 2, 3, 4, 5, 6, 7]),
+        result: "[1,1,2,3,4,4,5,6]",
+      },
+    ],
+    "[[1,4,5],[1,3,4],[2,6]]",
+  );
+}
+
+function minStackCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "stack",
+    "design",
+    text("主栈 + 最小值栈", "Value Stack + Minimum Stack"),
+    text("每次 push 时，辅助栈同步记录当前位置的最小值。", "On every push, the helper stack records the running minimum at that depth."),
+    text("两个栈同进同出，所以 getMin 只需要读 mins 栈顶。", "Both stacks push and pop together, so getMin reads the top of mins."),
+    "O(1) per operation / O(n) space",
+    [
+      {
+        title: text("push(-2)", "push(-2)"),
+        description: text("主栈压入 -2，最小值栈也压入当前最小值 -2。", "Push -2 to values and push running minimum -2 to mins."),
+        operation: text("stack.push(-2); mins.push(-2)", "stack.push(-2); mins.push(-2)"),
+        decision: text("第一个元素就是当前最小值。", "The first value is the current minimum."),
+        delta: text("mins 顶部为 -2。", "The top of mins is -2."),
+        stack: [{ index: 0, value: "-2", state: "active" }],
+        queue: ["mins: -2"],
+      },
+      {
+        title: text("push(0), push(-3)", "push(0), push(-3)"),
+        description: text("push(0) 时最小值仍是 -2；push(-3) 后最小值变成 -3。", "push(0) keeps min -2; push(-3) changes min to -3."),
+        operation: text("mins.push(min(value, mins[-1]))", "mins.push(min(value, mins[-1]))"),
+        decision: text("mins 的每一层都对齐 stack 的同一层。", "Each mins entry aligns with the same depth in stack."),
+        delta: text("stack=[-2,0,-3], mins=[-2,-2,-3]。", "stack=[-2,0,-3], mins=[-2,-2,-3]."),
+        stack: [{ index: 0, value: "-2" }, { index: 1, value: "0" }, { index: 2, value: "-3", state: "active" }],
+        queue: ["mins: -2", "-2", "-3"],
+      },
+      {
+        title: text("getMin 后 pop", "getMin then pop"),
+        description: text("getMin 直接返回 mins 顶部 -3；pop 时两个栈都弹出。", "getMin returns top of mins, -3; pop removes from both stacks."),
+        operation: text("return mins[-1]; stack.pop(); mins.pop()", "return mins[-1]; stack.pop(); mins.pop()"),
+        decision: text("同步弹出后，旧的最小值 -2 自动恢复。", "After synchronized pop, the previous minimum -2 is restored."),
+        delta: text("getMin=-3，pop 后 getMin=-2。", "getMin=-3; after pop, getMin=-2."),
+        stack: [{ index: 0, value: "-2" }, { index: 1, value: "0", state: "active" }],
+        queue: ["mins: -2", "-2"],
+        result: "[-3, -2]",
+      },
+    ],
+    '["MinStack","push","push","push","getMin","pop","top","getMin"]',
+  );
+}
+
+function largestRectangleCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "monotonic-stack",
+    "stack",
+    text("递增栈结算矩形", "Increasing Stack Settles Rectangles"),
+    text("栈里保存高度递增的柱子下标；遇到更矮柱子时弹出并结算面积。", "The stack stores indices with increasing heights; a shorter bar pops and settles areas."),
+    text("被弹出的柱子高度是矩形高，左右边界由当前下标和新栈顶决定。", "The popped bar is the rectangle height; current index and new stack top determine width."),
+    "O(n) time / O(n) space",
+    [
+      {
+        title: text("递增高度入栈", "Push increasing heights"),
+        description: text("样例 heights=[2,1,5,6,2,3]。读到 5、6 时保持递增，直接入栈。", "For heights=[2,1,5,6,2,3], reading 5 and 6 keeps the stack increasing."),
+        operation: text("stack.push(index)", "stack.push(index)"),
+        decision: text("还没遇到右侧更矮边界，面积暂时不能确定。", "No shorter right boundary has appeared, so areas are unresolved."),
+        delta: text("stack=[1:1,2:5,3:6]。", "stack=[1:1,2:5,3:6]."),
+        array: cells([2, 1, 5, 6, 2, 3], [3]),
+        stack: [{ index: 1, value: "1" }, { index: 2, value: "5" }, { index: 3, value: "6", state: "active" }],
+      },
+      {
+        title: text("遇到更矮的 2，弹出 6", "A shorter 2 pops height 6"),
+        description: text("当前高度 2 小于栈顶 6，说明 6 的右边界确定在当前下标前一位。", "Current height 2 is less than stack top 6, so 6's right boundary is before the current index."),
+        operation: text("area = 6 * (4 - 2 - 1)", "area = 6 * (4 - 2 - 1)"),
+        decision: text("弹出后栈顶 5 的下标 2 是左边界。", "After popping, index 2 with height 5 is the left boundary."),
+        delta: text("面积候选为 6。", "Area candidate is 6."),
+        array: cells([2, 1, 5, 6, 2, 3], [4], [3]),
+        stack: [{ index: 1, value: "1" }, { index: 2, value: "5", state: "active" }],
+        variables: [{ name: "best", value: "6", changed: true }],
+      },
+      {
+        title: text("继续弹出 5，得到最大面积", "Pop 5 and get the best area"),
+        description: text("5 的右边界同样是下标 3，左边界是高度 1 的下标 1。宽度为 2。", "Height 5 also has right boundary 3 and left boundary index 1 with height 1. Width is 2."),
+        operation: text("area = 5 * (4 - 1 - 1) = 10", "area = 5 * (4 - 1 - 1) = 10"),
+        decision: text("更矮的 2 迫使所有高于 2 的柱子结算。", "The shorter 2 forces all taller bars to settle."),
+        delta: text("best 更新为 10。", "best becomes 10."),
+        array: cells([2, 1, 5, 6, 2, 3], [2, 3, 4], [0, 1]),
+        stack: [{ index: 1, value: "1" }, { index: 4, value: "2", state: "active" }],
+        variables: [{ name: "best", value: "10", changed: true }],
+        result: "answer = 10",
+      },
+    ],
+    "[2,1,5,6,2,3]",
+  );
+}
+
+function medianFinderCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "heap",
+    "heap",
+    text("双堆平衡中位数", "Two Heaps Balance the Median"),
+    text("低半区用最大堆，高半区用最小堆，插入后保持两边大小平衡。", "Use a max-heap for the lower half and a min-heap for the upper half, rebalancing after insertion."),
+    text("low 可以比 high 多一个元素；奇数读 low 顶，偶数读两个堆顶平均。", "low may have one extra item; odd counts read low top, even counts average both tops."),
+    "O(log n) add / O(1) findMedian",
+    [
+      {
+        title: text("addNum(1)", "addNum(1)"),
+        description: text("先压入 low，再把 low 的最大值移到 high，最后必要时平衡回来。", "Push into low first, move low's max to high, then rebalance if needed."),
+        operation: text("push low; move top to high; rebalance", "push low; move top to high; rebalance"),
+        decision: text("保持 low 存较小一半，high 存较大一半。", "Keep the smaller half in low and the larger half in high."),
+        delta: text("low=[1], high=[]。", "low=[1], high=[]."),
+        queue: ["low(max): 1", "high(min):"],
+      },
+      {
+        title: text("addNum(2) 后读中位数", "addNum(2), then find median"),
+        description: text("两个堆大小相同，中位数是两个堆顶平均。", "The heaps have equal size, so the median is the average of both tops."),
+        operation: text("median = (lowTop + highTop) / 2", "median = (lowTop + highTop) / 2"),
+        decision: text("lowTop=1，highTop=2。", "lowTop=1 and highTop=2."),
+        delta: text("中位数是 1.5。", "Median is 1.5."),
+        queue: ["low(max): 1", "high(min): 2"],
+        result: "1.5",
+      },
+      {
+        title: text("addNum(3) 后 low 多一个", "After addNum(3), low has one extra"),
+        description: text("重平衡后 low=[2,1]，high=[3]，总数为奇数。", "After rebalancing, low=[2,1] and high=[3], with odd total count."),
+        operation: text("return -low[0]", "return -low[0]"),
+        decision: text("low 顶就是中间值。", "The top of low is the middle value."),
+        delta: text("中位数是 2。", "Median is 2."),
+        queue: ["low(max): 2,1", "high(min): 3"],
+        result: "2.0",
+      },
+    ],
+    '["MedianFinder","addNum","addNum","findMedian","addNum","findMedian"]',
+  );
+}
+
+function scaledAttentionCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "ai-basics",
+    "numeric",
+    text("缩放点积注意力数值链路", "Scaled Dot-product Attention Numeric Flow"),
+    text("先算 query 和每个 key 的缩放点积分数，再 softmax，最后加权 value。", "Compute scaled dot-product scores between the query and keys, softmax them, then weight the values."),
+    text("softmax 概率用于 value 加权；缩放因子是 sqrt(d)。", "Softmax probabilities weight the values; the scale factor is sqrt(d)."),
+    "O(tokens * dim)",
+    [
+      {
+        title: text("计算缩放分数", "Compute scaled scores"),
+        description: text("样例 q=[1,0]，d=2，所以第一个分数是 1/sqrt(2)=0.7071，第二个是 0。", "For q=[1,0] and d=2, the first score is 1/sqrt(2)=0.7071 and the second is 0."),
+        operation: text("score_i = dot(q, k_i) / sqrt(d)", "score_i = dot(q, k_i) / sqrt(d)"),
+        decision: text("缩放让维度较大时分数不过度放大。", "Scaling avoids overly large scores when dimension grows."),
+        delta: text("scores=[0.7071,0.0000]。", "scores=[0.7071,0.0000]."),
+        array: cells(["score0=0.7071", "score1=0.0000"], [0, 1]),
+      },
+      {
+        title: text("稳定 softmax", "Stable softmax"),
+        description: text("减去最大分数 0.7071 后再取指数。", "Subtract max score 0.7071 before exponentiating."),
+        operation: text("weights = softmax(scores)", "weights = softmax(scores)"),
+        decision: text("两个权重相加为 1。", "The two weights sum to 1."),
+        delta: text("weights=[0.6698,0.3302]。", "weights=[0.6698,0.3302]."),
+        array: cells(["0.6698", "0.3302"], [0, 1]),
+      },
+      {
+        title: text("加权 value 向量", "Weight value vectors"),
+        description: text("输出向量是 0.6698*[10,0] + 0.3302*[0,10]。", "The output is 0.6698*[10,0] + 0.3302*[0,10]."),
+        operation: text("sum(weight_i * value_i)", "sum(weight_i * value_i)"),
+        decision: text("概率越高的 value 贡献越大。", "The value with higher probability contributes more."),
+        delta: text("结果四舍五入为 [6.6976,3.3024]。", "Rounded result is [6.6976,3.3024]."),
+        result: "[6.6976,3.3024]",
+      },
+    ],
+    "[1,0]\n[[1,0],[0,1]]\n[[10,0],[0,10]]",
+  );
+}
+
+function attentionMaskCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "ai-basics",
+    "numeric",
+    text("Mask 后稳定 Softmax", "Masked Stable Softmax"),
+    text("只在 mask=1 的位置参与 softmax，被屏蔽位置概率固定为 0。", "Only mask=1 positions participate in softmax; masked positions get probability 0."),
+    text("最大值、指数和分母都只看可见位置。", "The max, exponentials, and denominator only use visible positions."),
+    "O(n) time / O(n) space",
+    [
+      {
+        title: text("标出可见分数", "Mark visible scores"),
+        description: text("样例 scores=[1,2,3], mask=[1,1,0]，第三个位置被屏蔽。", "For scores=[1,2,3], mask=[1,1,0], the third position is masked."),
+        operation: text("visible = scores where mask == 1", "visible = scores where mask == 1"),
+        decision: text("被屏蔽的 3 不参与最大值计算。", "The masked 3 does not participate in max computation."),
+        delta: text("visible max = 2。", "visible max = 2."),
+        array: cells(["1 visible", "2 visible", "3 masked"], [0, 1], [2]),
+      },
+      {
+        title: text("只对可见位置求指数", "Exponentiate visible positions only"),
+        description: text("减去 2 后，可见指数是 exp(-1) 和 exp(0)，屏蔽位为 0。", "After subtracting 2, visible exponentials are exp(-1) and exp(0); the masked position is 0."),
+        operation: text("exp = mask ? exp(score-max) : 0", "exp = mask ? exp(score-max) : 0"),
+        decision: text("分母只累加 0.3679 + 1。", "The denominator is only 0.3679 + 1."),
+        delta: text("denom=1.3679。", "denom=1.3679."),
+        array: cells(["0.3679", "1.0000", "0.0000"], [0, 1], [2]),
+      },
+      {
+        title: text("归一化并保留屏蔽位为 0", "Normalize and keep masked probability at zero"),
+        description: text("可见位置除以分母，屏蔽位置直接输出 0。", "Visible positions divide by the denominator; masked positions output 0."),
+        operation: text("prob_i = exp_i / denom", "prob_i = exp_i / denom"),
+        decision: text("输出概率仍然只在可见位置上和为 1。", "Probabilities over visible positions still sum to 1."),
+        delta: text("返回 [0.2689,0.7311,0.0000]。", "Return [0.2689,0.7311,0.0000]."),
+        array: cells(["0.2689", "0.7311", "0.0000"], [0, 1], [2]),
+        result: "[0.2689,0.7311,0.0000]",
+      },
+    ],
+    "[1.0,2.0,3.0]\n[1,1,0]",
+  );
+}
+
+function logisticSigmoidCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "ai-basics",
+    "numeric",
+    text("线性打分到稳定 Sigmoid", "Linear Score to Stable Sigmoid"),
+    text("先算 z=w·x+b，再按 z 的正负选择数值稳定的 sigmoid 写法。", "Compute z=w dot x + b, then choose a numerically stable sigmoid formula based on z's sign."),
+    text("z>=0 用 1/(1+exp(-z))，z<0 用 exp(z)/(1+exp(z))。", "For z>=0 use 1/(1+exp(-z)); for z<0 use exp(z)/(1+exp(z))."),
+    "O(dimensions) time / O(1) space",
+    [
+      {
+        title: text("对齐维度并做点积", "Align dimensions and dot"),
+        description: text("样例 w=[0.5,-0.25], x=[2,4], b=0.1。", "For w=[0.5,-0.25], x=[2,4], b=0.1."),
+        operation: text("z = 0.5*2 + (-0.25)*4 + 0.1", "z = 0.5*2 + (-0.25)*4 + 0.1"),
+        decision: text("权重和输入必须一一对应。", "Weights and inputs must align dimension by dimension."),
+        delta: text("z=0.1。", "z=0.1."),
+        array: cells(["0.5*2=1.0", "-0.25*4=-1.0", "b=0.1"], [0, 1, 2]),
+        variables: [{ name: "z", value: "0.1", changed: true }],
+      },
+      {
+        title: text("选择稳定分支", "Choose stable branch"),
+        description: text("z 为正，使用 1/(1+exp(-z))，避免 exp(z) 在大正数时溢出。", "z is positive, so use 1/(1+exp(-z)) to avoid exp(z) overflow for large positive z."),
+        operation: text("p = 1 / (1 + exp(-0.1))", "p = 1 / (1 + exp(-0.1))"),
+        decision: text("正负分支结果数学等价，但数值稳定性不同。", "Both branches are mathematically equivalent but differ in numerical stability."),
+        delta: text("p≈0.524979。", "p≈0.524979."),
+        variables: [{ name: "p", value: "0.524979", changed: true }],
+      },
+      {
+        title: text("按题目格式输出", "Format the answer"),
+        description: text("判题要求保留 4 位小数。", "The judge expects four decimal places."),
+        operation: text("format(p, '.4f')", "format(p, '.4f')"),
+        decision: text("不要提前四舍五入中间值。", "Do not round intermediate values early."),
+        delta: text("输出 0.5250。", "Output 0.5250."),
+        result: "0.5250",
+      },
+    ],
+    "[0.5,-0.25]\n0.1\n[2.0,4.0]",
+  );
+}
+
+function knnVoteCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "ai-basics",
+    "numeric",
+    text("平方距离排序投票", "Squared-distance Ranking Vote"),
+    text("计算 query 到每个训练点的平方距离，排序后取最近 k 个标签投票。", "Compute squared distances from query to each training point, sort, then vote among the nearest k labels."),
+    text("平方距离足够比较远近；平票时按标签字典序。", "Squared distance is enough for ranking; label ties use lexicographic order."),
+    "O(n log n) time / O(n) space",
+    [
+      {
+        title: text("计算平方距离", "Compute squared distances"),
+        description: text("query=[0.2,0.1] 到三个点的平方距离分别是 0.05、1.45、47.05。", "For query=[0.2,0.1], squared distances are 0.05, 1.45, and 47.05."),
+        operation: text("dist = sum((point[d]-query[d])^2)", "dist = sum((point[d]-query[d])^2)"),
+        decision: text("不用开平方，因为排序顺序不变。", "No square root is needed because order is unchanged."),
+        delta: text("最近的是前两个 A 点。", "The two closest are the first two A points."),
+        array: cells(["A:0.05", "A:1.45", "B:47.05"], [0, 1]),
+      },
+      {
+        title: text("按距离和原下标排序", "Sort by distance and original index"),
+        description: text("距离相同时原下标提供稳定顺序。", "The original index gives deterministic order for equal distances."),
+        operation: text("sort by (distance, index)", "sort by (distance, index)"),
+        decision: text("取前 k=3 个标签参与投票。", "Take the first k=3 labels for voting."),
+        delta: text("labels=[A,A,B]。", "labels=[A,A,B]."),
+        array: cells(["A", "A", "B"], [0, 1, 2]),
+      },
+      {
+        title: text("多数投票", "Majority vote"),
+        description: text("A 得 2 票，B 得 1 票，所以预测 A。", "A has 2 votes and B has 1, so predict A."),
+        operation: text("Counter(labels).most_common", "Counter(labels).most_common"),
+        decision: text("若票数相同，标签字典序更小者获胜。", "If votes tie, the lexicographically smaller label wins."),
+        delta: text("返回 A。", "Return A."),
+        hashRows: [{ key: "A", value: "2", state: "match" }, { key: "B", value: "1" }],
+        result: "A",
+      },
+    ],
+    "[[0,0],[1,1],[5,5]]\n[\"A\",\"A\",\"B\"]\n[0.2,0.1]\n3",
+  );
+}
+
+function rotateArrayCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "arrays",
+    "scan",
+    text("切片右旋", "Slice-based Right Rotation"),
+    text("当前官方解法把后 k 个元素接到前面，再接剩余前缀。", "The current official solution moves the last k elements to the front, followed by the remaining prefix."),
+    text("先对 k 取模，避免旋转圈数超过数组长度。", "Reduce k modulo n first so full rotations are ignored."),
+    "O(n) time / O(n) space in current solution",
+    [
+      {
+        title: text("先取模", "Normalize k"),
+        description: text("样例 nums=[1,2,3,4,5,6,7], k=3。数组长度是 7，所以 k 仍为 3。", "For nums=[1,2,3,4,5,6,7], k=3. The length is 7, so k stays 3."),
+        operation: text("k %= len(nums)", "k %= len(nums)"),
+        decision: text("旋转 7 次等于没旋转。", "Rotating 7 times is the same as no rotation."),
+        delta: text("k=3。", "k=3."),
+        array: cells([1, 2, 3, 4, 5, 6, 7], [4, 5, 6]),
+      },
+      {
+        title: text("切出后 k 个元素", "Take the last k elements"),
+        description: text("后 3 个元素 [5,6,7] 会移动到最前面。", "The last three elements [5,6,7] move to the front."),
+        operation: text("tail = nums[-k:]", "tail = nums[-k:]"),
+        decision: text("它们右旋后越过数组末尾回到开头。", "After right rotation, they wrap around to the start."),
+        delta: text("tail=[5,6,7]。", "tail=[5,6,7]."),
+        array: cells([1, 2, 3, 4, 5, 6, 7], [4, 5, 6], [0, 1, 2, 3]),
+      },
+      {
+        title: text("拼接前缀", "Append the remaining prefix"),
+        description: text("前 n-k 个元素 [1,2,3,4] 接到后面。", "The first n-k elements [1,2,3,4] are appended after the tail."),
+        operation: text("return nums[-k:] + nums[:-k]", "return nums[-k:] + nums[:-k]"),
+        decision: text("这个可视化匹配当前官方代码的切片实现。", "This visualization matches the current seeded slicing implementation."),
+        delta: text("结果是 [5,6,7,1,2,3,4]。", "The result is [5,6,7,1,2,3,4]."),
+        array: cells([5, 6, 7, 1, 2, 3, 4], [], [0, 1, 2, 3, 4, 5, 6]),
+        result: "[5,6,7,1,2,3,4]",
+      },
+    ],
+    "[1,2,3,4,5,6,7]\n3",
+  );
+}
+
+function nextPermutationCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "arrays",
+    "pointers",
+    text("字典序下一个排列", "Next Lexicographic Permutation"),
+    text("从右找第一个下降点 pivot，交换右侧刚好更大的数，再反转后缀。", "Find the first descending pivot from the right, swap with the next larger suffix value, then reverse the suffix."),
+    text("pivot 右侧原本是非递增后缀，反转后变成最小升序后缀。", "The suffix right of pivot is non-increasing; reversing it makes the smallest ascending suffix."),
+    "O(n) time / O(1) extra space",
+    [
+      {
+        title: text("从右寻找 pivot", "Find pivot from the right"),
+        description: text("样例 nums=[1,2,3]。从右看，2 < 3，所以 pivot 是下标 1。", "For nums=[1,2,3], from the right 2 < 3, so pivot is index 1."),
+        operation: text("while nums[pivot] >= nums[pivot+1]: pivot--", "while nums[pivot] >= nums[pivot+1]: pivot--"),
+        decision: text("pivot 是还能变大的最右位置。", "pivot is the rightmost position that can be increased."),
+        delta: text("pivot=1，值为 2。", "pivot=1, value 2."),
+        array: cells([1, 2, 3], [1, 2]),
+        pointers: [{ index: 1, label: "pivot" }],
+      },
+      {
+        title: text("找右侧刚好更大的数", "Find the next larger value on the right"),
+        description: text("从右往左找第一个大于 2 的数，这里是 3。", "Scan from the right for the first value greater than 2; here it is 3."),
+        operation: text("while nums[swap] <= nums[pivot]: swap--", "while nums[swap] <= nums[pivot]: swap--"),
+        decision: text("越靠右的可交换值越接近 pivot，能保证增量最小。", "The rightmost valid swap value gives the smallest increase."),
+        delta: text("swap=2。", "swap=2."),
+        array: cells([1, 2, 3], [1, 2]),
+        pointers: [{ index: 1, label: "pivot" }, { index: 2, label: "swap" }],
+      },
+      {
+        title: text("交换并反转后缀", "Swap and reverse suffix"),
+        description: text("交换得到 [1,3,2]；pivot 后缀只有一个元素，反转后不变。", "Swap to get [1,3,2]; the suffix after pivot has one element, so reversing changes nothing."),
+        operation: text("swap; reverse(nums[pivot+1:])", "swap; reverse(nums[pivot+1:])"),
+        decision: text("反转后缀让结果成为刚好大于原排列的最小排列。", "Reversing the suffix makes the result the smallest permutation greater than the original."),
+        delta: text("返回 [1,3,2]。", "Return [1,3,2]."),
+        array: cells([1, 3, 2], [], [0, 1, 2]),
+        result: "[1,3,2]",
+      },
+    ],
+    "[1,2,3]",
+  );
+}
+
+function findAllAnagramsCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "sliding-window",
+    "window",
+    text("固定长度计数窗口", "Fixed-length Counting Window"),
+    text("窗口长度始终等于 p 的长度，窗口计数和 p 的计数相等时记录左端点。", "The window length always equals p.length; record the left index when window counts equal pattern counts."),
+    text("右端加入新字符，左端移除过期字符。", "Add the new right character and remove the expired left character."),
+    "O(n * alphabet compare) time / O(alphabet) space",
+    [
+      {
+        title: text("建立第一个长度为 3 的窗口", "Build the first length-3 window"),
+        description: text('样例 s="cbaebabacd", p="abc"。窗口 "cba" 和 p 计数相同。', 'For s="cbaebabacd", p="abc". Window "cba" has the same counts as p.'),
+        operation: text("window = Counter(s[0:3])", "window = Counter(s[0:3])"),
+        decision: text("异位词只关心字符计数，不关心顺序。", "Anagrams depend on character counts, not order."),
+        delta: text("记录起点 0。", "Record start 0."),
+        chars: cells(["c", "b", "a", "e", "b", "a", "b", "a", "c", "d"], [0, 1, 2]),
+        window: { start: 0, end: 2 },
+        hashRows: [{ key: "a", value: "1", state: "match" }, { key: "b", value: "1", state: "match" }, { key: "c", value: "1", state: "match" }],
+        result: "answer=[0]",
+      },
+      {
+        title: text("窗口右移一格", "Slide by one position"),
+        description: text("右端加入 e，左端移除 c，窗口变成 bae。", "Add e on the right and remove c on the left; window becomes bae."),
+        operation: text("window[s[right]]++; window[s[right-len(p)]]--", "window[s[right]]++; window[s[right-len(p)]]--"),
+        decision: text("窗口长度固定为 3。", "The window length stays 3."),
+        delta: text("计数不匹配，不记录。", "Counts do not match, so do not record."),
+        chars: cells(["c", "b", "a", "e", "b", "a", "b", "a", "c", "d"], [1, 2, 3], [0]),
+        window: { start: 1, end: 3 },
+        hashRows: [{ key: "a", value: "1" }, { key: "b", value: "1" }, { key: "e", value: "1", state: "active" }],
+      },
+      {
+        title: text("再次命中 bac", "Match bac later"),
+        description: text("窗口滑到下标 6..8 时是 bac，再次和 abc 计数相同。", "At indices 6..8 the window is bac, again matching abc counts."),
+        operation: text("if window == need: answer.append(left)", "if window == need: answer.append(left)"),
+        decision: text("左端点 6 是第二个异位词起点。", "Left index 6 is the second anagram start."),
+        delta: text("答案变成 [0,6]。", "Answer becomes [0,6]."),
+        chars: cells(["c", "b", "a", "e", "b", "a", "b", "a", "c", "d"], [6, 7, 8]),
+        window: { start: 6, end: 8 },
+        result: "[0,6]",
+      },
+    ],
+    "cbaebabacd\nabc",
+  );
+}
+
+function searchMatrixFlatCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "binary-search",
+    "binary",
+    text("矩阵摊平成一维二分", "Flattened Matrix Binary Search"),
+    text("把 m*n 矩阵看成一个长度为 m*n 的有序数组，mid 再映射回行列。", "Treat the m*n matrix as one sorted array and map mid back to row/col."),
+    text("row = mid // cols，col = mid % cols。", "row = mid // cols and col = mid % cols."),
+    "O(log(mn)) time / O(1) space",
+    [
+      {
+        title: text("定义一维区间", "Define flattened range"),
+        description: text("样例矩阵 3 行 4 列，虚拟下标范围是 0..11。", "The sample matrix has 3 rows and 4 columns, so virtual indices are 0..11."),
+        operation: text("left=0, right=rows*cols-1", "left=0, right=rows*cols-1"),
+        decision: text("矩阵每行递增且下一行首元素更大，才能这样摊平。", "Flattening works because rows are sorted and each next row starts larger."),
+        delta: text("target=3。", "target=3."),
+        grid: [[{ value: "1" }, { value: "3", state: "match" }, { value: "5" }, { value: "7" }], [{ value: "10" }, { value: "11" }, { value: "16" }, { value: "20" }], [{ value: "23" }, { value: "30" }, { value: "34" }, { value: "60" }]],
+      },
+      {
+        title: text("检查 mid 并换算坐标", "Check mid and map to coordinates"),
+        description: text("mid=5 映射到 row=1,col=1，值为 11，比 3 大。", "mid=5 maps to row=1,col=1, value 11, which is greater than 3."),
+        operation: text("value = matrix[mid // cols][mid % cols]", "value = matrix[mid // cols][mid % cols]"),
+        decision: text("value 太大，保留左半边。", "value is too large, so keep the left half."),
+        delta: text("right=4。", "right=4."),
+        grid: [[{ value: "1" }, { value: "3" }, { value: "5" }, { value: "7" }], [{ value: "10" }, { value: "11", state: "active" }, { value: "16", state: "muted" }, { value: "20", state: "muted" }]],
+        variables: [{ name: "mid", value: "5" }, { name: "(row,col)", value: "(1,1)" }],
+      },
+      {
+        title: text("收敛到目标", "Converge to target"),
+        description: text("继续二分会检查到虚拟下标 1，对应矩阵中的 3。", "Continuing binary search checks virtual index 1, which maps to 3."),
+        operation: text("value == target", "value == target"),
+        decision: text("命中后返回 true。", "Return true when hit."),
+        delta: text("搜索结束。", "Search ends."),
+        grid: [[{ value: "1" }, { value: "3", state: "match" }, { value: "5" }, { value: "7" }]],
+        result: "true",
+      },
+    ],
+    "[[1,3,5,7],[10,11,16,20],[23,30,34,60]]\n3",
+  );
+}
+
+function rotatedSearchCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "binary-search",
+    "binary",
+    text("旋转数组有序半边判断", "Find the Sorted Half"),
+    text("每次二分至少有一半仍然有序，先判断 target 是否落在有序半边。", "At each step, at least one half is sorted; first decide whether target lies in that sorted half."),
+    text("保留包含 target 的半边，否则丢弃它。", "Keep the half that can contain target; discard the other."),
+    "O(log n) time / O(1) space",
+    [
+      {
+        title: text("检查中点", "Check the middle"),
+        description: text("样例 nums=[4,5,6,7,0,1,2], target=0。mid=3，值 7。", "For nums=[4,5,6,7,0,1,2], target=0. mid=3, value 7."),
+        operation: text("nums[left] <= nums[mid]", "nums[left] <= nums[mid]"),
+        decision: text("左半 [4,5,6,7] 有序，但 target=0 不在其中。", "Left half [4,5,6,7] is sorted, but target=0 is not inside it."),
+        delta: text("丢弃左半，left=4。", "Discard left half, left=4."),
+        array: cells([4, 5, 6, 7, 0, 1, 2], [0, 3, 6]),
+        pointers: [{ index: 0, label: "L" }, { index: 3, label: "M" }, { index: 6, label: "R" }],
+      },
+      {
+        title: text("在右半继续二分", "Continue in the right half"),
+        description: text("新区间 [0,1,2] 有序，mid=5 的值是 1。target=0 在左侧。", "The new range [0,1,2] is sorted; mid=5 has value 1. target=0 is on the left."),
+        operation: text("right = mid - 1", "right = mid - 1"),
+        decision: text("target 落在有序半边 [0,1) 内。", "target lies in the sorted half [0,1)."),
+        delta: text("right=4。", "right=4."),
+        array: cells([4, 5, 6, 7, 0, 1, 2], [4, 5], [0, 1, 2, 3, 6]),
+        pointers: [{ index: 4, label: "L" }, { index: 5, label: "M" }, { index: 4, label: "R" }],
+      },
+      {
+        title: text("命中目标", "Find target"),
+        description: text("mid=4，nums[4]=0，返回下标 4。", "mid=4, nums[4]=0, so return index 4."),
+        operation: text("nums[mid] == target", "nums[mid] == target"),
+        decision: text("旋转不会破坏“至少一半有序”的判断。", "Rotation does not break the fact that at least one half is sorted."),
+        delta: text("返回 4。", "Return 4."),
+        array: cells([4, 5, 6, 7, 0, 1, 2], [4]),
+        result: "4",
+      },
+    ],
+    "[4,5,6,7,0,1,2]\n0",
+  );
+}
+
+function rotatedMinimumCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "binary-search",
+    "binary",
+    text("比较 mid 和右端找最小", "Compare Mid with Right Endpoint"),
+    text("没有 target，只需要判断最小值在 mid 左侧还是右侧。", "There is no target; decide whether the minimum lies left or right of mid."),
+    text("若 nums[mid] > nums[right]，最小值一定在右侧；否则在左侧含 mid。", "If nums[mid] > nums[right], the minimum is to the right; otherwise it is on the left including mid."),
+    "O(log n) time / O(1) space",
+    [
+      {
+        title: text("第一次比较", "First comparison"),
+        description: text("样例 [3,4,5,1,2]。mid=2 值 5，right=4 值 2。", "For [3,4,5,1,2], mid=2 has 5 and right=4 has 2."),
+        operation: text("nums[mid] > nums[right]", "nums[mid] > nums[right]"),
+        decision: text("5 > 2，说明旋转断点在 mid 右侧。", "5 > 2 means the rotation break is to the right of mid."),
+        delta: text("left=mid+1=3。", "left=mid+1=3."),
+        array: cells([3, 4, 5, 1, 2], [2, 4]),
+        pointers: [{ index: 0, label: "L" }, { index: 2, label: "M" }, { index: 4, label: "R" }],
+      },
+      {
+        title: text("收缩到左侧含 mid", "Keep left including mid"),
+        description: text("新区间 [1,2] 中，mid=3 值 1，小于 right=2。", "In range [1,2], mid=3 has 1, less than right=2."),
+        operation: text("right = mid", "right = mid"),
+        decision: text("最小值可能就是 mid，不能跳过。", "mid itself may be the minimum, so do not skip it."),
+        delta: text("right=3。", "right=3."),
+        array: cells([3, 4, 5, 1, 2], [3], [0, 1, 2, 4]),
+        pointers: [{ index: 3, label: "L/M/R" }],
+      },
+      {
+        title: text("left 与 right 相遇", "Left meets right"),
+        description: text("相遇位置就是最小值下标。", "The meeting position is the minimum index."),
+        operation: text("return nums[left]", "return nums[left]"),
+        decision: text("区间中只剩一个候选。", "Only one candidate remains."),
+        delta: text("返回 1。", "Return 1."),
+        array: cells([3, 4, 5, 1, 2], [3]),
+        result: "1",
+      },
+    ],
+    "[3,4,5,1,2]",
+  );
+}
+
+function partitionEqualSubsetCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "dynamic-programming",
+    "dp",
+    text("布尔背包找一半和", "Boolean Knapsack for Half Sum"),
+    text("总和为偶数时，问题变成能否凑出 target=sum/2。", "When the total is even, the problem becomes whether target=sum/2 is reachable."),
+    text("倒序更新 dp，避免同一个数在一轮里被重复使用。", "Update dp in descending order so the same number is not reused in one round."),
+    "O(n * target) time / O(target) space",
+    [
+      {
+        title: text("计算目标和", "Compute target sum"),
+        description: text("样例 nums=[1,5,11,5]，总和 22，目标是 11。", "For nums=[1,5,11,5], total is 22 and target is 11."),
+        operation: text("target = sum(nums) / 2", "target = sum(nums) / 2"),
+        decision: text("如果总和是奇数，直接返回 false。", "If total is odd, return false immediately."),
+        delta: text("dp[0]=T。", "dp[0]=T."),
+        dp: [["T", "F", "F", "F", "F", "F", "F", "F", "F", "F", "F", "F"]],
+        dpCols: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"],
+      },
+      {
+        title: text("处理数字 5", "Process number 5"),
+        description: text("从右往左更新，dp[5] 可以由 dp[0] 转移得到。", "Update from right to left; dp[5] can be reached from dp[0]."),
+        operation: text("dp[x] |= dp[x-5]", "dp[x] |= dp[x-5]"),
+        decision: text("倒序保证这个 5 只用一次。", "Descending order ensures this 5 is used at most once."),
+        delta: text("可达和包含 0、1、5、6。", "Reachable sums include 0, 1, 5, and 6."),
+        dp: [["T", "T", "F", "F", "F", "T", "T", "F", "F", "F", "F", "F"]],
+        dpCols: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"],
+        activeCell: { row: 0, col: 5 },
+      },
+      {
+        title: text("目标 11 可达", "Target 11 becomes reachable"),
+        description: text("处理数字 11 时，dp[11] 可以由 dp[0] 转移得到。", "When processing 11, dp[11] can be reached from dp[0]."),
+        operation: text("dp[11] = true", "dp[11] = true"),
+        decision: text("找到和为 11 的子集，就能把数组平分。", "A subset sum of 11 means the array can be split equally."),
+        delta: text("返回 true。", "Return true."),
+        dp: [["T", "T", "F", "F", "F", "T", "T", "F", "F", "F", "F", "T"]],
+        dpCols: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"],
+        activeCell: { row: 0, col: 11 },
+        result: "true",
+      },
+    ],
+    "[1,5,11,5]",
+  );
+}
+
+function longestValidParenthesesCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "stack",
+    "stack",
+    text("下标栈和非法基准", "Index Stack with Invalid Baseline"),
+    text("栈保存左括号下标和最近非法右括号基准，用下标差计算有效长度。", "The stack stores opening indices and the latest invalid right-parenthesis baseline; lengths come from index differences."),
+    text("栈底基准让从开头开始的合法段也能被正确计算。", "The baseline at the bottom lets valid ranges from the start be measured correctly."),
+    "O(n) time / O(n) space",
+    [
+      {
+        title: text("放入初始基准 -1", "Push initial baseline -1"),
+        description: text('样例 s=")()())"。-1 表示当前合法段之前的位置。', 'For s=")()())", -1 marks the position before the current valid segment.'),
+        operation: text("stack = [-1]", "stack = [-1]"),
+        decision: text("后续长度用 index - stack[-1]。", "Later lengths use index - stack[-1]."),
+        delta: text("best=0。", "best=0."),
+        chars: cells([")", "(", ")", "(", ")", ")"]),
+        stack: [{ index: -1, value: "-1", state: "active" }],
+      },
+      {
+        title: text("遇到非法右括号，更新基准", "Invalid right parenthesis updates baseline"),
+        description: text("第 0 位是右括号，弹出后栈空，所以把 0 作为新基准。", "At index 0, a right parenthesis pops the stack empty, so index 0 becomes the new baseline."),
+        operation: text("stack.pop(); if empty push index", "stack.pop(); if empty push index"),
+        decision: text("合法子串不能跨过这个非法右括号。", "A valid substring cannot cross this invalid right parenthesis."),
+        delta: text("stack=[0]。", "stack=[0]."),
+        chars: cells([")", "(", ")", "(", ")", ")"], [0]),
+        stack: [{ index: 0, value: "0", state: "active" }],
+      },
+      {
+        title: text("匹配后用下标差更新长度", "After a match, update by index difference"),
+        description: text("下标 2 的右括号匹配下标 1 的左括号，弹出后栈顶是 0，长度 2-0=2。", "The right parenthesis at index 2 matches index 1; after popping, stack top is 0, so length is 2-0=2."),
+        operation: text("best = max(best, i - stack[-1])", "best = max(best, i - stack[-1])"),
+        decision: text("栈顶基准是当前合法段左边界的前一位。", "The stack top is the position before the current valid segment."),
+        delta: text("best=2。", "best=2."),
+        chars: cells([")", "(", ")", "(", ")", ")"], [1, 2], [0]),
+        stack: [{ index: 0, value: "0" }],
+        variables: [{ name: "best", value: "2", changed: true }],
+      },
+      {
+        title: text("连续匹配得到更长答案", "Consecutive matches build a longer answer"),
+        description: text("下标 4 再匹配一对，弹出后仍以 0 为基准，长度 4-0=4。", "Index 4 matches another pair; after popping, baseline remains 0, so length is 4-0=4."),
+        operation: text("best = max(2, 4 - 0)", "best = max(2, 4 - 0)"),
+        decision: text("连续合法段会自然合并。", "Consecutive valid segments merge naturally."),
+        delta: text("返回 4。", "Return 4."),
+        chars: cells([")", "(", ")", "(", ")", ")"], [1, 2, 3, 4], [0, 5]),
+        result: "answer = 4",
+      },
+    ],
+    ")()())",
+  );
+}
+
+function pathSumCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "tree-traversal",
+    "tree",
+    text("树上前缀和回溯", "Tree Prefix Sum Backtracking"),
+    text("DFS 维护根到当前节点的前缀和计数，统计以当前节点结尾的目标路径。", "DFS maintains counts of root-to-current prefix sums and counts target paths ending at the current node."),
+    text("离开节点时撤销当前前缀计数，避免污染兄弟分支。", "Remove the current prefix count when leaving a node so sibling branches are not polluted."),
+    "O(n) time / O(height) space",
+    [
+      {
+        title: text("初始化空前缀", "Initialize empty prefix"),
+        description: text("target=8，counts[0]=1 表示从根开始的路径也可以被统计。", "With target=8, counts[0]=1 lets paths starting at the root be counted."),
+        operation: text("counts = {0: 1}", "counts = {0: 1}"),
+        decision: text("当前前缀 cur 如果满足 cur-target=0，就是一条从根开始的路径。", "If cur-target=0, the path starts at the root."),
+        delta: text("开始 DFS。", "Start DFS."),
+        hashRows: [{ key: "0", value: "1", state: "active" }],
+      },
+      {
+        title: text("访问节点 10 和 5", "Visit nodes 10 and 5"),
+        description: text("到节点 5 时，当前前缀和 cur=15，需要查找 cur-target=7。", "At node 5, current prefix cur=15; look for cur-target=7."),
+        operation: text("answer += counts[cur - target]", "answer += counts[cur - target]"),
+        decision: text("历史前缀 7 不存在，所以没有以 5 结尾的目标路径。", "Prefix 7 does not exist, so no target path ends at 5."),
+        delta: text("把前缀 15 加入 counts。", "Add prefix 15 to counts."),
+        grid: [[{ value: "10", state: "done" }], [{ value: "5", state: "active" }, { value: "-3" }]],
+        hashRows: [{ key: "0", value: "1" }, { key: "10", value: "1" }, { key: "15", value: "1", state: "active" }],
+      },
+      {
+        title: text("在节点 3 发现路径 5->3", "Node 3 finds path 5->3"),
+        description: text("到 3 时 cur=18，cur-target=10，而前缀 10 出现过一次。", "At node 3, cur=18 and cur-target=10, which has appeared once."),
+        operation: text("answer += counts[10]", "answer += counts[10]"),
+        decision: text("从前缀 10 之后到当前节点的路径和为 8。", "The path after prefix 10 to the current node sums to 8."),
+        delta: text("answer: 0 -> 1。", "answer: 0 -> 1."),
+        grid: [[{ value: "10", state: "done" }], [{ value: "5", state: "done" }, { value: "-3" }], [{ value: "3", state: "active" }, { value: "2" }]],
+        hashRows: [{ key: "10", value: "1", state: "match" }, { key: "18", value: "1", state: "active" }],
+        variables: [{ name: "answer", value: "1", changed: true }],
+      },
+      {
+        title: text("回溯撤销当前前缀", "Backtrack and remove current prefix"),
+        description: text("离开节点 3 时，counts[18] 要减回去，兄弟分支不能使用这条路径。", "When leaving node 3, decrement counts[18] so sibling branches cannot use this path."),
+        operation: text("counts[cur]--", "counts[cur]--"),
+        decision: text("前缀计数只描述当前 DFS 路径。", "Prefix counts describe only the current DFS path."),
+        delta: text("继续搜索后最终答案为 3。", "After the full search, the final answer is 3."),
+        hashRows: [{ key: "0", value: "1" }, { key: "10", value: "1" }, { key: "15", value: "1" }],
+        result: "answer = 3",
+      },
+    ],
+    "[10,5,-3,3,2,null,11,3,-2,null,1]\n8",
+  );
+}
+
+function flattenTreeCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "tree-traversal",
+    "tree",
+    text("反向先序重连右链", "Reverse Preorder Rewires Right Chain"),
+    text("当前官方解法按右、左、根的反向先序 DFS，用 prev 把节点接成前序右链。", "The current official solution runs reverse preorder, right-left-root, and uses prev to build the preorder right chain."),
+    text("处理节点时，让 node.right 指向已经处理好的 prev，并清空 node.left。", "When processing a node, set node.right to the processed prev and clear node.left."),
+    "O(n) time / O(height) recursion space",
+    [
+      {
+        title: text("先处理右侧和左侧", "Process right and left first"),
+        description: text("样例 [1,2,5,3,4,null,6] 的前序结果应为 1,2,3,4,5,6。反向处理从尾部开始接。", "For [1,2,5,3,4,null,6], preorder should be 1,2,3,4,5,6. Reverse processing links from the tail."),
+        operation: text("dfs(node.right); dfs(node.left)", "dfs(node.right); dfs(node.left)"),
+        decision: text("先处理后面的节点，prev 才能代表当前节点右边应该接的链。", "Process later preorder nodes first so prev is the chain that should follow current."),
+        delta: text("prev 初始为 null。", "prev starts as null."),
+        grid: [[{ value: "1" }], [{ value: "2" }, { value: "5" }], [{ value: "3" }, { value: "4" }, { value: "6" }]],
+      },
+      {
+        title: text("把 6 接到链尾", "Attach 6 as the tail"),
+        description: text("访问 6 时，prev=null，所以 6.right=null，prev 更新为 6。", "At node 6, prev=null, so 6.right=null and prev becomes 6."),
+        operation: text("node.right = prev; node.left = null; prev = node", "node.right = prev; node.left = null; prev = node"),
+        decision: text("每个节点都会变成只有 right 指针的链表节点。", "Every node becomes a right-only list node."),
+        delta: text("prev=6。", "prev=6."),
+        array: cells(["6"], [0]),
+        variables: [{ name: "prev", value: "6", changed: true }],
+      },
+      {
+        title: text("处理 5 后接到 6 前面", "Process 5 before 6"),
+        description: text("回到 5 时，让 5.right 指向 prev=6，然后 prev=5。", "At node 5, set 5.right to prev=6, then prev=5."),
+        operation: text("5.right = 6; 5.left = null", "5.right = 6; 5.left = null"),
+        decision: text("这正是前序链中 5 后面跟 6。", "This matches the preorder chain where 5 is followed by 6."),
+        delta: text("当前右链是 5 -> 6。", "Current right chain is 5 -> 6."),
+        array: cells(["5", "6"], [0], [1]),
+        variables: [{ name: "prev", value: "5", changed: true }],
+      },
+      {
+        title: text("最终接成完整前序链", "Finish the full preorder chain"),
+        description: text("继续处理 4、3、2、1，最终所有 left 都为 null，right 串成前序。", "Continue with 4,3,2,1; every left becomes null and right pointers form preorder."),
+        operation: text("repeat reverse preorder rewiring", "repeat reverse preorder rewiring"),
+        decision: text("反向先序保证当前节点右侧已经是正确后缀。", "Reverse preorder guarantees the correct suffix is already built."),
+        delta: text("结果是 1->2->3->4->5->6。", "Result is 1->2->3->4->5->6."),
+        array: cells([1, 2, 3, 4, 5, 6], [], [0, 1, 2, 3, 4, 5]),
+        result: "[1,2,3,4,5,6]",
+      },
+    ],
+    "[1,2,5,3,4,null,6]",
+  );
+}
+
 function curatedVisualization(problem: VisualProblem): AlgorithmVisualization | null {
+  if (problem.slug === "logistic-regression-sigmoid") return logisticSigmoidCurated(problem);
+  if (problem.slug === "knn-majority-vote") return knnVoteCurated(problem);
+  if (problem.slug === "scaled-dot-product-attention") return scaledAttentionCurated(problem);
+  if (problem.slug === "attention-mask-apply") return attentionMaskCurated(problem);
   if (problem.slug === "single-number") return singleNumberCurated(problem);
   if (problem.slug === "add-two-numbers") return addTwoNumbersCurated(problem);
   if (problem.slug === "valid-parentheses") return validParenthesesCurated(problem);
@@ -2924,13 +4624,45 @@ function curatedVisualization(problem: VisualProblem): AlgorithmVisualization | 
   if (problem.slug === "climbing-stairs") return climbingStairsCurated(problem);
   if (problem.slug === "container-with-most-water") return containerWaterCurated(problem);
   if (problem.slug === "find-the-duplicate-number") return findDuplicateCurated(problem);
+  if (problem.slug === "trapping-rain-water") return trappingRainWaterCurated(problem);
+  if (problem.slug === "sliding-window-maximum") return slidingWindowMaximumCurated(problem);
+  if (problem.slug === "rotate-array") return rotateArrayCurated(problem);
+  if (problem.slug === "product-of-array-except-self") return productExceptSelfCurated(problem);
+  if (problem.slug === "first-missing-positive") return firstMissingPositiveCurated(problem);
+  if (problem.slug === "find-all-anagrams-in-a-string") return findAllAnagramsCurated(problem);
+  if (problem.slug === "search-a-2d-matrix") return searchMatrixFlatCurated(problem);
+  if (problem.slug === "search-a-2d-matrix-ii") return matrixStaircaseSearchCurated(problem);
+  if (problem.slug === "search-in-rotated-sorted-array") return rotatedSearchCurated(problem);
+  if (problem.slug === "find-minimum-in-rotated-sorted-array") return rotatedMinimumCurated(problem);
+  if (problem.slug === "median-of-two-sorted-arrays") return medianSortedArraysCurated(problem);
+  if (problem.slug === "next-permutation") return nextPermutationCurated(problem);
   if (problem.slug === "group-anagrams") return groupAnagramsCurated(problem);
   if (problem.slug === "merge-intervals") return mergeIntervalsCurated(problem);
+  if (problem.slug === "merge-k-sorted-lists") return mergeKSortedListsCurated(problem);
   if (problem.slug === "lru-cache") return lruCacheCurated(problem);
+  if (problem.slug === "min-stack") return minStackCurated(problem);
+  if (problem.slug === "largest-rectangle-in-histogram") return largestRectangleCurated(problem);
+  if (problem.slug === "find-median-from-data-stream") return medianFinderCurated(problem);
   if (problem.slug === "alien-dictionary") return alienDictionaryCurated(problem);
   if (problem.slug === "two-car-parking-lot") return twoCarParkingLotCurated(problem);
+  if (problem.slug === "best-time-to-buy-and-sell-stock") return bestTimeStockCurated(problem);
+  if (problem.slug === "jump-game") return jumpGameCurated(problem);
+  if (problem.slug === "jump-game-ii") return jumpGameIiCurated(problem);
+  if (problem.slug === "house-robber") return houseRobberCurated(problem);
+  if (problem.slug === "perfect-squares") return perfectSquaresCurated(problem);
+  if (problem.slug === "coin-change") return coinChangeCurated(problem);
+  if (problem.slug === "word-break") return wordBreakCurated(problem);
+  if (problem.slug === "partition-equal-subset-sum") return partitionEqualSubsetCurated(problem);
+  if (problem.slug === "longest-valid-parentheses") return longestValidParenthesesCurated(problem);
+  if (problem.slug === "path-sum-iii") return pathSumCurated(problem);
+  if (problem.slug === "flatten-binary-tree-to-linked-list") return flattenTreeCurated(problem);
+  if (problem.slug === "longest-palindromic-substring") return longestPalindromeCurated(problem);
+  if (problem.slug === "longest-increasing-subsequence") return longestIncreasingSubsequenceCurated(problem);
+  if (problem.slug === "maximum-product-subarray") return maximumProductSubarrayCurated(problem);
+  if (problem.slug === "majority-element") return majorityElementCurated(problem);
   if (problem.slug.includes("threshold") || hasAnyTag(problem, ["DSU", "Union Find", "Offline"])) return offlineDsuCurated(problem);
-  if (problem.slug.includes("kth-largest") || problem.slug.includes("top-k")) return heapTopKCurated(problem);
+  if (problem.slug === "top-k-frequent-elements") return topKFrequentCurated(problem);
+  if (problem.slug.includes("kth-largest")) return heapTopKCurated(problem);
   return null;
 }
 

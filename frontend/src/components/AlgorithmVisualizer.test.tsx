@@ -84,6 +84,222 @@ test("chooses reusable templates for problems without dedicated demos", () => {
       template: "Floyd Cycle Entry Finds the Duplicate",
     },
     {
+      slug: "trapping-rain-water",
+      title: "Trapping Rain Water",
+      tags: ["Array", "Two Pointers", "Dynamic Programming", "Stack"],
+      template: "Two Walls Trap Water",
+    },
+    {
+      slug: "sliding-window-maximum",
+      title: "Sliding Window Maximum",
+      tags: ["Array", "Queue", "Sliding Window", "Monotonic Queue"],
+      template: "Monotonic Queue for Window Maximum",
+    },
+    {
+      slug: "find-all-anagrams-in-a-string",
+      title: "Find All Anagrams in a String",
+      tags: ["Hash Table", "String", "Sliding Window"],
+      template: "Fixed-length Counting Window",
+    },
+    {
+      slug: "rotate-array",
+      title: "Rotate Array",
+      tags: ["Array", "Math", "Two Pointers"],
+      template: "Slice-based Right Rotation",
+    },
+    {
+      slug: "product-of-array-except-self",
+      title: "Product of Array Except Self",
+      tags: ["Array", "Prefix Product"],
+      template: "Left and Right Products",
+    },
+    {
+      slug: "first-missing-positive",
+      title: "First Missing Positive",
+      tags: ["Array", "Hash Table"],
+      template: "In-place Placement Finds the Gap",
+    },
+    {
+      slug: "search-a-2d-matrix-ii",
+      title: "Search a 2D Matrix II",
+      tags: ["Array", "Binary Search", "Matrix"],
+      template: "Top-right Staircase Search",
+    },
+    {
+      slug: "search-a-2d-matrix",
+      title: "Search a 2D Matrix",
+      tags: ["Array", "Binary Search", "Matrix"],
+      template: "Flattened Matrix Binary Search",
+    },
+    {
+      slug: "search-in-rotated-sorted-array",
+      title: "Search in Rotated Sorted Array",
+      tags: ["Array", "Binary Search"],
+      template: "Find the Sorted Half",
+    },
+    {
+      slug: "find-minimum-in-rotated-sorted-array",
+      title: "Find Minimum in Rotated Sorted Array",
+      tags: ["Array", "Binary Search"],
+      template: "Compare Mid with Right Endpoint",
+    },
+    {
+      slug: "median-of-two-sorted-arrays",
+      title: "Median of Two Sorted Arrays",
+      tags: ["Array", "Binary Search", "Divide and Conquer"],
+      template: "Merge Then Read Median",
+    },
+    {
+      slug: "next-permutation",
+      title: "Next Permutation",
+      tags: ["Array", "Two Pointers"],
+      template: "Next Lexicographic Permutation",
+    },
+    {
+      slug: "merge-k-sorted-lists",
+      title: "Merge K Sorted Lists",
+      tags: ["Linked List", "Heap", "Divide and Conquer"],
+      template: "Min-heap K-way Merge",
+    },
+    {
+      slug: "min-stack",
+      title: "Min Stack",
+      tags: ["Stack", "Design"],
+      template: "Value Stack + Minimum Stack",
+    },
+    {
+      slug: "largest-rectangle-in-histogram",
+      title: "Largest Rectangle in Histogram",
+      tags: ["Array", "Stack", "Monotonic Stack"],
+      template: "Increasing Stack Settles Rectangles",
+    },
+    {
+      slug: "top-k-frequent-elements",
+      title: "Top K Frequent Elements",
+      tags: ["Array", "Hash Table", "Heap", "Bucket Sort"],
+      template: "Count Frequencies then Take Top K",
+    },
+    {
+      slug: "find-median-from-data-stream",
+      title: "Find Median from Data Stream",
+      tags: ["Two Heaps", "Design", "Heap", "Data Stream"],
+      template: "Two Heaps Balance the Median",
+    },
+    {
+      slug: "best-time-to-buy-and-sell-stock",
+      title: "Best Time to Buy and Sell Stock",
+      tags: ["Array", "Dynamic Programming"],
+      template: "Running Minimum Buy Price",
+    },
+    {
+      slug: "jump-game",
+      title: "Jump Game",
+      tags: ["Array", "Greedy", "Dynamic Programming"],
+      template: "Farthest Reach Boundary",
+    },
+    {
+      slug: "jump-game-ii",
+      title: "Jump Game II",
+      tags: ["Array", "Greedy", "Dynamic Programming"],
+      template: "Layered Jump Range Expansion",
+    },
+    {
+      slug: "house-robber",
+      title: "House Robber",
+      tags: ["Array", "Dynamic Programming"],
+      template: "Rob or Skip Rolling State",
+    },
+    {
+      slug: "perfect-squares",
+      title: "Perfect Squares",
+      tags: ["Math", "Dynamic Programming", "Breadth-First Search"],
+      template: "Perfect Squares DP",
+    },
+    {
+      slug: "coin-change",
+      title: "Coin Change",
+      tags: ["Array", "Dynamic Programming", "Breadth-First Search"],
+      template: "Minimum Coins by Amount DP",
+    },
+    {
+      slug: "word-break",
+      title: "Word Break",
+      tags: ["Hash Table", "String", "Dynamic Programming", "Trie"],
+      template: "Prefix Segmentation DP",
+    },
+    {
+      slug: "partition-equal-subset-sum",
+      title: "Partition Equal Subset Sum",
+      tags: ["Array", "Dynamic Programming", "Knapsack"],
+      template: "Boolean Knapsack for Half Sum",
+    },
+    {
+      slug: "longest-valid-parentheses",
+      title: "Longest Valid Parentheses",
+      tags: ["String", "Stack", "Dynamic Programming"],
+      template: "Index Stack with Invalid Baseline",
+    },
+    {
+      slug: "path-sum-iii",
+      title: "Path Sum III",
+      tags: ["Tree", "Depth-First Search", "Prefix Sum"],
+      template: "Tree Prefix Sum Backtracking",
+    },
+    {
+      slug: "flatten-binary-tree-to-linked-list",
+      title: "Flatten Binary Tree to Linked List",
+      tags: ["Linked List", "Stack", "Tree", "Depth-First Search"],
+      template: "Reverse Preorder Rewires Right Chain",
+    },
+    {
+      slug: "longest-palindromic-substring",
+      title: "Longest Palindromic Substring",
+      tags: ["String", "Dynamic Programming", "Two Pointers"],
+      template: "Expand Around Centers",
+    },
+    {
+      slug: "longest-increasing-subsequence",
+      title: "Longest Increasing Subsequence",
+      tags: ["Array", "Dynamic Programming", "Binary Search"],
+      template: "Binary Search on Tails",
+    },
+    {
+      slug: "maximum-product-subarray",
+      title: "Maximum Product Subarray",
+      tags: ["Array", "Dynamic Programming"],
+      template: "Track Max and Min Products",
+    },
+    {
+      slug: "majority-element",
+      title: "Majority Element",
+      tags: ["Array", "Counting"],
+      template: "Boyer-Moore Vote Cancellation",
+    },
+    {
+      slug: "scaled-dot-product-attention",
+      title: "Scaled Dot-Product Attention",
+      tags: ["AI", "Deep Learning", "MHA"],
+      template: "Scaled Dot-product Attention Numeric Flow",
+    },
+    {
+      slug: "attention-mask-apply",
+      title: "Attention Mask Apply",
+      tags: ["AI", "Deep Learning", "MHA", "Softmax"],
+      template: "Masked Stable Softmax",
+    },
+    {
+      slug: "knn-majority-vote",
+      title: "KNN Majority Vote",
+      tags: ["AI", "ML", "KNN"],
+      template: "Squared-distance Ranking Vote",
+    },
+    {
+      slug: "logistic-regression-sigmoid",
+      title: "Logistic Regression Sigmoid",
+      tags: ["AI", "ML", "Logistic Regression"],
+      template: "Linear Score to Stable Sigmoid",
+    },
+    {
       slug: "course-schedule",
       title: "Course Schedule",
       tags: ["Graph", "Topological Sort", "Breadth-First Search"],
@@ -96,6 +312,18 @@ test("chooses reusable templates for problems without dedicated demos", () => {
     expect(demo?.templateName?.en).toBe(item.template);
     expect(demo?.steps.length).toBeGreaterThanOrEqual(2);
   }
+});
+
+test("keeps local teaching inputs aligned with curated step state", () => {
+  const demo = getAlgorithmVisualization({
+    slug: "single-number",
+    title: "Single Number",
+    tags: ["Array", "Bit Manipulation"],
+    sample_testcases: [{ input: "[2,2,1]", output: "1" }],
+  });
+
+  expect(demo?.input).toBe("[4,1,2,1,2]");
+  expect(demo?.steps[1].array?.map((cell) => cell.value)).toEqual(["4", "1", "2", "1", "2"]);
 });
 
 test("renders find duplicate number as Floyd pointer mapping", async () => {
