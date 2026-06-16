@@ -4,56 +4,51 @@ English | [简体中文](README.zh-CN.md)
 
 Live demo: [fastoj.snowstormlightning.top](https://fastoj.snowstormlightning.top)
 
-FastOJ is a full-stack, AI-assisted online judge for interview practice. It
-combines a LeetCode-style learner experience with a production-shaped backend:
-FastAPI, PostgreSQL, Redis Streams, Docker sandbox execution, a React/Monaco
-workbench, bilingual UI, admin authoring workflows, and AI feedback that is
-explicitly isolated from hidden tests.
+![Python 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-API-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=0B1220)
+![Docker](https://img.shields.io/badge/Docker-sandbox-2496ED?logo=docker&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14+-4169E1?logo=postgresql&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-Streams-DC382D?logo=redis&logoColor=white)
 
-The project is designed to be useful in two ways: it is a runnable practice
-platform with a 108-problem seed catalog, and it is a compact systems project
-for studying judge pipelines, sandboxing, async workers, AI provider routing,
-and product-grade frontend workflows.
+FastOJ is a production-shaped AI online judge for interview practice. It pairs a
+LeetCode-style learner experience with the systems work that makes an OJ real:
+FastAPI, PostgreSQL, Redis Streams, Docker sandbox judging, a React/Monaco
+workbench, bilingual UI, admin authoring workflows, and AI feedback that is kept
+outside the hidden-test boundary.
 
-If this is your first time reading the repository, start with the
-[FastOJ project guide](docs/project-guide/README.md). It gives a newcomer path
-through the architecture, judge pipeline, data model, AI safety boundaries,
-frontend tour, operations, and code entry points.
+The repository is useful as both a runnable practice product and a compact
+systems case study. You can practice on the bundled 108+ problem catalog, inspect
+how submissions move through queue workers and Docker isolation, and see how AI
+features can be designed without leaking hidden cases.
+
+New to the codebase? Start with the
+[FastOJ project guide](docs/project-guide/README.md). It walks through the
+architecture, judge pipeline, data model, AI safety boundaries, frontend tour,
+operations, and code entry points.
 
 ## Why It Stands Out
 
-- **Real judge pipeline.** Submissions go from FastAPI to Redis Streams, then to
-  a worker supervised with parent/child task isolation, and finally into a
-  locked-down Docker sandbox. Production does not execute untrusted code with
-  host `subprocess`.
-- **Function mode and ACM mode.** Learners can solve starter-frame function
-  problems or classic stdin/stdout problems. Dual-mode drafts can keep both
-  views aligned from the same logical testcase metadata.
-- **AI that respects the OJ boundary.** Hints, explanations, reviews, and chat
-  use public samples, verdicts, user code, and safe aggregate details. Hidden
-  testcase input, expected output, and actual output are not exposed to users or
-  sent to model providers.
-- **A product frontend, not just forms.** The React UI includes a searchable
-  library, card/list layouts, Monaco editing, split result panels, output diffs,
-  judge timelines, AI copilot, account settings, shared discussions, a React Flow
-  learning-path graph, interactive algorithm visualizations, problem/approach
-  specific visual templates for key patterns, bit-level and topological-indegree
-  panes for hard-to-see state changes, reusable fallback templates for non-demo
-  problems, and a full admin console.
-- **Admin-grade problem operations.** Administrators can generate original
-  drafts, import external problem material, ask Agents to include solution-matched
-  visualization specs with concrete operations, decisions, state deltas, and
-  renderable state panes, stream Agent traces over SSE,
-  validate official solutions in the sandbox, manage users and permissions, edit
-  testcase sets, revalidate drafts, and publish multilingual official solutions.
-  Trace, follow-up, and draft-source summaries expose lengths and safe metadata
-  instead of raw imported material, hidden testcases, tokens, or solution code.
-- **Provider-flexible AI.** The backend uses OpenAI-compatible profiles, with
-  documented routes for hosted DeepSeek-style APIs and local Qwen through
-  llama.cpp `llama-server`.
-- **Deployable shape.** Docker Compose is used locally and in production, GitHub
-  Actions builds API/worker images, a container registry stores images, and the
-  production server pulls images instead of building source.
+- **A real judge path, not a mock executor.** Submissions are persisted by
+  FastAPI, queued through Redis Streams, consumed by a supervised worker, and run
+  inside locked-down Docker sandbox containers.
+- **Two problem modes.** The same platform supports starter-frame function tasks
+  and classic ACM stdin/stdout tasks. Dual-mode content can share logical
+  testcase metadata while exposing the right learner workflow for each mode.
+- **AI that knows the boundary.** Hints, explanations, reviews, chat, and admin
+  Agents use public samples, verdicts, user code, and safe summaries. Hidden
+  testcase input, expected output, and actual output stay out of learner prompts.
+- **Visual learning, not only answer text.** Official solutions can link into
+  interactive algorithm visualizations with operations, decisions, state deltas,
+  invariants, and renderable panes such as topological queues, bit tables,
+  windows, stacks, grids, heaps, DSU rows, and graph frontiers.
+- **Admin operations built into the product.** Admins can generate original
+  drafts, import external material, stream Agent traces over SSE, validate
+  official solutions in the sandbox, edit testcase sets, manage permissions, and
+  publish multilingual solutions after review.
+- **Deployable engineering shape.** Docker Compose is the local runtime path,
+  GitHub Actions builds API/worker images, the judge runtime is containerized,
+  and AI providers are configured through OpenAI-compatible profiles.
 
 ## Tech Stack at a Glance
 
@@ -69,54 +64,42 @@ frontend tour, operations, and code entry points.
 
 ## Product Tour
 
-1. **Bilingual light/dark interface** - switch English/Chinese and theme from the
-   top navigation. Signed-in language preference is stored on the account;
-   guests use browser language plus local storage. The library, workbench,
-   graph, auth flow, and admin console follow the same theme system.
-2. **Problem library** - search, filter by tag/difficulty, see filtered total,
-   completed, and current-page counts, switch between visual cards and a dense
-   OJ-style list, and jump into recommended practice.
-3. **Coding workbench** - read the statement, study the official solution, open
-   a dedicated visualization page from the bottom of the solution, step through
-   solution-matched Agent specs, problem-specific demos, approach variants, or
-   clearly labeled generic templates, code in
-   Monaco, edit public-run inputs, compare official expected output with your
-   output, submit for hidden judging, and watch realtime status. Wrong answers
-   keep the judge feedback, diff view, submission code, and AI follow-up in one
-   place.
-4. **AI Copilot** - request progressive hints, failed-submission explanations,
-   code review, and contextual chat in the active UI language.
-5. **Training graph** - browse a React Flow learning path with prerequisite,
-   advance, combination, and contrast edges; each topic opens a planning drawer
-   with mastery stats, prerequisites, next topics, traps, recommended problems,
-   practice filters, and direct links to visualized exercises. Agent-authored or
-   imported visualization JSON is preferred over problem-specific and generic
-   templates after a draft is published; generated specs can use bit-row XOR/mask
-   traces, topological indegree queues, graph frontiers, DP dependencies, DSU rows,
-   and other structured panes.
-6. **Admin console** - manage problems, testcase sets, users, permissions, AI
-   authoring drafts, import workflows, Agent run traces, official solutions, and
-   draft publication from one protected workspace.
+1. **Problem library:** search, filter, switch card/list density, inspect mode
+   badges, and jump into recommended practice.
+2. **Coding workbench:** read the statement, edit Monaco code, run public cases,
+   submit hidden judging, compare output diffs, and keep AI follow-up next to the
+   verdict.
+3. **Solution-to-visualization flow:** after reading an official solution,
+   learners can open a dedicated visualizer and step through the exact algorithm
+   idea behind the problem.
+4. **Learning graph:** React Flow turns tags into a learning path with
+   prerequisites, advanced topics, combinations, progress, recommended problems,
+   and visual-demo shortcuts.
+5. **Admin console:** author, import, validate, repair, review, and publish
+   problems from one protected workspace with server-side role checks.
+6. **Bilingual theme system:** Chinese/English and light/dark preferences are
+   shared across the library, workbench, graph, auth flow, and admin console.
 
 ## Page Showcase
 
-The UI supports both light and dark themes from the top navigation. The
-screenshots below use the English UI; Chinese can be toggled from the header and
-is saved to the user profile after sign-in.
+Screenshots below were refreshed from a local `demo_admin` session against the
+Docker API and Vite frontend. The UI supports both light and dark themes, and
+Chinese can be toggled from the header.
 
 | Problem Library | Coding Workbench |
 | --- | --- |
-| ![FastOJ problem library with filters, problem cards, mode badges, and acceptance stats](docs/screenshots/library-en.png) | ![FastOJ workbench with statement panel, Monaco editor, adjustable editor/result split, editable run inputs, official expected output, output diff, and AI judge copilot](docs/screenshots/workbench-en.png) |
-| Searchable practice catalog with light/dark themes, filters, card/list layouts, mode badges, filtered total/completed/current-page counts, and training metrics. | Focused coding surface with the statement, starter frame, adjustable editor/result split, editable sample input, official expected output, your output, diff, and AI judge assistant in one view; after a wrong run, the assistant uses the judge feedback to suggest causes and fixes. |
+| ![FastOJ problem library with filters, recommendation, progress metrics, and problem cards](docs/screenshots/library-en.png) | ![FastOJ coding workbench with statement, Monaco editor, run inputs, result panel, and AI judge copilot](docs/screenshots/workbench-en.png) |
+| Searchable catalog with filters, totals, completion stats, recommendation entry, card/list layouts, mode badges, and per-problem acceptance metrics. | Three-panel practice surface with statement, editor, public-run input, result area, realtime judging hooks, and a context-aware AI copilot. |
 
-| Training Graph | Auth Flow |
+| Algorithm Visualizer | Learning Graph |
 | --- | --- |
-| ![FastOJ knowledge graph with topic cards and progress counts](docs/screenshots/graph-en.png) | ![FastOJ login and registration screen with account form, confirm password, product proof chips, and auth dialogs](docs/screenshots/auth-en.png) |
-| Learning-path map built with React Flow; selecting a node opens topic goals, prerequisite/next-step chips, mastery stats, recommended problems, a practice-filter action, and visualized-exercise shortcuts. | Dedicated login/register screen with confirm password and clear success/error dialogs that keeps account, submissions, drafts, and AI feedback tied together. |
+| ![FastOJ algorithm visualizer for Alien Dictionary with topological sort steps, state panes, and controls](docs/screenshots/visualizer-en.png) | ![FastOJ learning graph with prerequisite edges, topic cards, mastery counts, and node details](docs/screenshots/graph-en.png) |
+| Problem-specific and template-based walkthroughs show inputs, invariants, operations, decisions, deltas, visual state, and step controls. | React Flow learning path maps prerequisites, advanced topics, combined techniques, progress counts, and shortcuts into related practice. |
 
-| Admin Console |
-| --- |
-| Admins get a single workspace for original problem authoring, imported-problem drafting, execution-trace review, user management, problem/content management, formal testcase management, and draft approval. Hidden testcase content and imported raw source material are kept out of regular problem views, AI explanations, submission logs, Agent trace/follow-up summaries, and draft source summaries. |
+| Admin Agent Console | Auth Flow |
+| --- | --- |
+| ![FastOJ admin Problem Agent console with model selection, target languages, constraints, sessions, timeline, and draft preview](docs/screenshots/admin-en.png) | ![FastOJ login and registration screen filled with a demo admin account](docs/screenshots/auth-en.png) |
+| Admins configure target languages, constraints, authoring/import mode, model profile, draft sessions, sanitized timelines, and preview panels before publishing. | Dedicated login/register surface keeps accounts, submissions, drafts, settings, and AI feedback tied together. |
 
 ## Quick Start
 
@@ -135,14 +118,14 @@ Linux/WSL prerequisites:
 git clone https://github.com/snowstorm-lightning/fastoj.git
 cd fastoj
 cp .env.example .env
-docker compose up --build
+docker compose up -d postgres redis api worker
 ```
 
 On Windows PowerShell:
 
 ```powershell
 Copy-Item .env.example .env
-docker compose up --build
+docker compose up -d postgres redis api worker
 ```
 
 Open:
@@ -166,6 +149,11 @@ docker compose exec api uv run python -m backend.scripts.create_admin --username
 The admin script prompts for a password without echoing it. For unattended local
 automation, set `FASTOJ_ADMIN_PASSWORD` in the trusted execution environment
 instead of passing secrets through shell history.
+
+The README screenshots were captured with a disposable local account named
+`demo_admin`. To create a similar throwaway admin for local review, use the same
+trusted-shell script with your own password and `--reset-password` if the account
+already exists.
 
 ## Local Development
 

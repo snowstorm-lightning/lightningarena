@@ -79,22 +79,23 @@ Docker 沙箱判题、React/Monaco 编程工作台、双语界面、管理后台
 
 ## 页面展示
 
-页面支持浅色和深色两种主题，顶部导航即可切换；截图使用英文界面，产品右上角
-可以切换中文，登录后语言偏好会保存到账户。
+下面截图来自本地 `demo_admin` 登录态，连接的是 Docker API 和 Vite 前端。页面支持
+浅色/深色主题，顶部导航可以切换中文和英文，登录后语言偏好会保存到账户。
 
 | 题库页 | 编程工作台 |
 | --- | --- |
-| ![FastOJ 题库页，包含筛选器、题目卡片、模式标签和通过率统计](docs/screenshots/library-en.png) | ![FastOJ 工作台，包含题面、Monaco 编辑器、可调整的代码和运行结果区域、可编辑运行输入、官方期望输出、输出差异和 AI Judge Copilot](docs/screenshots/workbench-en.png) |
-| 可搜索的练习目录，支持浅色/深色主题、筛选、卡片/列表布局、模式标签、筛选总数/完成数/本页数量和训练数据概览。 | 集中式刷题界面，把题面、starter frame、可调代码/结果区域、示例输入、官方期望输出、自己的输出、差异对比和 AI 判题助手放在同一视图中；错误代码运行后，助手会根据判题反馈给出定位和改进建议。 |
+| ![FastOJ 题库页，包含筛选器、推荐题、进度统计和题目卡片](docs/screenshots/library-en.png) | ![FastOJ 工作台，包含题面、Monaco 编辑器、运行输入、结果区域和 AI Judge Copilot](docs/screenshots/workbench-en.png) |
+| 可搜索的练习目录，包含筛选、总量/完成数/本页统计、推荐入口、卡片/列表布局、模式标签和通过率数据。 | 三栏刷题界面，把题面、编辑器、公开样例运行、结果区域、实时判题入口和上下文 AI 助手放在同一个工作流里。 |
 
-| 训练图谱 | 登录注册 |
+| 算法可视化 | 训练图谱 |
 | --- | --- |
-| ![FastOJ 知识图谱，包含知识点卡片和进度统计](docs/screenshots/graph-en.png) | ![FastOJ 登录注册页，包含账号表单、确认密码、产品能力标签和认证弹窗](docs/screenshots/auth-en.png) |
-| 基于 React Flow 的学习路径地图，点击节点后在详情抽屉中查看目标、先修/下一步、掌握度、推荐题、练习筛选入口和可视化题目快捷入口。 | 独立登录/注册页，注册时确认密码，并用清晰弹窗反馈登录失败或注册成功。 |
+| ![FastOJ 外星字典可视化，包含拓扑排序步骤、状态面板和步进控件](docs/screenshots/visualizer-en.png) | ![FastOJ 知识图谱，包含先修边、知识点卡片、掌握度统计和节点详情](docs/screenshots/graph-en.png) |
+| 题目专属和模板化 walkthrough 会展示输入、不变量、操作、判断依据、状态变化、可视化面板和步进控件。 | 基于 React Flow 的学习路径地图，把先修、进阶、组合关系、掌握度、推荐题和可视化题目入口组织在一起。 |
 
-| 管理后台 |
-| --- |
-| 管理员视图集中提供原创出题 Agent、导入题目草稿、执行路径查看、用户管理、题目与内容管理、正式用例管理和草稿审核。隐藏用例和导入原文不会进入普通用户题面、AI 解释、提交日志，也不会出现在 Agent trace、追问上下文或草稿来源摘要中。 |
+| 管理后台 Agent | 登录注册 |
+| --- | --- |
+| ![FastOJ 管理后台 Problem Agent，包含模型选择、目标语言、约束、会话、时间线和草稿预览](docs/screenshots/admin-en.png) | ![FastOJ 登录注册页，填入 demo_admin 演示账号](docs/screenshots/auth-en.png) |
+| 管理员可以配置目标语言、约束、出题/导入模式、模型 profile、草稿会话、安全时间线和预览面板，再决定是否发布。 | 独立登录/注册页把账户、提交、草稿、设置和 AI 反馈绑定在同一个身份下。 |
 
 ## 快速启动
 
@@ -112,14 +113,14 @@ Linux/WSL 前置要求：
 git clone https://github.com/snowstorm-lightning/fastoj.git
 cd fastoj
 cp .env.example .env
-docker compose up --build
+docker compose up -d postgres redis api worker
 ```
 
 Windows PowerShell：
 
 ```powershell
 Copy-Item .env.example .env
-docker compose up --build
+docker compose up -d postgres redis api worker
 ```
 
 打开：
@@ -142,6 +143,10 @@ docker compose exec api uv run python -m backend.scripts.create_admin --username
 
 管理员脚本会无回显地提示输入密码。无人值守的本地自动化场景可以在可信执行
 环境里设置 `FASTOJ_ADMIN_PASSWORD`，不要把真实密码写进命令历史。
+
+README 截图使用了一个本地一次性 `demo_admin` 管理员账号。需要复现类似截图时，
+可以用同一个可信 shell 脚本创建你自己的演示管理员；如果账号已存在，可配合
+`--reset-password` 使用。
 
 ## 本地开发
 
