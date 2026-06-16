@@ -9,6 +9,7 @@ type VisualProblem = Pick<ProblemDetail | ProblemListItem, "slug" | "tags"> & {
 };
 
 export type AlgorithmVisualKind =
+  | "bit"
   | "hash"
   | "pointers"
   | "window"
@@ -18,6 +19,7 @@ export type AlgorithmVisualKind =
   | "stack"
   | "tree"
   | "graph"
+  | "topological"
   | "backtracking"
   | "heap"
   | "design"
@@ -60,6 +62,39 @@ export type VisualDsuRow = {
   state?: VisualCell["state"];
 };
 
+export type VisualBitRow = {
+  label: string;
+  value?: string;
+  bits: string[];
+  changedBits?: number[];
+  state?: VisualCell["state"];
+  note?: string;
+};
+
+export type VisualTopoNode = {
+  id: string;
+  indegree: string;
+  state?: VisualCell["state"];
+  note?: string;
+};
+
+export type VisualTopoRelease = {
+  node: string;
+  before?: string;
+  after?: string;
+  state?: VisualCell["state"];
+};
+
+export type VisualTopoState = {
+  nodes: VisualTopoNode[];
+  edges: VisualGraphEdge[];
+  queue?: string[];
+  order?: string[];
+  current?: string;
+  released?: VisualTopoRelease[];
+  invalid?: string;
+};
+
 export type VisualCellRef = {
   row: number;
   col: number;
@@ -89,6 +124,8 @@ export type AlgorithmVisualStep = {
   variables?: VisualVariable[];
   graph?: { nodes: VisualGraphNode[]; edges: VisualGraphEdge[]; frontier?: string[] };
   dsu?: VisualDsuRow[];
+  bitRows?: VisualBitRow[];
+  topo?: VisualTopoState;
   result?: string;
 };
 
@@ -108,6 +145,7 @@ export type AlgorithmVisualization = {
 };
 
 const VISUAL_KINDS = new Set<AlgorithmVisualKind>([
+  "bit",
   "hash",
   "pointers",
   "window",
@@ -117,6 +155,7 @@ const VISUAL_KINDS = new Set<AlgorithmVisualKind>([
   "stack",
   "tree",
   "graph",
+  "topological",
   "backtracking",
   "heap",
   "design",
@@ -135,6 +174,17 @@ function cells(values: Array<string | number>, active: number[] = [], done: numb
     value: String(value),
     state: activeSet.has(index) ? "active" : doneSet.has(index) ? "done" : undefined,
   }));
+}
+
+function bitRow(label: string, value: string, bits: string, changedBits: number[] = [], state?: VisualCell["state"], note?: string): VisualBitRow {
+  return {
+    label,
+    value,
+    bits: bits.replace(/\s+/g, "").split(""),
+    changedBits,
+    state,
+    note,
+  };
 }
 
 function localized(value: unknown, fallback: string): LocalizedString {
@@ -280,12 +330,35 @@ function stateDsu(value: unknown): VisualDsuRow[] | undefined {
   });
 }
 
+function safeEdgeState(value: unknown): VisualGraphEdge["state"] | undefined {
+  return ["active", "done", "muted", "candidate", "blocked"].includes(String(value))
+    ? String(value) as VisualGraphEdge["state"]
+    : undefined;
+}
+
+function stateGraphEdges(value: unknown): VisualGraphEdge[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => {
+    if (item && typeof item === "object") {
+      const edge = item as Record<string, unknown>;
+      return {
+        from: String(edge.from ?? edge.source ?? ""),
+        to: String(edge.to ?? edge.target ?? ""),
+        label: edge.label === undefined ? undefined : String(edge.label),
+        state: safeEdgeState(edge.state),
+      };
+    }
+    const [from = "", to = ""] = String(item).split("->");
+    return { from: from.trim(), to: to.trim() };
+  }).filter((edge) => edge.from && edge.to);
+}
+
 function stateGraph(value: unknown): AlgorithmVisualStep["graph"] | undefined {
   if (!value || typeof value !== "object") return undefined;
   const record = value as Record<string, unknown>;
   const rawNodes = Array.isArray(record.nodes) ? record.nodes : [];
-  const rawEdges = Array.isArray(record.edges) ? record.edges : [];
-  if (!rawNodes.length && !rawEdges.length) return undefined;
+  const edges = stateGraphEdges(record.edges);
+  if (!rawNodes.length && !edges.length) return undefined;
   const nodes: VisualGraphNode[] = rawNodes.map((item, index) => {
     if (item && typeof item === "object") {
       const node = item as Record<string, unknown>;
@@ -297,25 +370,81 @@ function stateGraph(value: unknown): AlgorithmVisualStep["graph"] | undefined {
     }
     return { id: String(item), label: String(item) };
   });
-  const edges: VisualGraphEdge[] = rawEdges.map((item) => {
-    if (item && typeof item === "object") {
-      const edge = item as Record<string, unknown>;
-      return {
-        from: String(edge.from ?? edge.source ?? ""),
-        to: String(edge.to ?? edge.target ?? ""),
-        label: edge.label === undefined ? undefined : String(edge.label),
-        state: ["active", "done", "muted", "candidate", "blocked"].includes(String(edge.state))
-          ? String(edge.state) as VisualGraphEdge["state"]
-          : undefined,
-      };
-    }
-    const [from = "", to = ""] = String(item).split("->");
-    return { from: from.trim(), to: to.trim() };
-  }).filter((edge) => edge.from && edge.to);
   return {
     nodes,
     edges,
     frontier: Array.isArray(record.frontier) ? record.frontier.map(String) : undefined,
+  };
+}
+
+function stateBitRows(value: unknown): VisualBitRow[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const rows = value.map((item, index) => {
+    if (item && typeof item === "object") {
+      const record = item as Record<string, unknown>;
+      const rawBits = record.bits ?? record.binary ?? record.value;
+      const bits = Array.isArray(rawBits)
+        ? rawBits.map(String)
+        : String(rawBits ?? "").replace(/\s+/g, "").split("").filter(Boolean);
+      return {
+        label: String(record.label ?? record.name ?? `row ${index + 1}`),
+        value: record.decimal === undefined && record.value === rawBits ? undefined : String(record.decimal ?? record.value ?? ""),
+        bits,
+        changedBits: Array.isArray(record.changedBits) ? record.changedBits.map(Number).filter(Number.isFinite) : undefined,
+        state: safeCellState(record.state),
+        note: record.note === undefined ? undefined : String(record.note),
+      };
+    }
+    return { label: `row ${index + 1}`, bits: String(item).replace(/\s+/g, "").split("").filter(Boolean) };
+  }).filter((row) => row.bits.length);
+  return rows.length ? rows : undefined;
+}
+
+function stateTopo(value: unknown): VisualTopoState | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const record = value as Record<string, unknown>;
+  const indegree = record.indegree && typeof record.indegree === "object"
+    ? record.indegree as Record<string, unknown>
+    : {};
+  const rawNodes = Array.isArray(record.nodes) ? record.nodes : Object.keys(indegree);
+  const nodes: VisualTopoNode[] = rawNodes.map((item, index) => {
+    if (item && typeof item === "object") {
+      const node = item as Record<string, unknown>;
+      const id = String(node.id ?? node.value ?? index);
+      return {
+        id,
+        indegree: String(node.indegree ?? indegree[id] ?? "0"),
+        state: safeCellState(node.state),
+        note: node.note === undefined ? undefined : String(node.note),
+      };
+    }
+    const id = String(item);
+    return { id, indegree: String(indegree[id] ?? "0") };
+  });
+  const edges = stateGraphEdges(record.edges);
+  if (!nodes.length && !edges.length) return undefined;
+  const released = Array.isArray(record.released)
+    ? record.released.map((item) => {
+      if (item && typeof item === "object") {
+        const release = item as Record<string, unknown>;
+        return {
+          node: String(release.node ?? release.id ?? ""),
+          before: release.before === undefined ? undefined : String(release.before),
+          after: release.after === undefined ? undefined : String(release.after),
+          state: safeCellState(release.state),
+        };
+      }
+      return { node: String(item) };
+    }).filter((item) => item.node)
+    : undefined;
+  return {
+    nodes,
+    edges,
+    queue: Array.isArray(record.queue) ? record.queue.map(String) : undefined,
+    order: Array.isArray(record.order) ? record.order.map(String) : undefined,
+    current: record.current === undefined ? undefined : String(record.current),
+    released,
+    invalid: record.invalid === undefined ? undefined : String(record.invalid),
   };
 }
 
@@ -386,8 +515,10 @@ function externalVisualization(problem: VisualProblem): AlgorithmVisualization |
     visualStep.variables = stateVariables(state.variables ?? state.vars);
     visualStep.graph = stateGraph(state.graph);
     visualStep.dsu = stateDsu(state.dsu ?? state.parents);
+    visualStep.bitRows = stateBitRows(state.bitRows ?? state.bits);
+    visualStep.topo = stateTopo(state.topo ?? state.topological);
     visualStep.result = typeof state.result === "string" ? state.result : undefined;
-    if (!visualStep.array && !visualStep.chars && !visualStep.hashRows && !visualStep.grid && !visualStep.dp && !visualStep.stack && !visualStep.queue && !visualStep.variables && !visualStep.graph && !visualStep.dsu && !visualStep.result) {
+    if (!visualStep.array && !visualStep.chars && !visualStep.hashRows && !visualStep.grid && !visualStep.dp && !visualStep.stack && !visualStep.queue && !visualStep.variables && !visualStep.graph && !visualStep.dsu && !visualStep.bitRows && !visualStep.topo && !visualStep.result) {
       visualStep.result = typeof record.description === "string" ? record.description : undefined;
     }
     return visualStep;
@@ -1339,25 +1470,48 @@ function graphTemplate(problem: VisualProblem): AlgorithmVisualization {
     "graph",
     "graph",
     text("图/网格搜索", "Graph or Grid Search"),
-    text("把状态建成节点和边，再明确 BFS/DFS 的访问顺序。", "Model states as nodes and edges, then choose BFS or DFS visitation order."),
-    text("visited 通常在入队/入栈时标记，避免同一状态重复进入前沿。", "visited is usually marked on enqueue/push to avoid duplicate frontier entries."),
+    text("每一步只看一个当前状态、它的邻居、以及前沿队列/栈。", "Each step focuses on one current state, its neighbors, and the frontier queue/stack."),
+    text("visited 在入队/入栈时标记，避免同一状态重复进入前沿。", "Mark visited on enqueue/push so the same state does not enter the frontier twice."),
     "usually O(V + E) time",
     [
       {
         title: text("建立前沿", "Create the frontier"),
-        description: text("把起点、所有源点或初始状态放入队列/栈。", "Put starts, all sources, or initial states into the queue/stack."),
+        description: text("把起点放进队列，并立即标记 visited。这样后面邻居再指回起点时不会重复入队。", "Put the start in the queue and mark it visited immediately, so later edges back to it do not enqueue it again."),
+        operation: text("queue.push(A); visited.add(A)", "queue.push(A); visited.add(A)"),
+        decision: text("BFS 的队列表示下一批要处理的状态。", "The BFS queue stores the next states to process."),
+        delta: text("frontier=[A]，visited={A}。", "frontier=[A], visited={A}."),
         grid: [[{ value: "1", state: "active" }, { value: "1" }, { value: "0" }], [{ value: "0" }, { value: "1" }, { value: "1" }]],
+        graph: {
+          nodes: [{ id: "A", state: "active" }, { id: "B" }, { id: "C" }, { id: "D" }],
+          edges: [{ from: "A", to: "B" }, { from: "A", to: "C" }, { from: "B", to: "D" }, { from: "C", to: "D" }],
+          frontier: ["A"],
+        },
         queue: ["(0,0)"],
       },
       {
         title: text("访问邻居", "Visit neighbors"),
-        description: text("弹出一个状态，枚举四邻域、边表或下一步可达状态。", "Pop one state and enumerate grid neighbors, adjacency edges, or reachable next states."),
+        description: text("弹出当前状态 A，只把合法且未访问的邻居加入队列。", "Pop current state A and enqueue only valid unvisited neighbors."),
+        operation: text("pop A; inspect neighbors", "pop A; inspect neighbors"),
+        decision: text("已访问、越界、障碍或非法状态都跳过。", "Skip visited, out-of-range, blocked, or illegal states."),
+        delta: text("B、C 成为下一层候选。", "B and C become next-layer candidates."),
         grid: [[{ value: "1", state: "done" }, { value: "1", state: "active" }, { value: "0" }], [{ value: "0" }, { value: "1" }, { value: "1" }]],
+        graph: {
+          nodes: [{ id: "A", state: "done" }, { id: "B", state: "active" }, { id: "C", state: "active" }, { id: "D" }],
+          edges: [{ from: "A", to: "B", state: "done" }, { from: "A", to: "C", state: "done" }, { from: "B", to: "D" }, { from: "C", to: "D" }],
+          frontier: ["B", "C"],
+        },
         queue: ["(0,1)", "(1,1)"],
       },
       {
         title: text("完成连通块/层数", "Finish component or level"),
-        description: text("BFS 可统计层数，DFS 可吃掉一个连通块，拓展题可在状态里放更多变量。", "BFS can count levels, DFS can consume a component, and state-space problems can carry extra variables."),
+        description: text("队列按层推进时，第一次到达目标就是最短距离；DFS 则可以完整吃掉一个连通块。", "With level-order BFS, the first target hit is shortest; DFS can instead consume a whole component."),
+        operation: text("repeat until frontier empty or target found", "repeat until frontier empty or target found"),
+        decision: text("前沿为空表示从起点能到达的状态已经全部处理。", "An empty frontier means every state reachable from the start has been processed."),
+        delta: text("visited 区域或最短层数成为答案。", "The visited region or shortest layer becomes the answer."),
+        graph: {
+          nodes: [{ id: "A", state: "done" }, { id: "B", state: "done" }, { id: "C", state: "done" }, { id: "D", state: "done" }],
+          edges: [{ from: "A", to: "B", state: "done" }, { from: "A", to: "C", state: "done" }, { from: "B", to: "D", state: "done" }, { from: "C", to: "D", state: "done" }],
+        },
         result: "visited region / shortest layer",
       },
     ],
@@ -1369,29 +1523,81 @@ function topologicalTemplate(problem: VisualProblem): AlgorithmVisualization {
   return makeTemplate(
     problem,
     "topological",
-    "graph",
+    "topological",
     text("拓扑排序入度", "Topological Sort by Indegree"),
-    text("有向边表达依赖关系，入度为 0 的节点最先处理。", "Directed edges encode dependencies; zero-indegree nodes are processed first."),
-    text("每处理一个节点，就释放它指向的后继；处理数量不足说明有环。", "Processing a node releases its successors; too few processed nodes means a cycle."),
+    text("把依赖画成有向边；每次只处理入度为 0 的节点。", "Draw dependencies as directed edges; process only zero-indegree nodes."),
+    text("队列里永远只放“所有前置条件都已满足”的节点。", "The queue only contains nodes whose prerequisites are all satisfied."),
     "O(V + E) time / O(V + E) space",
     [
       {
-        title: text("从约束建边", "Build edges from constraints"),
-        description: text("课程依赖或字母先后关系都要先统一成 u -> v。", "Course prerequisites or letter order constraints must become u -> v edges."),
-        hashRows: [{ key: "w -> e", value: "edge", state: "active" }, { key: "e -> r", value: "edge" }],
+        title: text("把约束改写成边", "Turn constraints into edges"),
+        description: text("如果 A 必须先于 B，就画 A -> B，并让 B 的入度加 1。", "If A must come before B, draw A -> B and increase B's indegree by 1."),
+        operation: text("add A -> B", "add A -> B"),
+        decision: text("有向边表示“先做左边，才能做右边”。", "The directed edge means the left node must happen before the right node."),
+        delta: text("B 的入度记录它还差几个前置条件。", "B's indegree records how many prerequisites remain."),
+        topo: {
+          nodes: [
+            { id: "A", indegree: "0", state: "active" },
+            { id: "B", indegree: "1", state: "candidate" },
+            { id: "C", indegree: "1" },
+          ],
+          edges: [{ from: "A", to: "B", state: "active" }, { from: "B", to: "C" }],
+          queue: [],
+          order: [],
+        },
       },
       {
-        title: text("入度为 0 入队", "Queue zero indegree nodes"),
-        description: text("只有没有前置依赖的节点可以进入当前批次。", "Only nodes with no remaining prerequisites can enter the current batch."),
-        hashRows: [{ key: "w", value: "0", state: "match" }, { key: "e", value: "1" }, { key: "r", value: "1" }],
-        queue: ["w"],
+        title: text("入度为 0 才能入队", "Only zero indegree enters the queue"),
+        description: text("A 没有未完成前置条件，可以先处理；B、C 还要等待。", "A has no remaining prerequisites, so it can be processed first; B and C must wait."),
+        operation: text("queue = nodes with indegree 0", "queue = nodes with indegree 0"),
+        decision: text("入度不为 0 的节点不能提前输出。", "A non-zero-indegree node cannot be emitted early."),
+        delta: text("队列变成 [A]。", "The queue becomes [A]."),
+        topo: {
+          nodes: [
+            { id: "A", indegree: "0", state: "active" },
+            { id: "B", indegree: "1" },
+            { id: "C", indegree: "1" },
+          ],
+          edges: [{ from: "A", to: "B" }, { from: "B", to: "C" }],
+          queue: ["A"],
+          order: [],
+        },
       },
       {
-        title: text("释放后继", "Release successors"),
-        description: text("弹出 w 后，e 的入度减 1；如果变成 0，就加入队列。", "After popping w, decrement e; if it becomes zero, enqueue it."),
-        hashRows: [{ key: "e", value: "0", state: "match" }, { key: "r", value: "1" }],
-        queue: ["e"],
-        result: "order grows",
+        title: text("弹出 A，释放 B", "Pop A and release B"),
+        description: text("A 已输出后，A -> B 这条前置条件被满足，B 的入度从 1 降到 0。", "After A is emitted, the prerequisite A -> B is satisfied, so B's indegree drops from 1 to 0."),
+        operation: text("pop A; indegree[B]--", "pop A; indegree[B]--"),
+        decision: text("B 的入度变成 0，因此现在可以入队。", "B's indegree becomes 0, so it may enter the queue now."),
+        delta: text("order=[A]，queue=[B]。", "order=[A], queue=[B]."),
+        topo: {
+          nodes: [
+            { id: "A", indegree: "0", state: "done" },
+            { id: "B", indegree: "0", state: "active" },
+            { id: "C", indegree: "1" },
+          ],
+          edges: [{ from: "A", to: "B", state: "done" }, { from: "B", to: "C" }],
+          current: "A",
+          released: [{ node: "B", before: "1", after: "0", state: "done" }],
+          queue: ["B"],
+          order: ["A"],
+        },
+      },
+      {
+        title: text("重复直到队列为空", "Repeat until the queue is empty"),
+        description: text("继续弹出 B 释放 C。如果所有节点都进入输出序列，就没有环。", "Then pop B and release C. If every node enters the order, there is no cycle."),
+        operation: text("processed === nodeCount", "processed === nodeCount"),
+        decision: text("还有未输出节点但队列空了，才说明存在环。", "A cycle exists only when nodes remain but the queue is empty."),
+        delta: text("order=[A,B,C]，拓扑排序完成。", "order=[A,B,C], topological sorting is complete."),
+        topo: {
+          nodes: [
+            { id: "A", indegree: "0", state: "done" },
+            { id: "B", indegree: "0", state: "done" },
+            { id: "C", indegree: "0", state: "done" },
+          ],
+          edges: [{ from: "A", to: "B", state: "done" }, { from: "B", to: "C", state: "done" }],
+          queue: [],
+          order: ["A", "B", "C"],
+        },
       },
     ],
     '["wrt","wrf","er","ett","rftt"]',
@@ -1600,29 +1806,47 @@ function bitTemplate(problem: VisualProblem): AlgorithmVisualization {
   return makeTemplate(
     problem,
     "bit",
-    "scan",
+    "bit",
     text("位运算状态压缩", "Bitwise State Compression"),
-    text("用二进制位保存奇偶、集合或局部状态。", "Use bits to store parity, sets, or compact state."),
-    text("同一个位模式重复出现时，可以通过异或、与或移位快速合并。", "Repeated bit patterns can be merged quickly with xor, and, or, and shifts."),
+    text("把十进制值拆成位，再看每一位如何被翻转、保留或清零。", "Break values into bits and watch each bit flip, stay, or clear."),
+    text("先写清楚状态变量代表什么，再用一条位运算更新它。", "Define what the compact state means, then update it with one bit operation."),
     "O(n) time / O(1) or compact space",
     [
       {
-        title: text("把值看成位模式", "Read values as bit patterns"),
-        description: text("例如 x ^ x = 0，x ^ 0 = x，所以成对元素会抵消。", "For example, x ^ x = 0 and x ^ 0 = x, so paired elements cancel out."),
+        title: text("先定义压缩状态", "Define the compact state"),
+        description: text("示例用 acc 记录“哪些位出现了奇数次”。初始没有任何数，所以 acc=000。", "In this example, acc records which bits appeared an odd number of times. Before reading anything, acc=000."),
+        operation: text("acc = 0", "acc = 0"),
+        decision: text("空前缀没有已出现的位。", "The empty prefix has no active bits."),
+        delta: text("状态从完整历史压缩成 3 个二进制位。", "The whole history is represented by three bits."),
+        bitRows: [bitRow("acc", "0", "000", [], "active", "odd-count bits")],
+        array: cells([4, 1, 2, 1, 2]),
+      },
+      {
+        title: text("读入一个值并对齐位", "Read one value and align bits"),
+        description: text("当前数也写成同样宽度的二进制，才能逐位计算。", "Write the current value with the same bit width before operating bit by bit."),
+        operation: text("x = 4 -> 100", "x = 4 -> 100"),
+        decision: text("最高位从 0 翻到 1，说明这个位目前出现奇数次。", "The highest bit flips from 0 to 1, so it has appeared an odd number of times."),
+        delta: text("acc: 000 -> 100。", "acc: 000 -> 100."),
+        bitRows: [
+          bitRow("acc before", "0", "000"),
+          bitRow("x", "4", "100", [0], "active"),
+          bitRow("acc after", "4", "100", [0], "done"),
+        ],
         array: cells([4, 1, 2, 1, 2], [0]),
-        result: "xor = 100",
       },
       {
-        title: text("逐步合并", "Combine step by step"),
-        description: text("扫描过程中状态只保留必要的位信息，不保留完整历史。", "During scanning, the state keeps only necessary bit information, not full history."),
+        title: text("重复模式会抵消", "Repeated patterns cancel"),
+        description: text("如果同一个数再次出现，完全相同的位会被 XOR 翻回去。", "When the same value appears again, XOR flips the same bits back."),
+        operation: text("acc = acc ^ x", "acc = acc ^ x"),
+        decision: text("x ^ x = 0，所以成对元素不会留在状态里。", "x ^ x = 0, so paired values leave no trace."),
+        delta: text("状态只留下还没有配对抵消的信息。", "The state only keeps information that has not been paired away."),
+        bitRows: [
+          bitRow("acc before", "5", "101"),
+          bitRow("x", "1", "001", [2], "active"),
+          bitRow("acc after", "4", "100", [2], "done"),
+        ],
         array: cells([4, 1, 2, 1, 2], [3], [0, 1, 2]),
-        result: "xor = 110",
-      },
-      {
-        title: text("状态即答案", "State is the answer"),
-        description: text("最终位状态直接对应剩余数字、集合或可行性。", "The final bit state directly maps to the remaining number, set, or feasibility."),
-        array: cells([4, 1, 2, 1, 2], [], [0, 1, 2, 3, 4]),
-        result: "answer = 4",
+        result: "remaining state = answer clue",
       },
     ],
     "[4,1,2,1,2]",
@@ -1776,6 +2000,102 @@ function scanTemplate(problem: VisualProblem): AlgorithmVisualization {
       },
     ],
     "[2,2,1,1,1,2,2]",
+  );
+}
+
+function singleNumberCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "arrays",
+    "bit",
+    text("异或逐项抵消", "XOR Pair Cancellation"),
+    text("用 acc 扫描所有数字；重复出现的数字会把自己抵消掉。", "Scan with acc; every repeated value cancels itself out."),
+    text("处理到当前位置后，acc 等于已扫描前缀里所有数字的异或结果。", "After each position, acc is the XOR of every value in the scanned prefix."),
+    "O(n) time / O(1) space",
+    [
+      {
+        title: text("初始化为空状态", "Start with an empty state"),
+        description: text("还没有读任何数，acc=0。这里用 3 位只是为了看清样例里的 1、2、4。", "Before reading any value, acc=0. We use 3 bits only to make 1, 2, and 4 visible."),
+        operation: text("acc = 0", "acc = 0"),
+        decision: text("0 和任何数异或都等于那个数。", "0 XOR any value gives that value."),
+        delta: text("准备从左到右扫描。", "Prepare to scan left to right."),
+        array: cells([4, 1, 2, 1, 2]),
+        bitRows: [bitRow("acc", "0", "000", [], "active", "没有未抵消的位")],
+        variables: [{ name: "acc", value: "0" }],
+      },
+      {
+        title: text("读 4", "Read 4"),
+        description: text("4 的二进制是 100，和 000 异或后保留下来。", "4 is 100 in binary; XOR with 000 keeps it."),
+        operation: text("acc = 0 ^ 4", "acc = 0 ^ 4"),
+        decision: text("4 目前只出现一次。", "4 has appeared once so far."),
+        delta: text("acc: 000 -> 100。", "acc: 000 -> 100."),
+        array: cells([4, 1, 2, 1, 2], [0]),
+        bitRows: [
+          bitRow("acc before", "0", "000"),
+          bitRow("x", "4", "100", [0], "active"),
+          bitRow("acc after", "4", "100", [0], "done"),
+        ],
+        variables: [{ name: "acc", value: "4", changed: true }],
+      },
+      {
+        title: text("读 1", "Read 1"),
+        description: text("1 只影响最低位；现在 acc 同时记住 4 和 1 都出现了奇数次。", "1 only affects the lowest bit; acc now records that both 4 and 1 appeared odd times."),
+        operation: text("acc = 4 ^ 1", "acc = 4 ^ 1"),
+        decision: text("不同的位会被合并到同一个状态里。", "Different bits can coexist in the same compact state."),
+        delta: text("acc: 100 -> 101。", "acc: 100 -> 101."),
+        array: cells([4, 1, 2, 1, 2], [1], [0]),
+        bitRows: [
+          bitRow("acc before", "4", "100"),
+          bitRow("x", "1", "001", [2], "active"),
+          bitRow("acc after", "5", "101", [2], "done"),
+        ],
+        variables: [{ name: "acc", value: "5", changed: true }],
+      },
+      {
+        title: text("读 2", "Read 2"),
+        description: text("2 影响中间位，acc 变成 111。此时还不能下结论，因为后面可能抵消。", "2 affects the middle bit, so acc becomes 111. We cannot conclude yet because later values may cancel."),
+        operation: text("acc = 5 ^ 2", "acc = 5 ^ 2"),
+        decision: text("每一步只更新当前数对应的位。", "Each step only flips the bits of the current value."),
+        delta: text("acc: 101 -> 111。", "acc: 101 -> 111."),
+        array: cells([4, 1, 2, 1, 2], [2], [0, 1]),
+        bitRows: [
+          bitRow("acc before", "5", "101"),
+          bitRow("x", "2", "010", [1], "active"),
+          bitRow("acc after", "7", "111", [1], "done"),
+        ],
+        variables: [{ name: "acc", value: "7", changed: true }],
+      },
+      {
+        title: text("再次读到 1", "Read 1 again"),
+        description: text("第二个 1 会把第一个 1 留下的最低位翻回 0。", "The second 1 flips the lowest bit left by the first 1 back to 0."),
+        operation: text("acc = 7 ^ 1", "acc = 7 ^ 1"),
+        decision: text("同一个数出现两次时，所有相同位都被抵消。", "When the same value appears twice, all identical bits cancel."),
+        delta: text("acc: 111 -> 110，1 已经消失。", "acc: 111 -> 110; 1 is gone."),
+        array: cells([4, 1, 2, 1, 2], [3], [0, 1, 2]),
+        bitRows: [
+          bitRow("acc before", "7", "111"),
+          bitRow("x", "1", "001", [2], "active"),
+          bitRow("acc after", "6", "110", [2], "done"),
+        ],
+        variables: [{ name: "acc", value: "6", changed: true }],
+      },
+      {
+        title: text("再次读到 2，剩下 4", "Read 2 again; 4 remains"),
+        description: text("第二个 2 抵消中间位，最后只剩 100，也就是十进制 4。", "The second 2 cancels the middle bit, leaving 100, which is decimal 4."),
+        operation: text("acc = 6 ^ 2", "acc = 6 ^ 2"),
+        decision: text("所有成对数字都抵消后，未配对数字就是答案。", "After all paired values cancel, the unpaired value is the answer."),
+        delta: text("acc: 110 -> 100，返回 4。", "acc: 110 -> 100; return 4."),
+        array: cells([4, 1, 2, 1, 2], [4], [0, 1, 2, 3]),
+        bitRows: [
+          bitRow("acc before", "6", "110"),
+          bitRow("x", "2", "010", [1], "active"),
+          bitRow("acc after", "4", "100", [1], "done"),
+        ],
+        variables: [{ name: "acc", value: "4", changed: true }],
+        result: "answer = 4",
+      },
+    ],
+    "[4,1,2,1,2]",
   );
 }
 
@@ -2163,47 +2483,172 @@ function alienDictionaryCurated(problem: VisualProblem): AlgorithmVisualization 
   return makeCurated(
     problem,
     "topological-sort",
-    "graph",
+    "topological",
     text("外星词典拓扑排序", "Alien Dictionary Topological Sort"),
     text("只比较相邻单词的第一个不同字符，把它转成有向边。", "Compare adjacent words at their first differing character and turn it into a directed edge."),
-    text("入度为 0 的字符表示当前没有未满足的前置约束。", "A zero-indegree character has no remaining prerequisite."),
+    text("入度为 0 的字母才可以输出；输出一个字母后再释放它指向的后继。", "Only zero-indegree letters can be emitted; emitting one letter releases its successors."),
     "O(total letters + edges)",
     [
       {
-        title: text("从相邻单词建边", "Build edges from adjacent words"),
-        description: text("wrt 和 wrf 第一个不同字符是 t/f，所以 t 必须在 f 前。", "wrt and wrf first differ at t/f, so t must come before f."),
+        title: text("比较 wrt 和 wrf", "Compare wrt and wrf"),
+        description: text("两个单词前两位相同，第一次不同是 t 和 f，所以 t 必须排在 f 前面。", "The first two letters match; the first difference is t versus f, so t must come before f."),
         operation: text("add edge t -> f", "add edge t -> f"),
         decision: text("只用第一个不同字符，后续字符不提供顺序信息。", "Only the first differing character gives order information."),
         delta: text("f 的入度加 1。", "indegree[f] increases by 1."),
-        graph: {
-          nodes: [{ id: "t", state: "active" }, { id: "f", state: "candidate" }, { id: "w" }, { id: "e" }, { id: "r" }],
+        array: cells(["wrt", "wrf", "er", "ett", "rftt"], [0, 1]),
+        topo: {
+          nodes: [
+            { id: "w", indegree: "0" },
+            { id: "e", indegree: "0" },
+            { id: "r", indegree: "0" },
+            { id: "t", indegree: "0", state: "active" },
+            { id: "f", indegree: "1", state: "candidate" },
+          ],
           edges: [{ from: "t", to: "f", state: "active" }],
+          queue: [],
+          order: [],
         },
-        hashRows: [{ key: "f", value: "1", state: "active" }],
       },
       {
-        title: text("所有入度 0 入队", "Queue all zero-indegree letters"),
-        description: text("没有前置依赖的字符可以先输出。", "Letters with no prerequisites can be emitted first."),
-        operation: text("queue.push(indegree==0)", "queue.push(indegree==0)"),
-        decision: text("入度不为 0 的字符必须等待前驱释放。", "Non-zero indegree letters must wait for predecessors."),
-        delta: text("w 进入队列。", "w enters the queue."),
-        graph: {
-          nodes: [{ id: "w", state: "active" }, { id: "e" }, { id: "r" }, { id: "t" }, { id: "f", state: "muted" }],
+        title: text("继续比较相邻词", "Compare the remaining neighbors"),
+        description: text("wrf/er 给出 w -> e，er/ett 给出 r -> t，ett/rftt 给出 e -> r。", "wrf/er gives w -> e, er/ett gives r -> t, and ett/rftt gives e -> r."),
+        operation: text("add w->e, r->t, e->r", "add w->e, r->t, e->r"),
+        decision: text("每对相邻词只贡献第一个不同字符形成的边。", "Each adjacent pair contributes only the edge from its first differing character."),
+        delta: text("得到约束链 w -> e -> r -> t -> f。", "The constraint chain becomes w -> e -> r -> t -> f."),
+        array: cells(["wrt", "wrf", "er", "ett", "rftt"], [], [0, 1, 2, 3, 4]),
+        topo: {
+          nodes: [
+            { id: "w", indegree: "0", state: "active" },
+            { id: "e", indegree: "1", state: "candidate" },
+            { id: "r", indegree: "1", state: "candidate" },
+            { id: "t", indegree: "1", state: "candidate" },
+            { id: "f", indegree: "1", state: "candidate" },
+          ],
+          edges: [{ from: "w", to: "e", state: "active" }, { from: "e", to: "r", state: "active" }, { from: "r", to: "t", state: "active" }, { from: "t", to: "f", state: "active" }],
+          queue: [],
+          order: [],
+        },
+      },
+      {
+        title: text("找到第一个可输出字母", "Find the first emit-ready letter"),
+        description: text("只有 w 的入度是 0，说明它没有任何还未满足的前置字母。", "Only w has indegree 0, so it has no remaining prerequisite letter."),
+        operation: text("queue = [w]", "queue = [w]"),
+        decision: text("e/r/t/f 都还在等待前驱。", "e/r/t/f are still waiting for predecessors."),
+        delta: text("队列开始为 [w]。", "The queue starts as [w]."),
+        topo: {
+          nodes: [
+            { id: "w", indegree: "0", state: "active" },
+            { id: "e", indegree: "1" },
+            { id: "r", indegree: "1" },
+            { id: "t", indegree: "1" },
+            { id: "f", indegree: "1" },
+          ],
           edges: [{ from: "w", to: "e" }, { from: "e", to: "r" }, { from: "r", to: "t" }, { from: "t", to: "f" }],
-          frontier: ["w"],
+          queue: ["w"],
+          order: [],
         },
-        queue: ["w"],
       },
       {
-        title: text("弹出并释放后继", "Pop and release successors"),
-        description: text("输出 w 后，e 的入度减到 0，进入队列。", "After outputting w, e's indegree drops to 0 and joins the queue."),
+        title: text("弹出 w，释放 e", "Pop w and release e"),
+        description: text("输出 w 后，w -> e 这条约束完成，e 的入度从 1 变成 0。", "After emitting w, the constraint w -> e is satisfied and e's indegree drops from 1 to 0."),
         operation: text("pop w; indegree[e]--", "pop w; indegree[e]--"),
         decision: text("入度变 0 才能成为下一个候选。", "A node becomes a candidate only when indegree reaches 0."),
         delta: text("order = w，queue = [e]。", "order = w, queue = [e]."),
-        graph: {
-          nodes: [{ id: "w", state: "done" }, { id: "e", state: "active" }, { id: "r" }, { id: "t" }, { id: "f" }],
+        topo: {
+          nodes: [
+            { id: "w", indegree: "0", state: "done" },
+            { id: "e", indegree: "0", state: "active" },
+            { id: "r", indegree: "1" },
+            { id: "t", indegree: "1" },
+            { id: "f", indegree: "1" },
+          ],
           edges: [{ from: "w", to: "e", state: "done" }, { from: "e", to: "r" }, { from: "r", to: "t" }, { from: "t", to: "f" }],
-          frontier: ["e"],
+          current: "w",
+          released: [{ node: "e", before: "1", after: "0", state: "done" }],
+          queue: ["e"],
+          order: ["w"],
+        },
+      },
+      {
+        title: text("弹出 e，释放 r", "Pop e and release r"),
+        description: text("同样处理 e -> r，r 的入度归零后进入队列。", "Process e -> r the same way; r enters the queue when its indegree reaches zero."),
+        operation: text("pop e; indegree[r]--", "pop e; indegree[r]--"),
+        decision: text("r 的所有前置条件现在都满足了。", "All prerequisites of r are now satisfied."),
+        delta: text("order = we，queue = [r]。", "order = we, queue = [r]."),
+        topo: {
+          nodes: [
+            { id: "w", indegree: "0", state: "done" },
+            { id: "e", indegree: "0", state: "done" },
+            { id: "r", indegree: "0", state: "active" },
+            { id: "t", indegree: "1" },
+            { id: "f", indegree: "1" },
+          ],
+          edges: [{ from: "w", to: "e", state: "done" }, { from: "e", to: "r", state: "done" }, { from: "r", to: "t" }, { from: "t", to: "f" }],
+          current: "e",
+          released: [{ node: "r", before: "1", after: "0", state: "done" }],
+          queue: ["r"],
+          order: ["w", "e"],
+        },
+      },
+      {
+        title: text("弹出 r，释放 t", "Pop r and release t"),
+        description: text("r 输出后，t 不再有未满足前置字母。", "After r is emitted, t has no remaining prerequisite letter."),
+        operation: text("pop r; indegree[t]--", "pop r; indegree[t]--"),
+        decision: text("t 的入度从 1 降到 0。", "t's indegree drops from 1 to 0."),
+        delta: text("order = wer，queue = [t]。", "order = wer, queue = [t]."),
+        topo: {
+          nodes: [
+            { id: "w", indegree: "0", state: "done" },
+            { id: "e", indegree: "0", state: "done" },
+            { id: "r", indegree: "0", state: "done" },
+            { id: "t", indegree: "0", state: "active" },
+            { id: "f", indegree: "1" },
+          ],
+          edges: [{ from: "w", to: "e", state: "done" }, { from: "e", to: "r", state: "done" }, { from: "r", to: "t", state: "done" }, { from: "t", to: "f" }],
+          current: "r",
+          released: [{ node: "t", before: "1", after: "0", state: "done" }],
+          queue: ["t"],
+          order: ["w", "e", "r"],
+        },
+      },
+      {
+        title: text("弹出 t，释放 f", "Pop t and release f"),
+        description: text("最后一条约束 t -> f 完成，f 入队。", "The final constraint t -> f is satisfied, so f enters the queue."),
+        operation: text("pop t; indegree[f]--", "pop t; indegree[f]--"),
+        decision: text("f 现在可以成为最后一个输出字母。", "f can now be the final emitted letter."),
+        delta: text("order = wert，queue = [f]。", "order = wert, queue = [f]."),
+        topo: {
+          nodes: [
+            { id: "w", indegree: "0", state: "done" },
+            { id: "e", indegree: "0", state: "done" },
+            { id: "r", indegree: "0", state: "done" },
+            { id: "t", indegree: "0", state: "done" },
+            { id: "f", indegree: "0", state: "active" },
+          ],
+          edges: [{ from: "w", to: "e", state: "done" }, { from: "e", to: "r", state: "done" }, { from: "r", to: "t", state: "done" }, { from: "t", to: "f", state: "done" }],
+          current: "t",
+          released: [{ node: "f", before: "1", after: "0", state: "done" }],
+          queue: ["f"],
+          order: ["w", "e", "r", "t"],
+        },
+      },
+      {
+        title: text("输出完整顺序", "Emit the complete order"),
+        description: text("所有字母都进入输出序列，说明没有环，得到一个合法字母表顺序。", "Every letter enters the order, so there is no cycle and the alphabet order is valid."),
+        operation: text("return order.join('')", "return order.join('')"),
+        decision: text("输出数量等于不同字母数量。", "The number of emitted letters equals the number of unique letters."),
+        delta: text("返回 wertf。", "Return wertf."),
+        topo: {
+          nodes: [
+            { id: "w", indegree: "0", state: "done" },
+            { id: "e", indegree: "0", state: "done" },
+            { id: "r", indegree: "0", state: "done" },
+            { id: "t", indegree: "0", state: "done" },
+            { id: "f", indegree: "0", state: "done" },
+          ],
+          edges: [{ from: "w", to: "e", state: "done" }, { from: "e", to: "r", state: "done" }, { from: "r", to: "t", state: "done" }, { from: "t", to: "f", state: "done" }],
+          queue: [],
+          order: ["w", "e", "r", "t", "f"],
         },
         result: "order = wertf",
       },
@@ -2361,6 +2806,7 @@ function heapTopKCurated(problem: VisualProblem): AlgorithmVisualization {
 }
 
 function curatedVisualization(problem: VisualProblem): AlgorithmVisualization | null {
+  if (problem.slug === "single-number") return singleNumberCurated(problem);
   if (problem.slug === "add-two-numbers") return addTwoNumbersCurated(problem);
   if (problem.slug === "valid-parentheses") return validParenthesesCurated(problem);
   if (problem.slug === "maximum-subarray") return maximumSubarrayCurated(problem);

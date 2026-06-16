@@ -37,12 +37,13 @@ frontend tour, operations, and code entry points.
   library, card/list layouts, Monaco editing, split result panels, output diffs,
   judge timelines, AI copilot, account settings, shared discussions, a React Flow
   learning-path graph, interactive algorithm visualizations, problem/approach
-  specific visual templates for key patterns, reusable fallback templates for
-  non-demo problems, and a full admin console.
+  specific visual templates for key patterns, bit-level and topological-indegree
+  panes for hard-to-see state changes, reusable fallback templates for non-demo
+  problems, and a full admin console.
 - **Admin-grade problem operations.** Administrators can generate original
   drafts, import external problem material, ask Agents to include solution-matched
-  visualization specs with concrete operations, decisions, and state deltas when
-  possible, stream Agent traces over SSE,
+  visualization specs with concrete operations, decisions, state deltas, and
+  renderable state panes, stream Agent traces over SSE,
   validate official solutions in the sandbox, manage users and permissions, edit
   testcase sets, revalidate drafts, and publish multilingual official solutions.
   Trace, follow-up, and draft-source summaries expose lengths and safe metadata
@@ -90,7 +91,9 @@ frontend tour, operations, and code entry points.
    with mastery stats, prerequisites, next topics, traps, recommended problems,
    practice filters, and direct links to visualized exercises. Agent-authored or
    imported visualization JSON is preferred over problem-specific and generic
-   templates after a draft is published.
+   templates after a draft is published; generated specs can use bit-row XOR/mask
+   traces, topological indegree queues, graph frontiers, DP dependencies, DSU rows,
+   and other structured panes.
 6. **Admin console** - manage problems, testcase sets, users, permissions, AI
    authoring drafts, import workflows, Agent run traces, official solutions, and
    draft publication from one protected workspace.

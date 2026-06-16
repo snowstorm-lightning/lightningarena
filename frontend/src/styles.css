@@ -4103,6 +4103,190 @@ p {
   color: var(--color-muted-soft);
 }
 
+.visual-bit-table {
+  display: grid;
+  gap: 8px;
+  min-width: max-content;
+}
+
+.visual-bit-row {
+  display: grid;
+  grid-template-columns: 132px minmax(0, max-content) minmax(120px, 1fr);
+  gap: 8px;
+  align-items: center;
+  border: var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: 8px;
+  background: var(--color-surface);
+}
+
+.visual-bit-label {
+  display: grid;
+  gap: 2px;
+}
+
+.visual-bit-label strong {
+  color: var(--color-ink-strong);
+  font-size: 13px;
+}
+
+.visual-bit-label span,
+.visual-bit-row small {
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.visual-bit-cells {
+  display: grid;
+  grid-template-columns: repeat(var(--visual-bit-cols), 28px);
+  gap: 4px;
+}
+
+.visual-bit-cell {
+  width: 28px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: var(--border-subtle);
+  border-radius: 6px;
+  background: var(--color-surface-soft);
+  color: var(--color-ink-strong);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 850;
+}
+
+.visual-bit-cell.changed {
+  border-color: var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 17%, var(--color-surface));
+  color: var(--color-warning);
+}
+
+.visual-bit-row.done,
+.visual-bit-row.match {
+  border-color: var(--color-accent);
+}
+
+.visual-bit-row.active {
+  border-color: var(--color-info);
+}
+
+.visual-topo {
+  display: grid;
+  gap: 10px;
+  min-width: min(720px, max-content);
+}
+
+.visual-topo-nodes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.visual-topo-node {
+  min-width: 74px;
+  display: grid;
+  gap: 2px;
+  border: var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: 8px 10px;
+  background: var(--color-surface);
+}
+
+.visual-topo-node strong {
+  color: var(--color-ink-strong);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.visual-topo-node span,
+.visual-topo-node small {
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.visual-topo-node.active {
+  border-color: var(--color-info);
+  background: var(--color-info-surface);
+}
+
+.visual-topo-node.done,
+.visual-topo-node.match {
+  border-color: var(--color-accent);
+  background: var(--color-accent-surface);
+}
+
+.visual-topo-node.candidate {
+  border-color: var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 14%, var(--color-surface));
+}
+
+.visual-topo-node.muted {
+  color: var(--color-muted-soft);
+}
+
+.visual-topo-release {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.visual-topo-release span {
+  border: var(--border-subtle);
+  border-radius: 999px;
+  padding: 6px 9px;
+  background: var(--color-surface-soft);
+  color: var(--color-muted);
+  font-weight: 800;
+}
+
+.visual-topo-release span.active,
+.visual-topo-release span.done {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.visual-topo-status {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.visual-pill-row {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+  border: var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: 8px;
+  background: var(--color-surface-soft);
+}
+
+.visual-pill-row > span {
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.visual-pill-row > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.visual-pill-row strong,
+.visual-pill-row em {
+  min-width: 26px;
+  border: var(--border-subtle);
+  border-radius: 999px;
+  padding: 4px 8px;
+  background: var(--color-surface);
+  color: var(--color-ink-strong);
+  font-style: normal;
+  text-align: center;
+}
+
 .visual-grid {
   display: grid;
   grid-template-columns: repeat(var(--visual-cols), minmax(48px, max-content));
@@ -4133,6 +4317,12 @@ p {
   background: var(--color-accent-surface);
   color: var(--color-accent);
   font-weight: 800;
+}
+
+.visual-result.blocked {
+  border-color: var(--color-error);
+  background: var(--color-error-soft);
+  color: var(--color-error);
 }
 
 .visual-insights {
@@ -6216,12 +6406,17 @@ p {
 
   .visual-header,
   .visual-controls,
-  .visual-insights {
+  .visual-insights,
+  .visual-topo-status {
     grid-template-columns: 1fr 1fr;
   }
 
   .visual-header > div,
   .visual-controls input[type="range"] {
     grid-column: 1 / -1;
+  }
+
+  .visual-bit-row {
+    grid-template-columns: 1fr;
   }
 }

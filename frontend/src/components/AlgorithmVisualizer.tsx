@@ -3,11 +3,13 @@ import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
   getAlgorithmVisualization,
   type AlgorithmVisualStep,
+  type VisualBitRow,
   type VisualCell,
   type VisualDsuRow,
   type VisualGraphEdge,
   type VisualGraphNode,
   type VisualPointer,
+  type VisualTopoState,
   type VisualVariable,
 } from "../lib/algorithmVisualizations";
 import { localeText, localeValue, type Locale } from "../lib/i18n";
@@ -183,6 +185,84 @@ function DsuVisual({ rows }: { rows: VisualDsuRow[] }) {
   );
 }
 
+function BitVisual({ rows }: { rows: VisualBitRow[] }) {
+  const bitCount = Math.max(...rows.map((row) => row.bits.length));
+  return (
+    <div className="visual-bit-table" style={{ "--visual-bit-cols": bitCount } as CSSProperties}>
+      {rows.map((row) => {
+        const changed = new Set(row.changedBits ?? []);
+        return (
+          <div className={row.state ? `visual-bit-row ${row.state}` : "visual-bit-row"} key={`${row.label}-${row.bits.join("")}`}>
+            <div className="visual-bit-label">
+              <strong>{row.label}</strong>
+              {row.value ? <span>{row.value}</span> : null}
+            </div>
+            <div className="visual-bit-cells">
+              {row.bits.map((bit, index) => (
+                <span className={changed.has(index) ? "visual-bit-cell changed" : "visual-bit-cell"} key={`${row.label}-${index}`}>
+                  {bit}
+                </span>
+              ))}
+            </div>
+            {row.note ? <small>{row.note}</small> : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function LabeledPills({ label, items, muted = false }: { label: string; items?: string[]; muted?: boolean }) {
+  return (
+    <div className={muted ? "visual-pill-row muted" : "visual-pill-row"}>
+      <span>{label}</span>
+      <div>
+        {items?.length ? items.map((item, index) => <strong key={`${item}-${index}`}>{item}</strong>) : <em>-</em>}
+      </div>
+    </div>
+  );
+}
+
+function TopoVisual({ locale, topo }: { locale: Locale; topo: VisualTopoState }) {
+  return (
+    <div className="visual-topo">
+      <div className="visual-topo-nodes">
+        {topo.nodes.map((node) => (
+          <div className={node.state ? `visual-topo-node ${node.state}` : "visual-topo-node"} key={node.id}>
+            <strong>{node.id}</strong>
+            <span>{localeText(locale, { zh: "入度", en: "in" })} {node.indegree}</span>
+            {node.note ? <small>{node.note}</small> : null}
+          </div>
+        ))}
+      </div>
+      {topo.edges.length ? (
+        <div className="visual-graph-edges">
+          {topo.edges.map((edge, index) => (
+            <span className={edge.state ? `visual-graph-edge ${edge.state}` : "visual-graph-edge"} key={`${edge.from}-${edge.to}-${index}`}>
+              {edge.from}{" -> "}{edge.to}{edge.label ? ` (${edge.label})` : ""}
+            </span>
+          ))}
+        </div>
+      ) : null}
+      {topo.released?.length ? (
+        <div className="visual-topo-release">
+          {topo.released.map((item) => (
+            <span className={item.state ? item.state : ""} key={item.node}>
+              {item.node}: {item.before ?? "?"}{" -> "}{item.after ?? "?"}
+            </span>
+          ))}
+        </div>
+      ) : null}
+      <div className="visual-topo-status">
+        <LabeledPills label={localeText(locale, { zh: "当前弹出", en: "Current" })} items={topo.current ? [topo.current] : []} />
+        <LabeledPills label={localeText(locale, { zh: "队列", en: "Queue" })} items={topo.queue} />
+        <LabeledPills label={localeText(locale, { zh: "输出序列", en: "Order" })} items={topo.order} />
+      </div>
+      {topo.invalid ? <div className="visual-result blocked">{topo.invalid}</div> : null}
+    </div>
+  );
+}
+
 function StaticVisual({ problem, locale }: { problem?: ProblemDetail; locale: Locale }) {
   const visual = getVisualSpec(problem);
   return (
@@ -204,6 +284,7 @@ function StepStage({ locale, step }: { locale: Locale; step: AlgorithmVisualStep
   return (
     <div className="visual-stage">
       {step.variables ? <VariablesVisual variables={step.variables} /> : null}
+      {step.bitRows ? <BitVisual rows={step.bitRows} /> : null}
       {step.array ? <LinearVisual values={step.array} pointers={step.pointers} /> : null}
       {step.chars ? <LinearVisual values={step.chars} pointers={step.pointers} windowRange={step.window} /> : null}
       {step.hashRows ? <HashVisual rows={step.hashRows} /> : null}
@@ -212,6 +293,7 @@ function StepStage({ locale, step }: { locale: Locale; step: AlgorithmVisualStep
       {step.stack ? <StackVisual locale={locale} stack={step.stack} /> : null}
       {step.graph ? <GraphVisual graph={step.graph} /> : null}
       {step.dsu ? <DsuVisual rows={step.dsu} /> : null}
+      {step.topo ? <TopoVisual locale={locale} topo={step.topo} /> : null}
       {step.queue ? (
         <div className="visual-queue">
           {step.queue.map((item) => <span key={item}>{item}</span>)}

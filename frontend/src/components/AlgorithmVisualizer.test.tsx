@@ -45,7 +45,7 @@ test("chooses reusable templates for problems without dedicated demos", () => {
       slug: "single-number",
       title: "Single Number",
       tags: ["Array", "Bit Manipulation"],
-      template: "Bitwise State Compression",
+      template: "XOR Pair Cancellation",
     },
     {
       slug: "kth-largest-element-in-an-array",
@@ -77,6 +77,12 @@ test("chooses reusable templates for problems without dedicated demos", () => {
       tags: ["Array", "Dynamic Programming"],
       template: "Kadane Current Segment",
     },
+    {
+      slug: "course-schedule",
+      title: "Course Schedule",
+      tags: ["Graph", "Topological Sort", "Breadth-First Search"],
+      template: "Topological Sort by Indegree",
+    },
   ];
 
   for (const item of cases) {
@@ -84,6 +90,54 @@ test("chooses reusable templates for problems without dedicated demos", () => {
     expect(demo?.templateName?.en).toBe(item.template);
     expect(demo?.steps.length).toBeGreaterThanOrEqual(2);
   }
+});
+
+test("renders single-number as step-by-step bit cancellation", async () => {
+  const user = userEvent.setup();
+  const problem: ProblemDetail = {
+    ...sortColorsProblem,
+    id: "p-single",
+    title: "Single Number",
+    slug: "single-number",
+    tags: ["Array", "Bit Manipulation"],
+  };
+
+  render(<AlgorithmVisualizer problem={problem} locale="en" />);
+
+  expect(screen.getByText("Single Number: XOR Pair Cancellation")).toBeInTheDocument();
+  expect(screen.getByText("acc = 0")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Next" }));
+
+  expect(screen.getByText("Read 4")).toBeInTheDocument();
+  expect(screen.getByText("acc before")).toBeInTheDocument();
+  expect(screen.getByText("acc after")).toBeInTheDocument();
+  expect(screen.getByText("acc: 000 -> 100.")).toBeInTheDocument();
+});
+
+test("renders alien dictionary with indegree queue and emitted order", async () => {
+  const user = userEvent.setup();
+  const problem: ProblemDetail = {
+    ...sortColorsProblem,
+    id: "p-alien",
+    title: "Alien Dictionary",
+    slug: "alien-dictionary",
+    tags: ["Graph", "Topological Sort", "Breadth-First Search"],
+  };
+
+  render(<AlgorithmVisualizer problem={problem} locale="en" />);
+
+  expect(screen.getByText("Alien Dictionary: Alien Dictionary Topological Sort")).toBeInTheDocument();
+  expect(screen.getByText("t -> f")).toBeInTheDocument();
+  expect(screen.getByText("Queue")).toBeInTheDocument();
+  expect(screen.getByText("Order")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  await user.click(screen.getByRole("button", { name: "Next" }));
+
+  expect(screen.getByText("pop w; indegree[e]--")).toBeInTheDocument();
+  expect(screen.getByText("e: 1 -> 0")).toBeInTheDocument();
 });
 
 test("renders solution-generated visualization for a new imported problem", async () => {
@@ -221,4 +275,68 @@ test("renders generated graph and dsu panes from imported visualization specs", 
 
   expect(screen.getByText("find(1) == find(3)")).toBeInTheDocument();
   expect(screen.getByText("false")).toBeInTheDocument();
+});
+
+test("renders generated bitRows and topo state from agent visualization specs", async () => {
+  const user = userEvent.setup();
+  const problem: ProblemDetail = {
+    ...sortColorsProblem,
+    id: "p-generated-bit-topo",
+    title: "Generated Trace",
+    slug: "generated-trace",
+    tags: ["Graph", "Bit Manipulation"],
+    visualization: {
+      kind: "bit",
+      title: "Generated XOR and Topo Trace",
+      subtitle: "Trace compact bit state and a dependency queue.",
+      invariant: "State panes explain the current operation.",
+      input: "[1,1], A->B",
+      complexity: "O(n)",
+      steps: [
+        {
+          title: "Cancel one pair",
+          description: "The second 1 cancels the first 1.",
+          operation: "acc = 1 ^ 1",
+          decision: "Equal values cancel under XOR.",
+          delta: "acc becomes 0",
+          state: {
+            bitRows: [
+              { label: "acc before", decimal: "1", bits: "001" },
+              { label: "x", decimal: "1", bits: "001", changedBits: [2], state: "active" },
+              { label: "acc after", decimal: "0", bits: "000", changedBits: [2], state: "done" },
+            ],
+          },
+        },
+        {
+          title: "Release dependency",
+          description: "A releases B.",
+          operation: "pop A; indegree[B]--",
+          decision: "B can enter the queue when indegree is 0.",
+          delta: "B: 1 -> 0",
+          state: {
+            topo: {
+              nodes: [{ id: "A", indegree: 0, state: "done" }, { id: "B", indegree: 0, state: "active" }],
+              edges: [{ from: "A", to: "B", state: "done" }],
+              current: "A",
+              released: [{ node: "B", before: 1, after: 0, state: "done" }],
+              queue: ["B"],
+              order: ["A"],
+            },
+          },
+        },
+      ],
+    },
+  };
+
+  render(<AlgorithmVisualizer problem={problem} locale="en" />);
+
+  expect(screen.getByText("Solution-matched")).toBeInTheDocument();
+  expect(screen.getByText("acc before")).toBeInTheDocument();
+  expect(screen.getByText("acc after")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Next" }));
+
+  expect(screen.getByText("pop A; indegree[B]--")).toBeInTheDocument();
+  expect(screen.getAllByText("B: 1 -> 0").length).toBeGreaterThan(0);
+  expect(screen.getByText("A -> B")).toBeInTheDocument();
 });

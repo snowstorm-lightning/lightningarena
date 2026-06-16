@@ -67,6 +67,7 @@ from backend.schemas.problem_authoring import (
     AgentRunMessageRequest,
     AgentRunRetryRequest,
     AuthoredOfficialSolution,
+    AuthoredVisualizationStep,
     ProblemAuthoringRequest,
     ProblemDraftUpdate,
     ProblemImportRequest,
@@ -659,6 +660,9 @@ def authored_visualization_payload() -> str:
             {
                 "title": "Write unchanged",
                 "description": "The answer is the same value.",
+                "operation": "stdout.write(buffer)",
+                "decision": "No transformation is required for an echo problem.",
+                "delta": "output becomes 7",
                 "state": {"result": "7"},
             },
         ],
@@ -924,6 +928,10 @@ def test_import_draft_saves_source_metadata_and_uses_import_prompt():
     assert any("potentially inaccurate" in requirement.lower() for requirement in prompt["hard_requirements"])
     assert any("efficient official solution" in requirement.lower() for requirement in prompt["hard_requirements"])
     assert any("visualization" in requirement.lower() for requirement in prompt["hard_requirements"])
+    assert any("renderable state" in requirement.lower() for requirement in prompt["hard_requirements"])
+    schema_text = json.dumps(prompt["required_json_schema"])
+    assert "bitRows" in schema_text
+    assert "topo" in schema_text
     assert any("FastOJ" in requirement for requirement in prompt["hard_requirements"])
 
 
@@ -2387,6 +2395,29 @@ def test_model_validation_error_sanitizes_raw_payload_values():
     assert "int_parsing" in message
     assert "SECRET" not in message
     assert "hidden_testcases" not in message
+
+
+def test_authored_visualization_step_requires_teaching_state():
+    with pytest.raises(ValidationError) as empty_state:
+        AuthoredVisualizationStep(
+            title="Generic step",
+            description="This step has no visual state.",
+            operation="scan item",
+            decision="The item is next.",
+            state={},
+        )
+
+    assert "renderable state" in str(empty_state.value)
+
+    with pytest.raises(ValidationError) as missing_guidance:
+        AuthoredVisualizationStep(
+            title="Generic step",
+            description="This step has state but no concrete teaching guidance.",
+            operation="scan item",
+            state={"array": [1]},
+        )
+
+    assert "operation, decision, and delta" in str(missing_guidance.value)
 
 
 def test_extract_json_handles_large_noisy_prefix_without_retrying_every_brace():

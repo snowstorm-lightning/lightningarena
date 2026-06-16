@@ -191,6 +191,15 @@ class AuthoredVisualizationStep(BaseModel):
     delta: str | None = Field(default=None, max_length=300)
     state: dict[str, Any] = Field(default_factory=dict)
 
+    @model_validator(mode="after")
+    def require_teaching_state(self) -> "AuthoredVisualizationStep":
+        if not self.state:
+            raise ValueError("Visualization steps must include at least one renderable state object")
+        teaching_fields = [self.operation, self.decision, self.delta]
+        if sum(1 for value in teaching_fields if value and value.strip()) < 2:
+            raise ValueError("Visualization steps must include at least two of operation, decision, and delta")
+        return self
+
 
 class AuthoredVisualization(BaseModel):
     kind: str = Field(min_length=1, max_length=40)
