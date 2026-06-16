@@ -204,7 +204,7 @@ function DsuVisual({ rows }: { rows: VisualDsuRow[] }) {
   );
 }
 
-function BitVisual({ rows }: { rows: VisualBitRow[] }) {
+function BitVisual({ locale, rows }: { locale: Locale; rows: VisualBitRow[] }) {
   if (!rows.length) return null;
   const bitCount = Math.max(...rows.map((row) => row.bits.length));
   return (
@@ -224,7 +224,7 @@ function BitVisual({ rows }: { rows: VisualBitRow[] }) {
                 </span>
               ))}
             </div>
-            {row.note ? <small>{row.note}</small> : null}
+            {row.note ? <small>{typeof row.note === "string" ? row.note : localeText(locale, row.note)}</small> : null}
           </div>
         );
       })}
@@ -313,7 +313,7 @@ function StepStage({ locale, step }: { locale: Locale; step: AlgorithmVisualStep
 
   return (
     <div className="visual-stage" role="group" tabIndex={0} aria-label={stageLabel}>
-      {step.bitRows?.length ? <BitVisual rows={step.bitRows} /> : null}
+      {step.bitRows?.length ? <BitVisual locale={locale} rows={step.bitRows} /> : null}
       {step.array?.length ? <LinearVisual values={step.array} pointers={step.pointers} /> : null}
       {step.chars?.length ? <LinearVisual values={step.chars} pointers={step.pointers} windowRange={step.window} /> : null}
       {step.grid?.length ? <GridVisual grid={step.grid} /> : null}

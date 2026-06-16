@@ -68,7 +68,7 @@ export type VisualBitRow = {
   bits: string[];
   changedBits?: number[];
   state?: VisualCell["state"];
-  note?: string;
+  note?: string | LocalizedString;
 };
 
 export type VisualTopoNode = {
@@ -176,7 +176,7 @@ function cells(values: Array<string | number>, active: number[] = [], done: numb
   }));
 }
 
-function bitRow(label: string, value: string, bits: string, changedBits: number[] = [], state?: VisualCell["state"], note?: string): VisualBitRow {
+function bitRow(label: string, value: string, bits: string, changedBits: number[] = [], state?: VisualCell["state"], note?: string | LocalizedString): VisualBitRow {
   return {
     label,
     value,
@@ -2030,7 +2030,7 @@ function singleNumberCurated(problem: VisualProblem): AlgorithmVisualization {
         decision: text("0 和任何数异或都等于那个数。", "0 XOR any value gives that value."),
         delta: text("准备从左到右扫描。", "Prepare to scan left to right."),
         array: cells([4, 1, 2, 1, 2]),
-        bitRows: [bitRow("acc", "0", "000", [], "active", "没有未抵消的位")],
+        bitRows: [bitRow("acc", "0", "000", [], "active", text("没有未抵消的位", "no unpaired bits"))],
         variables: [{ name: "acc", value: "0" }],
       },
       {
@@ -5249,12 +5249,32 @@ function minimumWindowSubstringCurated(problem: VisualProblem): AlgorithmVisuali
         variables: [{ name: "missing", value: "0", changed: true }],
       },
       {
-        title: text("保持覆盖时收缩", "Shrink while still covered"),
-        description: text("后面扫到 BANC 时，左端可以推进到 B，得到更短窗口 BANC。", "Later at BANC, the left edge can move to B and produce the shorter window BANC."),
+        title: text("先记录窗口，再移走 A", "Record the window, then remove A"),
+        description: text("ADOBEC 是第一个可行窗口。把左端 A 移走后，窗口不再覆盖 A，必须继续向右扩张。", "ADOBEC is the first valid window. After removing the left A, the window no longer covers A, so right must expand again."),
+        operation: text("best=ADOBEC; left++", "best=ADOBEC; left++"),
+        decision: text("移走必要字符 A 后 missing 回到 1。", "Removing the required A makes missing go back to 1."),
+        delta: text("best=ADOBEC，left=1，missing=1。", "best=ADOBEC, left=1, missing=1."),
+        chars: cells(sourceChars, [3, 5], [0]),
+        window: { start: 1, end: 5 },
+        variables: [{ name: "best", value: "ADOBEC" }, { name: "missing", value: "1", changed: true }],
+      },
+      {
+        title: text("重新覆盖后继续收缩", "Recover coverage and shrink again"),
+        description: text("右端扫到下一个 A 后再次覆盖。此时可以跳过 D/O/E 和多余的 B，窗口收缩到 CODEBA。", "When right reaches the next A, coverage is restored. D/O/E and the extra B can be skipped, shrinking the window to CODEBA."),
+        operation: text("while missing==0 and left is redundant: left++", "while missing==0 and left is redundant: left++"),
+        decision: text("只要移走左端后仍然覆盖 A/B/C，就继续收缩。", "As long as removing the left character still covers A/B/C, keep shrinking."),
+        delta: text("left 推到 C，当前窗口 CODEBA。", "left advances to C, giving window CODEBA."),
+        chars: cells(sourceChars, [5, 9, 10], [0, 1, 2, 3, 4]),
+        window: { start: 5, end: 10 },
+        variables: [{ name: "missing", value: "0" }, { name: "window", value: "CODEBA", changed: true }],
+      },
+      {
+        title: text("最后一次收缩得到最短窗口", "Final shrink gives the shortest window"),
+        description: text("右端到最后一个 C 后，旧的 C 变成多余字符，左端可以一路推进到 B。", "After right reaches the final C, the old C becomes redundant and left can advance to B."),
         operation: text("while missing == 0: update best; move left", "while missing == 0: update best; move left"),
         decision: text("移走必要字符后 missing 才会重新变大。", "missing grows again only when a required character is removed."),
         delta: text("最终答案是 BANC。", "Final answer is BANC."),
-        chars: cells(sourceChars, [9, 10, 11, 12], [0, 1, 2, 3, 4, 5]),
+        chars: cells(sourceChars, [9, 10, 11, 12], [0, 1, 2, 3, 4, 5, 6, 7, 8]),
         window: { start: 9, end: 12 },
         variables: [{ name: "best", value: "BANC (9..12)", changed: true }],
         result: "BANC",
@@ -6316,22 +6336,59 @@ function nQueensCurated(problem: VisualProblem): AlgorithmVisualization {
         grid: emptyBoard({ "0,0": "active", "1,0": "blocked", "1,1": "blocked", "1,2": "candidate", "1,3": "candidate" }, { "0,0": "Q", "1,0": "x", "1,1": "x" }),
       },
       {
-        title: text("冲突位置直接跳过", "Skip conflicting cells"),
-        description: text("下一行同列或对角线位置不能放。", "The next row cannot use the same column or diagonals."),
+        title: text("尝试 row 1 的安全列", "Try a safe column on row 1"),
+        description: text("row=1 的 0、1 列冲突，只能先试 col=2 或 col=3。这里先放在 col=2。", "On row=1, columns 0 and 1 conflict, so only col=2 or col=3 can be tried. Try col=2 first."),
         operation: text("if col in cols or row-col in diag1 or row+col in diag2: continue", "if col in cols or row-col in diag1 or row+col in diag2: continue"),
-        decision: text("剪枝越早，搜索树越小。", "Earlier pruning keeps the search tree smaller."),
-        delta: text("只尝试安全列。", "Only safe columns are tried."),
-        grid: emptyBoard({ "0,0": "done", "1,0": "blocked", "1,1": "blocked", "1,2": "candidate", "1,3": "candidate", "2,0": "blocked", "2,2": "blocked" }, { "0,0": "Q", "1,0": "x", "1,1": "x", "2,0": "x", "2,2": "x" }),
+        decision: text("安全列才进入下一层递归。", "Only safe columns enter the next recursive layer."),
+        delta: text("放置 row 1 col 2。", "Place row 1 col 2."),
+        grid: emptyBoard(
+          { "0,0": "done", "1,0": "blocked", "1,1": "blocked", "1,2": "active", "1,3": "candidate", "2,0": "blocked", "2,1": "blocked", "2,2": "blocked", "2,3": "blocked" },
+          { "0,0": "Q", "1,0": "x", "1,1": "x", "1,2": "Q", "2,0": "x", "2,1": "x", "2,2": "x", "2,3": "x" },
+        ),
       },
       {
-        title: text("放满 n 行记录棋盘", "Record when all rows are filled"),
-        description: text("row==n 时，把棋盘转成字符串列表。", "When row==n, convert the board to a list of strings."),
-        operation: text("answer.append([''.join(line) for line in board])", "answer.append([''.join(line) for line in board])"),
-        decision: text("回溯撤销集合和棋盘，继续找其它解。", "Backtrack by undoing the sets and board, then search for other solutions."),
-        delta: text("n=4 有 2 个解。", "n=4 has 2 solutions."),
+        title: text("遇到死路就回溯", "Backtrack at a dead end"),
+        description: text("row=2 没有任何安全列，说明前面的 col=2 选择走不通，需要撤销它。", "row=2 has no safe column, so the earlier col=2 choice cannot work and must be undone."),
+        operation: text("board[row][col]='.'; remove from sets", "board[row][col]='.'; remove from sets"),
+        decision: text("回溯不是失败，而是换一个还没试过的分支。", "Backtracking is not a failure; it switches to an untried branch."),
+        delta: text("撤销 row 1 col 2，改试 col 3。", "Undo row 1 col 2 and try col 3."),
+        grid: emptyBoard(
+          { "0,0": "done", "1,2": "blocked", "1,3": "active", "2,0": "blocked", "2,1": "candidate", "2,2": "blocked", "2,3": "blocked" },
+          { "0,0": "Q", "1,2": "x", "1,3": "Q", "2,0": "x", "2,2": "x", "2,3": "x" },
+        ),
+      },
+      {
+        title: text("继续向下一行放置", "Continue to the next row"),
+        description: text("选择 row=2 col=1 后，row=3 又没有安全列，所以这个分支也要回退。", "After choosing row=2 col=1, row=3 has no safe column, so this branch must also backtrack."),
+        operation: text("dfs(row + 1)", "dfs(row + 1)"),
+        decision: text("每层只关心当前行；后续无路时再返回上一层。", "Each layer handles one row; if later rows are blocked, control returns to the previous layer."),
+        delta: text("第一行 col=0 的分支全部试完。", "All branches under first-row col=0 have been tried."),
+        grid: emptyBoard(
+          { "0,0": "done", "1,3": "done", "2,1": "active", "3,0": "blocked", "3,1": "blocked", "3,2": "blocked", "3,3": "blocked" },
+          { "0,0": "Q", "1,3": "Q", "2,1": "Q", "3,0": "x", "3,1": "x", "3,2": "x", "3,3": "x" },
+        ),
+      },
+      {
+        title: text("换第一行位置后找到完整解", "Move the first queen and find a solution"),
+        description: text("回到第一行，改放 col=1，可以得到 [1,3,0,2] 这一组安全列。", "Back at the first row, placing at col=1 leads to the safe columns [1,3,0,2]."),
+        operation: text("row == n -> append board", "row == n -> append board"),
+        decision: text("四行都放完且互不攻击，记录一个答案。", "All four rows are filled without attacks, so record one answer."),
+        delta: text("记录第 1 个解。", "Record the first solution."),
         grid: emptyBoard(
           { "0,1": "match", "1,3": "match", "2,0": "match", "3,2": "match" },
           { "0,1": "Q", "1,3": "Q", "2,0": "Q", "3,2": "Q" },
+        ),
+        result: "[1,3,0,2]",
+      },
+      {
+        title: text("继续回溯找其它解", "Keep backtracking for other solutions"),
+        description: text("记录一个解后不会立刻停止；撤销最近一步继续搜索，最终还能得到 [2,0,3,1]。", "After recording one solution, search continues by undoing recent choices; eventually [2,0,3,1] is found too."),
+        operation: text("backtrack after append", "backtrack after append"),
+        decision: text("题目要求返回所有合法棋盘。", "The problem asks for all valid boards."),
+        delta: text("n=4 一共有 2 个解。", "n=4 has 2 solutions."),
+        grid: emptyBoard(
+          { "0,2": "match", "1,0": "match", "2,3": "match", "3,1": "match" },
+          { "0,2": "Q", "1,0": "Q", "2,3": "Q", "3,1": "Q" },
         ),
         result: "2 boards",
       },
