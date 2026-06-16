@@ -3,6 +3,7 @@ import { Background, Controls, MarkerType, ReactFlow, type Edge, type Node } fro
 import "@xyflow/react/dist/style.css";
 
 import type { ProblemListItem } from "../lib/schemas";
+import { hasAlgorithmVisualization } from "../lib/algorithmVisualizations";
 import {
   LEARNING_RELATIONS,
   LEARNING_TOPIC_BY_ID,
@@ -71,7 +72,7 @@ export function TrainingGraph({
   const selectedMetrics = topicCompletion(problems, selectedTopic);
   const recommended = recommendedTopicProblems(problems, selectedTopic).slice(0, 6);
   const firstRecommended = recommended.find((problem) => !problem.is_completed) ?? recommended[0];
-  const firstVisual = recommended.find((problem) => selectedTopic.visualSlugs.includes(problem.slug));
+  const firstVisual = recommended.find((problem) => hasAlgorithmVisualization(problem));
   const prerequisites = selectedTopic.prerequisiteIds
     .map((topicId) => LEARNING_TOPIC_BY_ID[topicId])
     .filter(Boolean);
@@ -215,7 +216,7 @@ export function TrainingGraph({
                   <small>{problem.slug}</small>
                 </span>
                 <span>{localizeDifficulty(problem.difficulty, locale)}</span>
-                {selectedTopic.visualSlugs.includes(problem.slug) ? <em>{localeText(locale, { zh: "可视化", en: "Visual" })}</em> : null}
+                {hasAlgorithmVisualization(problem) ? <em>{localeText(locale, { zh: "可视化", en: "Visual" })}</em> : null}
               </button>
             );
           }) : <p>{localeText(locale, { zh: "当前题库还没有匹配题目。", en: "No matching problems in the current library." })}</p>}

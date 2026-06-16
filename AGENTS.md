@@ -1,6 +1,6 @@
 # fastoj Development Guidelines
 
-Last updated: 2026-06-13
+Last updated: 2026-06-16
 
 ## Current Stack
 
@@ -62,9 +62,11 @@ Do not probe or rely on bare `python` first unless the task is specifically abou
 
 ## Local Runtime Rules
 
-- PostgreSQL, Redis, and related backing services are Docker-managed in this project. Do not start or depend on host PostgreSQL/Redis for local FastOJ runtime unless the user explicitly asks for that mode.
+- PostgreSQL, Redis, API, Worker, and related local runtime services are Docker-managed in this project. For any "start the service" or local runtime request, start/reuse them through Docker Compose; do not start the backend API or worker on the host unless the user explicitly asks for host-direct mode.
+- Do not start or depend on host PostgreSQL/Redis for local FastOJ runtime unless the user explicitly asks for that mode. The normal local database and Redis are the Compose services `postgres` and `redis`.
+- Run database migrations against the Docker-managed database from inside the API container, for example `docker compose exec api uv run alembic -c backend/alembic.ini upgrade head`. Do not run host-side Alembic against `localhost:5433` for routine local runtime work.
 - Before starting services, inspect current state with `docker compose ps` and listening ports. Reuse running containers and existing images.
-- For routine startup or UI inspection, use non-building commands such as `docker compose up -d postgres redis api` and `cd frontend && npm run dev`; do not run `docker compose up --build`, `docker compose build`, `npm install`, or other dependency/image download commands unless required by a missing environment or explicitly approved by the user.
+- For routine startup or UI inspection, use non-building commands such as `docker compose up -d postgres redis api worker` and `cd frontend && npm run dev`; do not run `docker compose up --build`, `docker compose build`, `npm install`, or other dependency/image download commands unless required by a missing environment or explicitly approved by the user.
 - If an image/container/dependency is missing and a build or download would be needed, stop and explain the situation before starting the expensive command.
 - Vite is already configured to proxy `/api` and `/ws` to the Compose API on `127.0.0.1:8010`; prefer that path for browser review.
 

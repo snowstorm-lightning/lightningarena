@@ -268,6 +268,7 @@ class ProblemService:
             input_format=problem.input_format,  # type: ignore[arg-type]
             output_format=problem.output_format,  # type: ignore[arg-type]
             function_signature=self._function_signature(problem),
+            visualization=self._visualization(problem),
             total_submissions=self._total_submissions(problem),
             accepted_submissions=self._accepted_submissions(problem),
             ac_rate=ac_rate,
@@ -289,6 +290,17 @@ class ProblemService:
         if not problem or not problem.is_public:
             return None
         return self.get_problem_by_id(str(problem.id), locale, judge_mode)
+
+    @staticmethod
+    def _visualization(problem: Problem) -> dict[str, Any] | None:
+        raw = getattr(problem, "visualization_json", None)
+        if not raw:
+            return None
+        try:
+            value = json.loads(str(raw))
+        except json.JSONDecodeError:
+            return None
+        return value if isinstance(value, dict) else None
 
     @staticmethod
     def _io_metadata(testcase: TestCase) -> dict[str, Any]:

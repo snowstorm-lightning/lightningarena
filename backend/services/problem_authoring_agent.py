@@ -37,6 +37,7 @@ from backend.schemas.problem_authoring import (
     AuthoredOfficialSolution,
     AuthoredProblemDraft,
     AuthoredTestCase,
+    AuthoredVisualization,
     ProblemAuthoringRequest,
     ProblemDraftUpdate,
     ProblemImportRequest,
@@ -1057,6 +1058,7 @@ class ProblemAuthoringAgentService:
                 official_solution_explanation=authored.official_solution_explanation,
                 official_solutions_json=dump_json(self._solutions(authored)),
                 target_languages_json=dump_json(payload.requested_languages()),
+                visualization_json=dump_json(self._visualization(authored)) if authored.visualization else None,
                 time_complexity=authored.time_complexity,
                 space_complexity=authored.space_complexity,
                 testcases_json=dump_json(testcases),
@@ -1114,6 +1116,7 @@ class ProblemAuthoringAgentService:
             input_format=draft.input_format,
             output_format=draft.output_format,
             function_signature=draft.function_signature,
+            visualization_json=draft.visualization_json,
             source="agent",
             is_public=True,
             created_by=current_user.id,
@@ -1386,6 +1389,8 @@ class ProblemAuthoringAgentService:
             draft.official_solutions_json = dump_json(
                 self._merge_primary_solution_into_solutions(draft)
             )
+        if "visualization" in values:
+            draft.visualization_json = dump_json(self._normalize_visualization(values["visualization"])) if values["visualization"] else None
         if "time_complexity" in values:
             draft.time_complexity = self._nullable_text(values["time_complexity"])
         if "space_complexity" in values:
@@ -1901,6 +1906,16 @@ class ProblemAuthoringAgentService:
             solutions.append(item)
         return solutions
 
+    def _visualization(self, authored: AuthoredProblemDraft) -> dict[str, Any] | None:
+        if not authored.visualization:
+            return None
+        return authored.visualization.model_dump()
+
+    def _normalize_visualization(self, value: Any) -> dict[str, Any]:
+        if isinstance(value, AuthoredVisualization):
+            return value.model_dump()
+        return AuthoredVisualization.model_validate(value).model_dump()
+
     def _effective_structured_import_languages(
         self,
         authored: AuthoredProblemDraft,
@@ -2117,11 +2132,21 @@ class ProblemAuthoringAgentService:
                 )
                 for solution in solutions
             ],
+            visualization=self._visualization_from_record(draft),
             time_complexity=str(draft.time_complexity or ""),
             space_complexity=str(draft.space_complexity or ""),
             public_sample_testcases=public_cases,
             hidden_testcases=hidden_cases,
         )
+
+    def _visualization_from_record(self, draft: ProblemDraft) -> AuthoredVisualization | None:
+        raw = load_json(getattr(draft, "visualization_json", None), None)
+        if not isinstance(raw, dict):
+            return None
+        try:
+            return AuthoredVisualization.model_validate(raw)
+        except ValidationError:
+            return None
 
     def _solutions_from_record(self, draft: ProblemDraft) -> list[dict[str, str]]:
         raw_solutions = load_json(getattr(draft, "official_solutions_json", None), [])

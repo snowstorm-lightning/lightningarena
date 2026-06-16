@@ -1068,6 +1068,7 @@ def _draft_response(db: Session, draft: ProblemDraft) -> ProblemDraftResponse:
         official_solution_code=draft.official_solution_code,
         official_solution_explanation=draft.official_solution_explanation,
         official_solutions=_draft_solutions(draft),
+        visualization=load_json(getattr(draft, "visualization_json", None), None),
         time_complexity=draft.time_complexity,
         space_complexity=draft.space_complexity,
         testcases=load_json(draft.testcases_json, []),

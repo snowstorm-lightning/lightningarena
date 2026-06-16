@@ -36,9 +36,11 @@ frontend tour, operations, and code entry points.
 - **A product frontend, not just forms.** The React UI includes a searchable
   library, card/list layouts, Monaco editing, split result panels, output diffs,
   judge timelines, AI copilot, account settings, shared discussions, a React Flow
-  learning-path graph, interactive algorithm visualizations, and a full admin console.
+  learning-path graph, interactive algorithm visualizations, reusable visual
+  templates for non-demo problems, and a full admin console.
 - **Admin-grade problem operations.** Administrators can generate original
-  drafts, import external problem material, stream Agent traces over SSE,
+  drafts, import external problem material, ask Agents to include solution-matched
+  visualization specs when possible, stream Agent traces over SSE,
   validate official solutions in the sandbox, manage users and permissions, edit
   testcase sets, revalidate drafts, and publish multilingual official solutions.
   Trace, follow-up, and draft-source summaries expose lengths and safe metadata
@@ -71,17 +73,21 @@ frontend tour, operations, and code entry points.
 2. **Problem library** - search, filter by tag/difficulty, see filtered total,
    completed, and current-page counts, switch between visual cards and a dense
    OJ-style list, and jump into recommended practice.
-3. **Coding workbench** - read the statement, step through the visual tab for
-   supported algorithms, code in Monaco, edit public-run inputs, compare official
-   expected output with your output, submit for hidden judging, and watch
-   realtime status. Wrong answers keep the judge feedback, diff view, submission
-   code, and AI follow-up in one place.
+3. **Coding workbench** - read the statement, study the official solution, open
+   a dedicated visualization page from the bottom of the solution, step through
+   problem-specific demos or algorithm-family templates, code in
+   Monaco, edit public-run inputs, compare official expected output with your
+   output, submit for hidden judging, and watch realtime status. Wrong answers
+   keep the judge feedback, diff view, submission code, and AI follow-up in one
+   place.
 4. **AI Copilot** - request progressive hints, failed-submission explanations,
    code review, and contextual chat in the active UI language.
 5. **Training graph** - browse a React Flow learning path with prerequisite,
    advance, combination, and contrast edges; each topic opens a planning drawer
    with mastery stats, prerequisites, next topics, traps, recommended problems,
-   practice filters, and direct links to visualized exercises.
+   practice filters, and direct links to visualized exercises. Agent-authored or
+   imported visualization JSON is preferred over generic templates after a draft
+   is published.
 6. **Admin console** - manage problems, testcase sets, users, permissions, AI
    authoring drafts, import workflows, Agent run traces, official solutions, and
    draft publication from one protected workspace.
@@ -157,26 +163,27 @@ instead of passing secrets through shell history.
 
 ## Local Development
 
-Use this path when you want to run backend and frontend processes directly. Make
-sure PostgreSQL and Redis are available, or keep the Compose services running.
-With the bundled Compose file, host tools reach PostgreSQL on port `5433`; the
-copied `.env` from `.env.example` already sets
-`DATABASE_URL=postgresql://fastoj:fastoj_secret@localhost:5433/fastoj`.
+Local FastOJ runtime is Docker-first. PostgreSQL, Redis, API, Worker, and judge
+runtime should be started and reused through Docker Compose; do not run the API
+or Worker directly on the host for normal local development. Run Alembic against
+the Docker-managed database from inside the API container.
 
-For direct backend judging, build the Docker judge runtime once:
-
-```bash
-docker compose build judge-runtime
-```
-
-Backend:
+Backend/runtime:
 
 ```bash
 cp .env.example .env
-docker compose up -d postgres redis
+docker compose ps
+docker compose up -d postgres redis api worker
+docker compose exec api uv run alembic -c backend/alembic.ini upgrade head
+docker compose ps
+```
+
+Host-side Python commands are still used for checks and tests:
+
+```bash
 uv sync --extra dev
-uv run alembic -c backend/alembic.ini upgrade head
-uv run uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
+uv run ruff check .
+uv run pytest
 ```
 
 Frontend:
@@ -190,11 +197,10 @@ npm run dev
 The Vite dev server can call the same-origin API by default. Set
 `VITE_API_BASE_URL` only when the API runs on a separate origin.
 
-Direct host development uses `DEBUG=true`, so the API may run judge work inline
-when the async worker queue is unavailable. Docker Compose and production set
-`JUDGE_ASYNC=true` with `JUDGE_INLINE_FALLBACK=false`, so a missing Redis/worker
-path returns `503 Judge service unavailable` instead of moving submission load
-into the API process.
+Docker Compose and production set `JUDGE_ASYNC=true` with
+`JUDGE_INLINE_FALLBACK=false`, so a missing Redis/worker path returns
+`503 Judge service unavailable` instead of moving submission load into the API
+process.
 
 The worker also runs each queued judge task in a child process by default. The
 parent process keeps the Redis heartbeat, records an active-task marker, and
@@ -531,11 +537,11 @@ AI_QWEN_MODEL=qwen2.5-coder-7b-instruct-q4_k_m
 Restart the API after changing `.env`:
 
 ```bash
-docker compose up --build -d api
+docker compose up -d api
 ```
 
-If you run the backend directly on the host instead of inside Docker, use
-`http://127.0.0.1:8080/v1` for `AI_BASE_URL` and `AI_QWEN_BASE_URL`.
+When FastOJ runs through Docker Compose, keep host model URLs configured with
+`host.docker.internal` so containers can reach the host service.
 
 Stop foreground `docker compose up` with `Ctrl+C`. Stop the local Qwen service
 with:

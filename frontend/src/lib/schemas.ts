@@ -59,6 +59,7 @@ export const problemDetailSchema = z.object({
   input_format: z.string().nullable().optional(),
   output_format: z.string().nullable().optional(),
   function_signature: z.string().nullable().optional(),
+  visualization: z.record(z.string(), z.unknown()).nullable().optional(),
   total_submissions: z.number(),
   accepted_submissions: z.number(),
   ac_rate: z.number(),

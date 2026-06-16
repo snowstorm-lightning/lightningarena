@@ -259,6 +259,29 @@ def test_problem_detail_returns_null_explanation_for_non_seed_problem():
     assert detail.sample_testcases[0].explanation is None
 
 
+def test_problem_detail_exposes_published_visualization_json():
+    problem = _problem("custom-graph-problem")
+    problem.visualization_json = json.dumps(
+        {
+            "kind": "graph",
+            "title": "Offline DSU Sweep",
+            "steps": [
+                {"title": "Sort", "description": "Sort edges and queries.", "state": {"table": {"limit": "1"}}},
+                {"title": "Union", "description": "Union allowed edges.", "state": {"result": "YES"}},
+            ],
+        }
+    )
+    db = FakeSession(problem, [_testcase(problem.id, 0)])
+    service = ProblemService(db)
+
+    detail = service.get_problem_by_id(str(problem.id), "en")
+
+    assert detail is not None
+    assert detail.visualization is not None
+    assert detail.visualization["title"] == "Offline DSU Sweep"
+    assert detail.visualization["steps"][1]["state"]["result"] == "YES"
+
+
 def test_problem_detail_supports_function_acm_view_in_same_case():
     problem = _problem(mode="both")
     testcases = [_metadata_case(problem.id, 0, "[1,2,3]\n3", "[0, 1]", "[1,2,3]\n3")]

@@ -30,10 +30,11 @@ Docker 沙箱判题、React/Monaco 编程工作台、双语界面、管理后台
   也不会发送给模型服务商。
 - **前端是完整产品界面。** React UI 包含题库搜索、卡片/列表布局、Monaco 编辑器、
   可调结果面板、输出 diff、判题时间线、AI Copilot、账号设置、共享讨论、React Flow
-  学习路径图谱、交互式算法可视化和完整管理后台。
+  学习路径图谱、交互式算法可视化、覆盖非专属 demo 题目的通用模板和完整管理后台。
 - **管理后台覆盖真实内容运营。** 管理员可以生成原创草稿、导入外部题目材料、通过
-  SSE 查看 Agent 执行路径、用沙箱校验官方解法、管理用户和权限、编辑完整用例集、
-  重新校验草稿，并发布多语言官方题解。Agent trace、追问上下文和草稿来源摘要只展示
+  SSE 查看 Agent 执行路径，并尽量让 Agent 生成与官方题解一致的可视化说明；用沙箱校验
+  官方解法、管理用户和权限、编辑完整用例集、重新校验草稿，并发布多语言官方题解。
+  Agent trace、追问上下文和草稿来源摘要只展示
   长度与安全 metadata，不回显导入原文、隐藏用例、token 或解法代码。
 - **AI Provider 可替换。** 后端使用 OpenAI-compatible profile，既能接 DeepSeek
   风格的托管 API，也能接本地 Qwen/llama.cpp `llama-server`。
@@ -59,14 +60,16 @@ Docker 沙箱判题、React/Monaco 编程工作台、双语界面、管理后台
    和管理后台都使用同一套主题系统。
 2. **题库页** - 搜索、标签/难度筛选，展示筛选后的总题目数、已完成数和本页数量，
    并支持卡片/传统 OJ 列表切换与推荐练习入口。
-3. **编程工作台** - 阅读题面、在支持的题目中通过可视化标签逐步观察算法执行、
-   在 Monaco 中写代码、编辑公开运行输入、对比官方期望输出和自己的输出、提交隐藏
-   用例评测，并实时观察状态。错误答案会把判题反馈、diff、历史提交代码和 AI 后续
-   分析放在同一个工作流里。
+3. **编程工作台** - 阅读题面、学习官方题解，并在题解底部进入独立可视化页面观察
+   题目专属 demo 或算法类型模板的执行步骤；在 Monaco 中写代码、编辑公开运行输入、
+   对比官方期望输出和自己的输出、
+   提交隐藏用例评测，并实时观察状态。错误答案会把判题反馈、diff、历史提交代码和
+   AI 后续分析放在同一个工作流里。
 4. **AI Copilot** - 按当前界面语言请求渐进提示、失败解释、代码审查和上下文对话。
 5. **训练图谱** - 使用 React Flow 浏览学习路径，边表达先修、进阶、组合和易混关系；
    每个知识点都有详情抽屉，展示掌握度、先修/下一步、常见陷阱、推荐题、练习筛选
-   和可视化题目入口。
+   和可视化题目入口。草稿发布后，如果 Agent 生成了题解匹配的可视化 JSON，会优先展示
+   这份题目级可视化，否则使用算法族通用模板。
 6. **管理后台** - 在一个受保护工作区中管理题目、用例、用户、权限、AI 出题草稿、
    题目导入、Agent 运行路径、官方解法和草稿发布。
 
@@ -138,26 +141,26 @@ docker compose exec api uv run python -m backend.scripts.create_admin --username
 
 ## 本地开发
 
-如果你想直接跑后端和前端进程，可以使用下面的方式。请先确保 PostgreSQL 和
-Redis 可用，或者保留 Compose 中的基础服务运行。
-使用仓库内 Compose 文件时，宿主机工具通过 `5433` 端口访问 PostgreSQL；
-从 `.env.example` 复制出的 `.env` 已经包含
-`DATABASE_URL=postgresql://fastoj:fastoj_secret@localhost:5433/fastoj`。
+本地 FastOJ runtime 默认走 Docker。PostgreSQL、Redis、API、Worker 和 judge
+runtime 都应该通过 Docker Compose 启动和复用；正常本地开发不要在宿主机直接启动
+API 或 Worker。数据库迁移也从 API 容器内执行，确保连的是 Compose 管理的数据库。
 
-直接在宿主机跑后端判题前，先构建一次 Docker judge runtime：
-
-```bash
-docker compose build judge-runtime
-```
-
-后端：
+后端/runtime：
 
 ```bash
 cp .env.example .env
-docker compose up -d postgres redis
+docker compose ps
+docker compose up -d postgres redis api worker
+docker compose exec api uv run alembic -c backend/alembic.ini upgrade head
+docker compose ps
+```
+
+宿主机侧 Python 命令仅用于检查和测试：
+
+```bash
 uv sync --extra dev
-uv run alembic -c backend/alembic.ini upgrade head
-uv run uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
+uv run ruff check .
+uv run pytest
 ```
 
 前端：
@@ -168,9 +171,8 @@ npm ci
 npm run dev
 ```
 
-直接在宿主机开发时 `.env.example` 使用 `DEBUG=true`，异步队列不可用时 API
-可以 inline 判题，方便调试。Docker Compose 和生产环境使用 `JUDGE_ASYNC=true`
-并关闭 `JUDGE_INLINE_FALLBACK`；Redis 或 Worker 不可用时会返回
+Docker Compose 和生产环境使用 `JUDGE_ASYNC=true` 并关闭
+`JUDGE_INLINE_FALLBACK`；Redis 或 Worker 不可用时会返回
 `503 Judge service unavailable`，不会把提交判题负载转移到 API 进程。
 
 Worker 默认会把每个队列判题任务放进独立 child process。Parent 负责 Redis
@@ -503,11 +505,11 @@ AI_QWEN_MODEL=qwen2.5-coder-7b-instruct-q4_k_m
 修改 `.env` 后重启 API：
 
 ```bash
-docker compose up --build -d api
+docker compose up -d api
 ```
 
-如果后端直接跑在宿主机上，而不是 Docker 容器里，则 `AI_BASE_URL` 和
-`AI_QWEN_BASE_URL` 使用 `http://127.0.0.1:8080/v1`。
+FastOJ 通过 Docker Compose 运行时，访问宿主机模型服务的 URL 继续使用
+`host.docker.internal`，这样容器才能连到宿主服务。
 
 前台运行的 `docker compose up` 可以用 `Ctrl+C` 停止。本地 Qwen 服务可以这样
 停止：

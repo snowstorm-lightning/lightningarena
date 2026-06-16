@@ -3629,6 +3629,28 @@ p {
   padding: 10px;
 }
 
+.solution-visual-cta {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.solution-visual-cta span {
+  color: var(--color-muted);
+  font-weight: 800;
+}
+
+.solution-visual-cta button {
+  min-width: 132px;
+  background: var(--color-accent-surface);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
 .case-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -3794,6 +3816,55 @@ p {
   margin-top: 12px;
 }
 
+.visualizer-page {
+  width: min(1280px, calc(100vw - 20px));
+  min-height: calc(100vh - 58px);
+  margin: 0 auto;
+  padding: 14px 0 22px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+}
+
+.visualizer-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  border: var(--border-subtle);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  padding: 12px 14px;
+}
+
+.visualizer-title-block {
+  min-width: 0;
+}
+
+.visualizer-title-block h1 {
+  font-size: 24px;
+  margin: 0 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.visualizer-shell {
+  min-height: 0;
+  overflow: auto;
+  border: var(--border-subtle);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  padding: 16px;
+}
+
+.visualizer-shell .visual-panel {
+  margin: 0;
+  min-height: 100%;
+}
+
 .visual-flow {
   display: grid;
   gap: 10px;
@@ -3893,7 +3964,7 @@ p {
 }
 
 .visual-cell {
-  width: 48px;
+  width: max-content;
   min-width: 48px;
   height: 48px;
   display: grid;
@@ -3904,6 +3975,8 @@ p {
   background: var(--color-surface);
   color: var(--color-ink-strong);
   font-weight: 800;
+  padding: 0 8px;
+  overflow-wrap: anywhere;
 }
 
 .visual-cell small {
@@ -3986,7 +4059,7 @@ p {
 
 .visual-grid {
   display: grid;
-  grid-template-columns: repeat(var(--visual-cols), 48px);
+  grid-template-columns: repeat(var(--visual-cols), minmax(48px, max-content));
   gap: 8px;
   width: max-content;
 }
@@ -4517,6 +4590,7 @@ p {
   .library-page,
   .library-header,
   .workbench-header,
+  .visualizer-header,
   .workbench-grid,
   .auth-card {
     grid-template-columns: 1fr;
@@ -4592,9 +4666,19 @@ p {
 
 @media (max-width: 680px) {
   .library-page,
-  .workbench-page {
+  .workbench-page,
+  .visualizer-page {
     width: min(100vw - 16px, 1480px);
     padding-top: 10px;
+  }
+
+  .solution-visual-cta {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .solution-visual-cta button {
+    width: 100%;
   }
 
   .authbar input,

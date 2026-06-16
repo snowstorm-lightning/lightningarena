@@ -173,8 +173,8 @@ const TrainingGraph = React.lazy(() =>
   import("./components/TrainingGraph").then(({ TrainingGraph }) => ({ default: TrainingGraph })),
 );
 
-type View = "library" | "workbench" | "graph" | "auth" | "settings" | "admin";
-type DetailTab = "cases" | "visual" | "hint" | "solution" | "judge" | "trail" | "discussion";
+type View = "library" | "workbench" | "graph" | "auth" | "settings" | "admin" | "visualizer";
+type DetailTab = "cases" | "hint" | "solution" | "judge" | "trail" | "discussion";
 type AuthMode = "login" | "register";
 type LibraryLayout = "card" | "list";
 type LibraryFilterState = {
@@ -1544,6 +1544,7 @@ function Workspace({
   initialDetailTab,
   currentUser,
   onBackToLibrary,
+  onOpenVisualizer,
   onRequireAuth,
   authenticated,
 }: {
@@ -1553,6 +1554,7 @@ function Workspace({
   initialDetailTab: DetailTab;
   currentUser: CurrentUser | null;
   onBackToLibrary: () => void;
+  onOpenVisualizer: (id: string) => void;
   onRequireAuth: () => void;
   authenticated: boolean;
 }) {
@@ -2118,6 +2120,7 @@ function Workspace({
                 locale={locale}
                 authenticated={authenticated}
                 currentUser={currentUser}
+                onOpenVisualizer={() => onOpenVisualizer(problemId)}
                 onRequireAuth={onRequireAuth}
               />
             </>
@@ -2266,6 +2269,7 @@ function DetailDock({
   locale,
   authenticated,
   currentUser,
+  onOpenVisualizer,
   onRequireAuth,
 }: {
   detailTab: DetailTab;
@@ -2280,6 +2284,7 @@ function DetailDock({
   locale: Locale;
   authenticated: boolean;
   currentUser: CurrentUser | null;
+  onOpenVisualizer: () => void;
   onRequireAuth: () => void;
 }) {
   const text = getUI(locale);
@@ -2287,7 +2292,6 @@ function DetailDock({
     <section className="detail-dock statement-detail-dock judge-region">
       <div className="tabs" role="tablist" aria-label={localeText(locale, { zh: "题目详情", en: "Problem details" })}>
         <TabButton tab="cases" active={detailTab} onClick={setDetailTab}>{text.publicCases}</TabButton>
-        <TabButton tab="visual" active={detailTab} onClick={setDetailTab}>{text.visual}</TabButton>
         <TabButton tab="hint" active={detailTab} onClick={setDetailTab}>{text.officialHint}</TabButton>
         <TabButton tab="solution" active={detailTab} onClick={setDetailTab}>{text.solution}</TabButton>
         <TabButton tab="judge" active={detailTab} onClick={setDetailTab}>{text.judge}</TabButton>
@@ -2296,13 +2300,8 @@ function DetailDock({
       </div>
       <div className="detail-panel">
         {detailTab === "cases" ? <SampleCases problem={problem} locale={locale} /> : null}
-        {detailTab === "visual" ? (
-          <Suspense fallback={<LazySurface className="visual-panel" label={localeText(locale, { zh: "正在加载可视化...", en: "Loading visualization..." })} />}>
-            <AlgorithmVisualizer problem={problem} locale={locale} />
-          </Suspense>
-        ) : null}
         {detailTab === "hint" ? <ProblemGuidance problem={problem} locale={locale} /> : null}
-        {detailTab === "solution" ? <OfficialSolution solution={solution} locale={locale} /> : null}
+        {detailTab === "solution" ? <OfficialSolution solution={solution} locale={locale} onOpenVisualizer={onOpenVisualizer} /> : null}
         {detailTab === "judge" ? (
           <Suspense fallback={<LazySurface className="timeline" label={localeText(locale, { zh: "正在加载判题记录...", en: "Loading judge timeline..." })} />}>
             <JudgeTimeline events={events} submission={submission} theme={theme} />
@@ -2424,12 +2423,30 @@ function SampleCases({ problem, locale }: { problem?: ProblemDetail; locale: Loc
   );
 }
 
-function OfficialSolution({ solution, locale }: { solution?: { explanation: string; code: string; language: string }; locale: Locale }) {
+export function OfficialSolution({
+  solution,
+  locale,
+  onOpenVisualizer,
+}: {
+  solution?: { explanation: string; code: string; language: string };
+  locale: Locale;
+  onOpenVisualizer: () => void;
+}) {
+  const action = (
+    <footer className="solution-visual-cta">
+      <span>{localeText(locale, { zh: "还是不清楚？", en: "Still unclear?" })}</span>
+      <button type="button" onClick={onOpenVisualizer}>
+        {localeText(locale, { zh: "打开可视化", en: "Open visualization" })}
+      </button>
+    </footer>
+  );
+
   if (!solution) {
     return (
       <article className="prose-panel solution-fallback">
         <h3>{localeText(locale, { zh: "题解思路", en: "Solution approach" })}</h3>
         <p>{getUI(locale).noSolution}</p>
+        {action}
       </article>
     );
   }
@@ -2441,7 +2458,73 @@ function OfficialSolution({ solution, locale }: { solution?: { explanation: stri
           <CodeBlock code={solution.code} language={solution.language} />
         </Suspense>
       ) : null}
+      {action}
     </article>
+  );
+}
+
+function VisualizerPage({
+  problemId,
+  locale,
+  onBackToProblem,
+  onBackToLibrary,
+}: {
+  problemId: string | null;
+  locale: Locale;
+  onBackToProblem: () => void;
+  onBackToLibrary: () => void;
+}) {
+  const text = getUI(locale);
+  const problemQuery = useQuery({
+    queryKey: ["problem", "visualizer", problemId, locale],
+    queryFn: () => api.problem(problemId ?? "", locale),
+    enabled: Boolean(problemId),
+  });
+  const problem = problemQuery.data;
+  const displayProblem = localizedProblem(problem, locale);
+
+  if (!problemId) {
+    return (
+      <main className="empty-workspace">
+        <div>
+          <h1>{text.chooseProblem}</h1>
+          <p className="muted">{text.chooseProblemCopy}</p>
+          <button onClick={onBackToLibrary}>{text.backLibrary}</button>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="visualizer-page">
+      <section className="visualizer-header">
+        <button className="icon-button" title={localeText(locale, { zh: "返回题目", en: "Back to problem" })} onClick={onBackToProblem}><IconGlyph>{"<"}</IconGlyph></button>
+        <div className="visualizer-title-block">
+          <p className="eyebrow">{localeText(locale, { zh: "算法可视化", en: "Algorithm visualization" })}</p>
+          <h1>{displayProblem?.title ?? text.loadingProblem}</h1>
+          <div className="chips">
+            {problem ? <span className={`difficulty ${problem.difficulty.toLowerCase()}`}>{localizeDifficulty(problem.difficulty, locale)}</span> : null}
+            {problem?.tags.map((tag) => <span key={tag}>{localizeTag(tag, locale)}</span>)}
+          </div>
+        </div>
+        <button type="button" onClick={onBackToLibrary}>{text.backLibrary}</button>
+      </section>
+      <section className="visualizer-shell">
+        {problemQuery.isLoading ? (
+          <LazySurface className="visual-panel algorithm-visualizer" label={localeText(locale, { zh: "正在加载可视化...", en: "Loading visualization..." })} />
+        ) : null}
+        {problemQuery.isError ? (
+          <article className="recoverable-error">
+            {localeText(locale, { zh: "加载可视化失败，请稍后重试。", en: "Failed to load visualization. Try again later." })}
+          </article>
+        ) : null}
+        {problem ? (
+          <Suspense fallback={<LazySurface className="visual-panel algorithm-visualizer" label={localeText(locale, { zh: "正在加载可视化...", en: "Loading visualization..." })} />}>
+            <AlgorithmVisualizer problem={problem} locale={locale} />
+          </Suspense>
+        ) : null}
+      </section>
+    </main>
   );
 }
 
@@ -5914,6 +5997,12 @@ export function App() {
     setView("workbench");
   }
 
+  function openVisualizer(id: string) {
+    setSelectedId(id);
+    setWorkbenchInitialTab("solution");
+    setView("visualizer");
+  }
+
   function openAuth(mode: AuthMode) {
     setAuthMode(mode);
     setView("auth");
@@ -5972,6 +6061,7 @@ export function App() {
           initialDetailTab={workbenchInitialTab}
           currentUser={currentUser}
           onBackToLibrary={() => setView("library")}
+          onOpenVisualizer={openVisualizer}
           authenticated={authenticated}
           onRequireAuth={() => {
             clearAuthTokens();
@@ -5990,9 +6080,20 @@ export function App() {
               setView("library");
             }}
             onOpenProblem={openProblem}
-            onOpenVisualProblem={(id) => openProblem(id, "visual")}
+            onOpenVisualProblem={openVisualizer}
           />
         </Suspense>
+      ) : null}
+      {view === "visualizer" ? (
+        <VisualizerPage
+          problemId={selectedId}
+          locale={locale}
+          onBackToProblem={() => {
+            setWorkbenchInitialTab("solution");
+            setView("workbench");
+          }}
+          onBackToLibrary={() => setView("library")}
+        />
       ) : null}
     </div>
   );

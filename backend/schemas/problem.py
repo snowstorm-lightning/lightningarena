@@ -1,4 +1,6 @@
 
+from typing import Any
+
 from pydantic import BaseModel, ConfigDict
 
 
@@ -45,6 +47,7 @@ class ProblemDetail(BaseModel):
     input_format: str | None = None
     output_format: str | None = None
     function_signature: str | None = None
+    visualization: dict[str, Any] | None = None
     total_submissions: int
     accepted_submissions: int
     ac_rate: float

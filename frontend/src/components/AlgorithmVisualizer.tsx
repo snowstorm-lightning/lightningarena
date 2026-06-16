@@ -83,7 +83,7 @@ function DpVisual({ table, activeCell }: { table: Array<Array<number | null>>; a
   );
 }
 
-function StackVisual({ stack }: { stack: NonNullable<AlgorithmVisualStep["stack"]> }) {
+function StackVisual({ locale, stack }: { locale: Locale; stack: NonNullable<AlgorithmVisualStep["stack"]> }) {
   return (
     <div className="visual-stack">
       {stack.length ? stack.map((item) => (
@@ -91,7 +91,7 @@ function StackVisual({ stack }: { stack: NonNullable<AlgorithmVisualStep["stack"
           <span>{item.value}</span>
           <small>i={item.index}</small>
         </div>
-      )) : <span className="muted">empty</span>}
+      )) : <span className="muted">{localeText(locale, { zh: "空", en: "empty" })}</span>}
     </div>
   );
 }
@@ -113,7 +113,7 @@ function StaticVisual({ problem, locale }: { problem?: ProblemDetail; locale: Lo
   );
 }
 
-function StepStage({ step }: { step: AlgorithmVisualStep }) {
+function StepStage({ locale, step }: { locale: Locale; step: AlgorithmVisualStep }) {
   return (
     <div className="visual-stage">
       {step.array ? <LinearVisual values={step.array} pointers={step.pointers} /> : null}
@@ -121,7 +121,7 @@ function StepStage({ step }: { step: AlgorithmVisualStep }) {
       {step.hashRows ? <HashVisual rows={step.hashRows} /> : null}
       {step.grid ? <GridVisual grid={step.grid} /> : null}
       {step.dp ? <DpVisual table={step.dp} activeCell={step.activeCell} /> : null}
-      {step.stack ? <StackVisual stack={step.stack} /> : null}
+      {step.stack ? <StackVisual locale={locale} stack={step.stack} /> : null}
       {step.queue ? (
         <div className="visual-queue">
           {step.queue.map((item) => <span key={item}>{item}</span>)}
@@ -133,7 +133,7 @@ function StepStage({ step }: { step: AlgorithmVisualStep }) {
 }
 
 export function AlgorithmVisualizer({ problem, locale }: { problem?: ProblemDetail; locale: Locale }) {
-  const demo = useMemo(() => getAlgorithmVisualization(problem), [problem?.slug]);
+  const demo = useMemo(() => getAlgorithmVisualization(problem), [problem]);
   const [stepIndex, setStepIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
 
@@ -167,10 +167,11 @@ export function AlgorithmVisualizer({ problem, locale }: { problem?: ProblemDeta
         <strong>{stepIndex + 1}/{demo.steps.length}</strong>
       </div>
       <div className="visual-demo-meta">
+        {demo.templateName ? <span>{localeText(locale, { zh: "模板", en: "Template" })}: {localeText(locale, demo.templateName)}</span> : null}
         <span>{demo.input}</span>
         <span>{localeText(locale, demo.invariant)}</span>
       </div>
-      <StepStage step={step} />
+      <StepStage locale={locale} step={step} />
       <div className="visual-narration" aria-live="polite">
         <strong>{localeText(locale, step.title)}</strong>
         <p>{localeText(locale, step.description)}</p>

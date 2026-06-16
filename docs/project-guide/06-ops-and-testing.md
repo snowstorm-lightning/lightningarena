@@ -4,23 +4,26 @@
 
 ## 本地运行方式
 
-推荐完整体验使用 Docker Compose：
+本地运行默认使用 Docker Compose。PostgreSQL、Redis、API、Worker 和 judge runtime
+都由 Compose 管理；常规启动、UI 复查、数据库迁移和排障都不要在宿主机直接启动
+API/Worker，也不要依赖宿主机 PostgreSQL/Redis。
 
 ```bash
 cp .env.example .env
 docker compose ps
 docker compose up -d postgres redis api worker
+docker compose exec api uv run alembic -c backend/alembic.ini upgrade head
 ```
 
 服务拓扑来自 [docker-compose.yml:1](../../docker-compose.yml#L1)。API 默认通过 Compose 设置 `JUDGE_ASYNC=true`，并连接 Compose 内的 PostgreSQL 和 Redis，看 [docker-compose.yml:46](../../docker-compose.yml#L46)。常规启动、UI 复查和排障优先复用已有容器和镜像；只有首次环境缺镜像、Dockerfile 变更或明确需要重建时，才使用 `docker compose up --build`。
 
-如果只做后端开发，也可以只启动基础服务，再在宿主机跑 FastAPI：
+如果只做后端代码开发，宿主机侧仍然可以运行 lint/test，但 runtime 继续使用 Docker
+容器：
 
 ```bash
-docker compose up -d postgres redis
 uv sync --extra dev
-uv run alembic -c backend/alembic.ini upgrade head
-uv run uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
+uv run ruff check .
+uv run pytest
 ```
 
 前端本地开发：
@@ -63,10 +66,12 @@ npm run dev
 Alembic 配置在 `backend/alembic.ini` 和 `backend/alembic/`。本地开发常用：
 
 ```bash
-uv run alembic -c backend/alembic.ini upgrade head
+docker compose exec api uv run alembic -c backend/alembic.ini upgrade head
 ```
 
-Docker API 启动也有迁移/初始化相关脚本。已有数据库如果没有 `alembic_version`，项目提供了 `backend/scripts/migrate_or_stamp.py` 做安全 stamp。
+这条命令从 API 容器内连接 Compose 网络里的 PostgreSQL，避免宿主机 `.env` 或
+`localhost:5433` 凭据与容器 runtime 不一致。已有数据库如果没有 `alembic_version`，
+项目提供了 `backend/scripts/migrate_or_stamp.py` 做安全 stamp。
 
 导入题目 Agent 增加了 `problem_drafts.source_metadata_json`，迁移是 `20260606_0008_problem_draft_source_metadata.py`。如果本地已有数据库想立即试导入功能，需要先执行上面的 `alembic upgrade head` 并重启 API。
 

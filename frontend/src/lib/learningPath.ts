@@ -1,5 +1,6 @@
 import type { ProblemDetail, ProblemListItem } from "./schemas";
 import type { Locale } from "./i18n";
+import { hasAlgorithmVisualization } from "./algorithmVisualizations";
 
 export type LocalizedString = Partial<Record<Locale, string>> & { zh: string };
 export type LearningTopicLevel = "foundation" | "core" | "advanced";
@@ -343,7 +344,7 @@ export function recommendedTopicProblems<T extends TopicProblem>(problems: T[], 
 export function topicCompletion(problems: ProblemListItem[], topic: LearningTopic) {
   const matches = topicProblems(problems, topic);
   const completed = matches.filter((problem) => problem.is_completed).length;
-  const visual = matches.filter((problem) => topic.visualSlugs.includes(problem.slug)).length;
+  const visual = matches.filter((problem) => hasAlgorithmVisualization(problem)).length;
   return {
     total: matches.length,
     completed,

@@ -164,6 +164,7 @@ export type ProblemDraft = {
   space_complexity?: string | null;
   validation_summary?: Record<string, unknown>;
   validation_report?: Record<string, any>;
+  visualization?: Record<string, unknown> | null;
   source_metadata?: Record<string, unknown>;
   testcases?: Array<Record<string, any>>;
   steps?: AgentStep[];
@@ -227,6 +228,7 @@ export type ProblemDraftUpdatePayload = {
   }>;
   time_complexity?: string | null;
   space_complexity?: string | null;
+  visualization?: Record<string, unknown> | null;
   testcases?: Array<Record<string, unknown>>;
 };
 export type ProblemDraftSolutionGeneratePayload = {

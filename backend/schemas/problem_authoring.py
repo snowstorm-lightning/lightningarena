@@ -183,6 +183,27 @@ class AuthoredOfficialSolution(BaseModel):
         return code if code.strip() else None
 
 
+class AuthoredVisualizationStep(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    description: str = Field(min_length=1, max_length=800)
+    state: dict[str, Any] = Field(default_factory=dict)
+
+
+class AuthoredVisualization(BaseModel):
+    kind: str = Field(min_length=1, max_length=40)
+    title: str = Field(min_length=1, max_length=160)
+    subtitle: str = Field(min_length=1, max_length=300)
+    invariant: str = Field(min_length=1, max_length=500)
+    input: str | None = Field(default=None, max_length=1000)
+    complexity: str | None = Field(default=None, max_length=100)
+    steps: list[AuthoredVisualizationStep] = Field(min_length=2, max_length=8)
+
+    @field_validator("kind")
+    @classmethod
+    def clean_kind(cls, value: str) -> str:
+        return value.strip().lower().replace("_", "-")
+
+
 class AuthoredProblemDraft(BaseModel):
     title: str
     slug_candidate: str
@@ -200,6 +221,7 @@ class AuthoredProblemDraft(BaseModel):
     official_solution_code: str = ""
     official_solution_explanation: str = ""
     official_solutions: list[AuthoredOfficialSolution] = Field(default_factory=list, max_length=7)
+    visualization: AuthoredVisualization | None = None
     time_complexity: str
     space_complexity: str
     public_sample_testcases: list[AuthoredTestCase] = Field(default_factory=list)
@@ -352,6 +374,7 @@ class ProblemDraftUpdate(BaseModel):
     official_solution_code: str | None = None
     official_solution_explanation: str | None = None
     official_solutions: list[AuthoredOfficialSolution] | None = Field(default=None, max_length=7)
+    visualization: AuthoredVisualization | None = None
     time_complexity: str | None = Field(default=None, max_length=50)
     space_complexity: str | None = Field(default=None, max_length=50)
     testcases: list[ProblemDraftTestCaseUpdate] | None = None
@@ -416,6 +439,7 @@ class ProblemDraftResponse(BaseModel):
     official_solution_code: str
     official_solution_explanation: str
     official_solutions: list[AuthoredOfficialSolution] = Field(default_factory=list)
+    visualization: AuthoredVisualization | None = None
     time_complexity: str | None = None
     space_complexity: str | None = None
     testcases: list[dict]

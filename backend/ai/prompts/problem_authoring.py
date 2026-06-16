@@ -12,6 +12,8 @@ Prefer JSON-line inputs with one JSON value per argument line; a single JSON obj
 For ACM mode, provide stdin/stdout testcases and clear input_format/output_format.
 For both mode, provide both function_signature and input_format/output_format. Testcase input should use the function JSON argument format; ACM submissions receive the same input through stdin.
 Always include official solution code, explanation, time complexity, space complexity, and validation notes.
+When possible, include a visualization object that explains the same algorithm as the official solution.
+The visualization must use only public sample data or a small invented toy input; never include hidden testcase content.
 When target_languages contains multiple languages, include one official solution per requested language.
 For both mode, every official solution must be a function-style canonical solution, not a main/stdin program.
 Use ASCII straight quotes inside code. Do not use curly or smart quotes."""
@@ -30,6 +32,8 @@ Prefer JSON-line inputs with one JSON value per argument line; a single JSON obj
 For ACM mode, provide stdin/stdout testcases and clear input_format/output_format.
 For both mode, provide both function_signature and input_format/output_format. Testcase input should use the function JSON argument format; ACM submissions receive the same input through stdin.
 Always include official solution code, explanation, time complexity, space complexity, and validation notes.
+When possible, include a visualization object that explains the same algorithm as the official solution.
+The visualization must use only public sample data or a small invented toy input; never include hidden testcase content.
 When target_languages contains multiple languages, include one official solution per requested language.
 For both mode, every official solution must be a function-style canonical solution, not a main/stdin program.
 Use ASCII straight quotes inside code. Do not use curly or smart quotes."""
@@ -63,6 +67,25 @@ JSON_SCHEMA: dict[str, Any] = {
     "official_solutions": [
         {"language": "python | cpp | java | javascript | typescript | golang | c", "code": "string", "explanation": "string"}
     ],
+    "visualization": {
+        "kind": "hash | pointers | window | binary | grid | dp | stack | tree | graph | backtracking | heap | design | numeric | scan",
+        "title": "short visualization title matching the official solution",
+        "subtitle": "one-sentence visual explanation of the approach",
+        "invariant": "core invariant or state definition",
+        "input": "public sample or small toy input string",
+        "complexity": "time/space complexity string",
+        "steps": [
+            {
+                "title": "short step title",
+                "description": "what changes in this algorithm step",
+                "state": {
+                    "array": ["optional compact values"],
+                    "pointers": ["optional labels"],
+                    "table": "optional compact table or map summary",
+                },
+            }
+        ],
+    },
     "time_complexity": "string",
     "space_complexity": "string",
     "public_sample_testcases": [
@@ -93,6 +116,8 @@ def build_prompt(context: dict[str, Any]) -> str:
             "Every testcase output must be non-empty.",
             "official_solutions must include exactly one solution object for every requested target_languages entry.",
             "official_solution_language/code/explanation should mirror the first official_solutions entry for backward compatibility.",
+            "visualization, when present, must have 2-8 steps and must describe the same algorithm as the official solution explanation.",
+            "visualization must not include hidden testcase content; use public samples or a small invented toy input only.",
             "For function mode, every official solution should define the function represented by function_signature in that language.",
             "For both mode, every official solution should define only the function represented by function_signature; do not generate main methods, stdin readers, or stdout printing.",
             "For function or both mode, testcase input must be either newline-separated JSON values matching the function arguments, a single JSON array matching all arguments, or a single JSON object keyed by argument names.",
@@ -123,6 +148,8 @@ def build_import_prompt(context: dict[str, Any]) -> str:
             "Every testcase output must be non-empty.",
             "official_solutions must include exactly one solution object for every requested target_languages entry.",
             "official_solution_language/code/explanation should mirror the first official_solutions entry for backward compatibility.",
+            "visualization, when present, must have 2-8 steps and must describe the same algorithm as the official solution explanation.",
+            "visualization must not include hidden testcase content; use public samples or a small invented toy input only.",
             "For function mode, every official solution should define the function represented by function_signature in that language.",
             "For both mode, every official solution should define only the function represented by function_signature; do not generate main methods, stdin readers, or stdout printing.",
             "For function or both mode, testcase input must be either newline-separated JSON values matching the function arguments, a single JSON array matching all arguments, or a single JSON object keyed by argument names.",

@@ -635,6 +635,34 @@ def authored_payload(public_count: int = 2, hidden_count: int = 6) -> str:
     )
 
 
+def authored_visualization_payload() -> str:
+    payload = json.loads(authored_payload(public_count=1, hidden_count=0))
+    payload["visualization"] = {
+        "kind": "scan",
+        "title": "Echo stdin scan",
+        "subtitle": "Read the public input and write it unchanged.",
+        "invariant": "The buffered value is always the exact public input read so far.",
+        "input": "7",
+        "complexity": "O(n) time / O(n) space",
+        "steps": [
+            {
+                "title": "Read public sample",
+                "description": "Store the sample input in a buffer.",
+                "state": {
+                    "array": [{"value": "7", "state": "active"}],
+                    "table": {"buffer": "7"},
+                },
+            },
+            {
+                "title": "Write unchanged",
+                "description": "The answer is the same value.",
+                "state": {"result": "7"},
+            },
+        ],
+    }
+    return json.dumps(payload)
+
+
 def authored_threshold_connectivity_payload() -> str:
     return json.dumps(
         {
@@ -892,6 +920,7 @@ def test_import_draft_saves_source_metadata_and_uses_import_prompt():
     assert any("do not copy" in requirement.lower() for requirement in prompt["hard_requirements"])
     assert any("potentially inaccurate" in requirement.lower() for requirement in prompt["hard_requirements"])
     assert any("efficient official solution" in requirement.lower() for requirement in prompt["hard_requirements"])
+    assert any("visualization" in requirement.lower() for requirement in prompt["hard_requirements"])
     assert any("FastOJ" in requirement for requirement in prompt["hard_requirements"])
 
 
@@ -1864,6 +1893,37 @@ def test_create_and_approve_draft_with_multiple_official_solution_languages():
     assert {solution.language for solution in db.data[Solution]} == {"python", "cpp", "java"}
     report = json.loads(draft.validation_report_json)
     assert {result["solution_language"] for result in report["case_results"]} == {"python", "cpp", "java"}
+
+
+def test_create_and_approve_draft_persists_solution_visualization():
+    db = FakeSession()
+    service = ProblemAuthoringAgentService(
+        db,
+        provider=FakeProvider(authored_visualization_payload()),
+        validator=ProblemDraftValidationAdapter(EchoExecutor()),
+    )
+    user = admin_user()
+
+    draft, _run = service.create_draft(request_payload(), user)
+
+    draft_visualization = load_json(draft.visualization_json, {})
+    assert draft_visualization["title"] == "Echo stdin scan"
+    assert draft_visualization["steps"][0]["state"]["table"]["buffer"] == "7"
+
+    response = get_problem_draft(str(draft.id), db, user)
+    assert response.visualization is not None
+    assert response.visualization.title == "Echo stdin scan"
+    assert response.visualization.steps[1].state["result"] == "7"
+
+    approved = service.approve_draft(str(draft.id), user)
+    assert approved.approved_problem_id is not None
+    assert db.data[Problem][0].visualization_json == draft.visualization_json
+
+    published = ProblemService(db).get_problem_by_id(str(approved.approved_problem_id))
+    assert published is not None
+    assert published.visualization is not None
+    assert published.visualization["kind"] == "scan"
+    assert published.visualization["steps"][1]["state"]["result"] == "7"
 
 
 def test_problem_draft_response_preserves_dual_mode_solution_code_variants():
