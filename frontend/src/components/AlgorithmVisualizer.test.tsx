@@ -78,6 +78,12 @@ test("chooses reusable templates for problems without dedicated demos", () => {
       template: "Kadane Current Segment",
     },
     {
+      slug: "find-the-duplicate-number",
+      title: "Find the Duplicate Number",
+      tags: ["Array", "Two Pointers", "Binary Search"],
+      template: "Floyd Cycle Entry Finds the Duplicate",
+    },
+    {
       slug: "course-schedule",
       title: "Course Schedule",
       tags: ["Graph", "Topological Sort", "Breadth-First Search"],
@@ -90,6 +96,30 @@ test("chooses reusable templates for problems without dedicated demos", () => {
     expect(demo?.templateName?.en).toBe(item.template);
     expect(demo?.steps.length).toBeGreaterThanOrEqual(2);
   }
+});
+
+test("renders find duplicate number as Floyd pointer mapping", async () => {
+  const user = userEvent.setup();
+  const problem: ProblemDetail = {
+    ...sortColorsProblem,
+    id: "p-duplicate",
+    title: "Find the Duplicate Number",
+    slug: "find-the-duplicate-number",
+    tags: ["Array", "Two Pointers", "Binary Search"],
+  };
+
+  render(<AlgorithmVisualizer problem={problem} locale="en" />);
+
+  expect(screen.getByText("Find the Duplicate Number: Floyd Cycle Entry Finds the Duplicate")).toBeInTheDocument();
+  expect(screen.getByText("0:1")).toBeInTheDocument();
+  expect(screen.getByText("1:3")).toBeInTheDocument();
+  expect(screen.getByText("edge: i -> nums[i]")).toBeInTheDocument();
+  expect(screen.queryByText("Define the search interval")).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Next" }));
+
+  expect(screen.getByText("slow = fast = nums[0] = 1")).toBeInTheDocument();
+  expect(screen.getByText("Both pointers stand at node 1.")).toBeInTheDocument();
 });
 
 test("renders single-number as step-by-step bit cancellation", async () => {

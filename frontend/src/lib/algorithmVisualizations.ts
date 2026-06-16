@@ -2346,6 +2346,117 @@ function containerWaterCurated(problem: VisualProblem): AlgorithmVisualization {
   );
 }
 
+function findDuplicateCurated(problem: VisualProblem): AlgorithmVisualization {
+  const mappingEdges: VisualGraphEdge[] = [
+    { from: "0", to: "1" },
+    { from: "1", to: "3" },
+    { from: "2", to: "4" },
+    { from: "3", to: "2" },
+    { from: "4", to: "2" },
+  ];
+  return makeCurated(
+    problem,
+    "linked-list-pointers",
+    "graph",
+    text("Floyd 环入口定位重复数", "Floyd Cycle Entry Finds the Duplicate"),
+    text("把每个数组位置看成节点，边从下标 i 指向 nums[i]。重复值就是环入口。", "Treat each array index as a node with an edge i -> nums[i]. The duplicate value is the cycle entry."),
+    text("slow 每次走一步 nums[slow]，fast 每次走两步 nums[nums[fast]]；相遇后从起点同步走到环入口。", "slow moves one edge via nums[slow], fast moves two via nums[nums[fast]]; after meeting, move from the start and meeting point together to the entry."),
+    "O(n) time / O(1) space",
+    [
+      {
+        title: text("先把数组看成指向关系", "View the array as pointers"),
+        description: text("样例 nums=[1,3,4,2,2]。不是在数组下标上二分；每个值表示下一步要跳到哪个下标。", "For nums=[1,3,4,2,2], this is not binary search over indexes; each value tells which index to jump to next."),
+        operation: text("edge: i -> nums[i]", "edge: i -> nums[i]"),
+        decision: text("数值范围是 1..n，所以从 nums[0] 出发一定会进入 1..n 里的某个环。", "Values are in 1..n, so starting from nums[0] must eventually enter a cycle inside 1..n."),
+        delta: text("0->1->3->2->4->2，节点 2 被重复指向。", "0->1->3->2->4->2; node 2 is pointed to more than once."),
+        array: cells(["0:1", "1:3", "2:4", "3:2", "4:2"]),
+        graph: {
+          nodes: [{ id: "0" }, { id: "1", state: "active" }, { id: "2", state: "candidate" }, { id: "3" }, { id: "4" }],
+          edges: mappingEdges,
+        },
+        variables: [{ name: "nums", value: "[1,3,4,2,2]" }, { name: "meaning", value: "index -> value" }],
+      },
+      {
+        title: text("初始化 slow 和 fast", "Initialize slow and fast"),
+        description: text("官方代码从 nums[0] 开始，所以 slow=fast=1。这里的 1 是当前所在节点，也是数组里的一个值。", "The official code starts from nums[0], so slow=fast=1. This 1 is the current node, and it is also a value in the array."),
+        operation: text("slow = fast = nums[0] = 1", "slow = fast = nums[0] = 1"),
+        decision: text("从 0 走一步进入有效值域，之后每次都用 nums[current] 找下一节点。", "Move one step from 0 into the valid value range, then use nums[current] for every next node."),
+        delta: text("两个指针都站在节点 1。", "Both pointers stand at node 1."),
+        array: cells(["0:1", "1:3", "2:4", "3:2", "4:2"], [1]),
+        pointers: [{ index: 1, label: "slow/fast" }],
+        graph: {
+          nodes: [{ id: "0", state: "done" }, { id: "1", state: "active" }, { id: "2" }, { id: "3" }, { id: "4" }],
+          edges: [{ from: "0", to: "1", state: "done" }, ...mappingEdges.slice(1)],
+          frontier: ["slow=1", "fast=1"],
+        },
+        variables: [{ name: "slow", value: "1", changed: true }, { name: "fast", value: "1", changed: true }],
+      },
+      {
+        title: text("第一次移动：一慢两快", "First move: one step and two steps"),
+        description: text("slow 从 1 走到 nums[1]=3；fast 从 1 先到 3，再到 nums[3]=2。", "slow moves from 1 to nums[1]=3; fast moves from 1 to 3, then to nums[3]=2."),
+        operation: text("slow=nums[1]=3; fast=nums[nums[1]]=2", "slow=nums[1]=3; fast=nums[nums[1]]=2"),
+        decision: text("fast 每轮走两条边，用来保证如果有环，迟早会追上 slow。", "fast walks two edges per round, guaranteeing it eventually catches slow inside a cycle."),
+        delta: text("slow=3，fast=2，还未相遇。", "slow=3, fast=2; they have not met yet."),
+        array: cells(["0:1", "1:3", "2:4", "3:2", "4:2"], [2, 3], [1]),
+        pointers: [{ index: 3, label: "slow" }, { index: 2, label: "fast" }],
+        graph: {
+          nodes: [{ id: "0", state: "done" }, { id: "1", state: "done" }, { id: "2", state: "active" }, { id: "3", state: "candidate" }, { id: "4" }],
+          edges: [{ from: "1", to: "3", state: "done" }, { from: "3", to: "2", state: "active" }, { from: "2", to: "4" }, { from: "4", to: "2" }],
+          frontier: ["slow=3", "fast=2"],
+        },
+        variables: [{ name: "slow", value: "3", changed: true }, { name: "fast", value: "2", changed: true }],
+      },
+      {
+        title: text("第二次移动：在环内相遇", "Second move: meet inside the cycle"),
+        description: text("slow 从 3 走到 2；fast 从 2 走到 4 再走到 2。两者在节点 2 相遇。", "slow moves from 3 to 2; fast moves from 2 to 4 and then to 2. They meet at node 2."),
+        operation: text("slow=nums[3]=2; fast=nums[nums[2]]=2", "slow=nums[3]=2; fast=nums[nums[2]]=2"),
+        decision: text("相遇只说明已经进入环，不一定说明这个点就是入口；本例刚好相遇点也是 2。", "Meeting proves we are inside the cycle; the meeting point is not always the entry, though in this sample it is 2."),
+        delta: text("slow == fast == 2，第一阶段结束。", "slow == fast == 2; phase one ends."),
+        array: cells(["0:1", "1:3", "2:4", "3:2", "4:2"], [2], [1, 3, 4]),
+        pointers: [{ index: 2, label: "slow/fast" }],
+        graph: {
+          nodes: [{ id: "0", state: "done" }, { id: "1", state: "done" }, { id: "2", state: "active" }, { id: "3", state: "done" }, { id: "4", state: "done" }],
+          edges: [{ from: "1", to: "3", state: "done" }, { from: "3", to: "2", state: "done" }, { from: "2", to: "4", state: "done" }, { from: "4", to: "2", state: "done" }],
+          frontier: ["meet=2"],
+        },
+        variables: [{ name: "slow", value: "2", changed: true }, { name: "fast", value: "2", changed: true }],
+      },
+      {
+        title: text("重置 slow 到起点", "Reset slow to the start"),
+        description: text("把 slow 放回 nums[0]=1，fast 留在相遇点 2。接下来两个指针都每次走一步。", "Put slow back at nums[0]=1 and leave fast at the meeting point 2. Now both move one step at a time."),
+        operation: text("slow = nums[0]; fast stays at 2", "slow = nums[0]; fast stays at 2"),
+        decision: text("Floyd 定理保证：从起点和相遇点同步走，会在环入口相遇。", "Floyd's theorem guarantees that walking from the start and the meeting point together meets at the cycle entry."),
+        delta: text("slow=1，fast=2。", "slow=1, fast=2."),
+        array: cells(["0:1", "1:3", "2:4", "3:2", "4:2"], [1, 2]),
+        pointers: [{ index: 1, label: "slow" }, { index: 2, label: "fast" }],
+        graph: {
+          nodes: [{ id: "0", state: "done" }, { id: "1", state: "active" }, { id: "2", state: "candidate" }, { id: "3" }, { id: "4" }],
+          edges: mappingEdges,
+          frontier: ["slow=1", "fast=2"],
+        },
+        variables: [{ name: "slow", value: "1", changed: true }, { name: "fast", value: "2" }],
+      },
+      {
+        title: text("同步前进直到入口", "Walk together to the entry"),
+        description: text("第一步 slow 走到 3，fast 走到 4；第二步 slow 走到 2，fast 也走到 2。相遇点就是重复数字。", "First slow moves to 3 and fast to 4; then slow moves to 2 and fast also moves to 2. That meeting point is the duplicate."),
+        operation: text("slow=nums[3]=2; fast=nums[4]=2", "slow=nums[3]=2; fast=nums[4]=2"),
+        decision: text("环入口对应被多个位置指向的值，也就是重复值。", "The cycle entry is the value pointed to from multiple positions, which is the duplicate."),
+        delta: text("返回 2。", "Return 2."),
+        array: cells(["0:1", "1:3", "2:4", "3:2", "4:2"], [2], [1, 3, 4]),
+        pointers: [{ index: 2, label: "slow/fast" }],
+        graph: {
+          nodes: [{ id: "0", state: "done" }, { id: "1", state: "done" }, { id: "2", state: "active" }, { id: "3", state: "done" }, { id: "4", state: "done" }],
+          edges: [{ from: "0", to: "1", state: "done" }, { from: "1", to: "3", state: "done" }, { from: "3", to: "2", state: "done" }, { from: "2", to: "4" }, { from: "4", to: "2", state: "done" }],
+          frontier: ["entry=2"],
+        },
+        variables: [{ name: "duplicate", value: "2", changed: true }],
+        result: "answer = 2",
+      },
+    ],
+    "[1,3,4,2,2]",
+  );
+}
+
 function groupAnagramsCurated(problem: VisualProblem): AlgorithmVisualization {
   return makeCurated(
     problem,
@@ -2812,6 +2923,7 @@ function curatedVisualization(problem: VisualProblem): AlgorithmVisualization | 
   if (problem.slug === "maximum-subarray") return maximumSubarrayCurated(problem);
   if (problem.slug === "climbing-stairs") return climbingStairsCurated(problem);
   if (problem.slug === "container-with-most-water") return containerWaterCurated(problem);
+  if (problem.slug === "find-the-duplicate-number") return findDuplicateCurated(problem);
   if (problem.slug === "group-anagrams") return groupAnagramsCurated(problem);
   if (problem.slug === "merge-intervals") return mergeIntervalsCurated(problem);
   if (problem.slug === "lru-cache") return lruCacheCurated(problem);
