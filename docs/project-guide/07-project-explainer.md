@@ -53,25 +53,25 @@ Production execution is Docker-first. The executor creates a temporary container
 
 There are multiple layers. The judge does not store hidden input, expected output, or actual output in testcase result rows. The submission API filters hidden results for normal users. The AI service builds context only from public testcase results and uses a hidden failure notice instead of hidden data. WebSocket progress for full submissions also avoids exposing hidden case details.
 
-代码锚点：[JudgeTask hidden result write](../../backend/worker/tasks/judge_task.py#L220)、[submission API filter](../../backend/api/submissions/__init__.py#L85)、[AI context](../../backend/ai/service.py#L112)。
+代码锚点：[JudgeTask hidden result write](../../backend/worker/tasks/judge_task.py#L223)、[submission API filter](../../backend/api/submissions/__init__.py#L85)、[AI context](../../backend/ai/service.py#L112)。
 
 ### 4. How does Function mode work?
 
 Function mode is a transformation layer. The user writes a function, but before judging the backend wraps it in a generated stdin/stdout harness based on the problem signature. The harness parses JSON-line input, calls the function, formats the return value, and then the same Docker judge pipeline can execute it like a normal program.
 
-代码锚点：[SubmissionService._prepare_judge_code](../../backend/services/submission_service.py#L132)、[wrap_function_submission](../../backend/services/function_mode.py#L4181)、[frontend starter generation](../../frontend/src/lib/problemModes.ts#L977)。
+代码锚点：[SubmissionService._prepare_judge_code](../../backend/services/submission_service.py#L192)、[wrap_function_submission](../../backend/services/function_mode.py#L4181)、[frontend starter generation](../../frontend/src/lib/problemModes.ts#L977)。
 
 ### 5. What happens if the worker is down?
 
 The API checks for a live worker heartbeat before pushing an async judge task. In debug/development mode, inline fallback can be used for local troubleshooting. In production, inline fallback is disabled, so Redis or worker unavailability returns `503 Judge service unavailable` instead of moving judge load into the FastAPI process. Workers refresh heartbeat in the background while long judge tasks are running. Each task runs in a child process supervised by the worker parent; if the child hangs, the parent terminates it and retries or dead-letters the stream message. If the parent crashes, its heartbeat expires and pending reclaim can move the unacked message to another worker.
 
-代码锚点：[worker heartbeat](../../backend/services/queue_service.py#L44)、[has_live_worker](../../backend/services/queue_service.py#L58)、[worker parent](../../backend/worker/judge_worker.py)、[dispatch policy](../../backend/services/submission_service.py#L142)、[heartbeat gate](../../backend/services/submission_service.py#L182)。
+代码锚点：[worker heartbeat](../../backend/services/queue_service.py#L44)、[has_live_worker](../../backend/services/queue_service.py#L58)、[worker parent](../../backend/worker/judge_worker.py)、[dispatch policy](../../backend/services/submission_service.py#L225)、[heartbeat gate](../../backend/services/submission_service.py#L265)。
 
 ### 6. How does the frontend get real-time status?
 
 After a submission is created, the workbench opens a WebSocket for that submission and also starts polling the submission detail endpoint. WebSocket gives real-time progress; polling guarantees the final state still appears if the socket misses a result event.
 
-代码锚点：[judge action](../../frontend/src/main.tsx#L1715)、[connectStatus](../../frontend/src/main.tsx#L1756)、[makeJudgeSocket](../../frontend/src/lib/api.ts#L876)。
+代码锚点：[judge action](../../frontend/src/main.tsx#L1867)、[connectStatus](../../frontend/src/main.tsx#L1914)、[makeJudgeSocket](../../frontend/src/lib/api.ts#L907)。
 
 ### 7. How did you test it?
 
@@ -83,7 +83,7 @@ The project uses backend unit tests for queue semantics, submission fallback, wo
 
 Admins paste external problem material into a separate import tab, optionally with a source URL and adaptation notes. The backend creates a `problem_import` run, sends the raw material only to the import-specific prompt, asks the model to extract and rewrite the task into the existing `AuthoredProblemDraft` JSON schema, and then reuses the normal validation, repair, persistence, and approval flow. The raw material is stored as admin-only draft source metadata, not in published problem responses.
 
-代码锚点：[import API](../../backend/api/admin_agent.py#L99)、[import request schema](../../backend/schemas/problem_authoring.py#L78)、[import service](../../backend/services/problem_authoring_agent.py#L450)、[import prompt](../../backend/ai/prompts/problem_authoring.py#L19)、[frontend import form](../../frontend/src/main.tsx#L3539)。
+代码锚点：[import API](../../backend/api/admin_agent.py#L129)、[import request schema](../../backend/schemas/problem_authoring.py#L78)、[import service](../../backend/services/problem_authoring_agent.py#L468)、[import prompt](../../backend/ai/prompts/problem_authoring.py#L22)、[frontend import form](../../frontend/src/main.tsx#L3804)。
 
 ## 可强调的项目亮点
 
@@ -93,6 +93,7 @@ Admins paste external problem material into a separate import tab, optionally wi
 - **Mode abstraction**：Function mode 和 ACM mode 共用同一条判题管线。
 - **Learner-friendly workbench**：可折叠题头、可调整左右面板、固定官方提示和动态 AI 提示分工明确，减少练习时的信息噪音。
 - **AI with constraints**：AI 辅助解释、出题和导入，但 prompt 上下文和原始材料可见范围被明确限制。
+- **Agent-generated visual learning**：题解底部进入独立可视化页，发布题目优先使用 Agent 生成的题解匹配 spec，没有 spec 时回退到题目定制和算法族模板。
 - **Extensible i18n**：前端 locale registry 和后端 dynamic locale validator 支持长期扩展，不把语言逻辑写成 `zh/en` 二分。
 - **Deployment-ready shape**：Docker Compose、本地/生产配置、GitHub Actions、部署文档。
 
@@ -110,7 +111,7 @@ The current frontend prioritized product completeness and fast iteration. The st
 
 The extension path is to add locale metadata and fallback labels in the frontend registry, add backend locale metadata and validation in one place, then fill UI copy incrementally through `localeText`/`localeValue` fallback helpers. That avoids scattering binary language checks across components and keeps API validation tied to the supported locale list.
 
-代码锚点：[frontend LOCALE_META](../../frontend/src/lib/i18n.ts#L5)、[backend locale validator](../../backend/core/locales.py#L29)、[App lang sync](../../frontend/src/main.tsx#L5700)。
+代码锚点：[frontend LOCALE_META](../../frontend/src/lib/i18n.ts#L5)、[backend locale validator](../../backend/core/locales.py#L29)、[App lang sync](../../frontend/src/main.tsx#L5991)。
 
 ### 为什么 AI 不直接生成最终答案？
 

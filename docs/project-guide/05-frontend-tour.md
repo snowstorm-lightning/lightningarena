@@ -6,7 +6,7 @@ FastOJ 前端是 React + TypeScript + Vite。它不是多页面路由应用，�
 
 ![前端状态和数据流](assets/frontend-flow.svg)
 
-主入口 `App` 在 [frontend/src/main.tsx:5686](../../frontend/src/main.tsx#L5686)，React root 在文件末尾创建。
+主入口 `App` 在 [frontend/src/main.tsx:5976](../../frontend/src/main.tsx#L5976)，React root 在文件末尾创建。
 
 ## 怎么拆读 `main.tsx`
 
@@ -16,13 +16,15 @@ FastOJ 前端是 React + TypeScript + Vite。它不是多页面路由应用，�
 | --- | --- | --- |
 | 懒加载边界 | [frontend/src/main.tsx:146](../../frontend/src/main.tsx#L146) | 哪些重组件不会进入首屏同步 bundle。 |
 | 题库页 | [frontend/src/main.tsx:619](../../frontend/src/main.tsx#L619) | 搜索、筛选、布局切换、题目选择。 |
-| 工作台 | [frontend/src/main.tsx:1433](../../frontend/src/main.tsx#L1433) | 代码、语言、judge mode、提交状态、AI 状态。 |
-| 提交和状态流 | [frontend/src/main.tsx:1715](../../frontend/src/main.tsx#L1715) | `judge(runOnly)` 和 `connectStatus`。 |
+| 工作台 | [frontend/src/main.tsx:1558](../../frontend/src/main.tsx#L1558) | 代码、语言、judge mode、提交状态、AI 状态。 |
+| 提交和状态流 | [frontend/src/main.tsx:1867](../../frontend/src/main.tsx#L1867) | `judge(runOnly)` 和 `connectStatus`。 |
 | 题目详情 dock | [frontend/src/main.tsx:2141](../../frontend/src/main.tsx#L2141) | 样例、官方提示、题解、讨论和提交轨迹。 |
-| 管理后台工具函数 | [frontend/src/main.tsx:2927](../../frontend/src/main.tsx#L2927) | 管理端文案、Agent 状态、trace sanitize。 |
-| 导入题目表单 | [frontend/src/main.tsx:3539](../../frontend/src/main.tsx#L3539) | 原始材料、来源、模式、语言、模型选择。 |
-| 管理后台页面 | [frontend/src/main.tsx:3622](../../frontend/src/main.tsx#L3622) | 用户、题目、草稿、Agent 会话。 |
-| App 入口 | [frontend/src/main.tsx:5686](../../frontend/src/main.tsx#L5686) | view 切换、认证状态、主题和语言。 |
+| 题解与可视化入口 | [frontend/src/main.tsx:2467](../../frontend/src/main.tsx#L2467) | 题解底部“打开可视化”和独立 visualizer view。 |
+| 管理后台工具函数 | [frontend/src/main.tsx:3156](../../frontend/src/main.tsx#L3156) | 管理端文案、Agent 状态、trace sanitize。 |
+| Agent 会话时间线 | [frontend/src/main.tsx:3449](../../frontend/src/main.tsx#L3449) | run/session/draft/message 时间线、追问和重试。 |
+| 导入题目表单 | [frontend/src/main.tsx:3804](../../frontend/src/main.tsx#L3804) | 原始材料、来源、模式、语言、模型选择。 |
+| 管理后台页面 | [frontend/src/main.tsx:3841](../../frontend/src/main.tsx#L3841) | 用户、题目、草稿、Agent 会话。 |
+| App 入口 | [frontend/src/main.tsx:5976](../../frontend/src/main.tsx#L5976) | view 切换、认证状态、主题和语言。 |
 
 如果只追一次提交，先看 `Workspace`、`judge(runOnly)`、`connectStatus` 和 `frontend/src/lib/api.ts`；其他 UI 区块可以第二遍再看。
 
@@ -36,7 +38,7 @@ FastOJ 前端是 React + TypeScript + Vite。它不是多页面路由应用，�
 - `theme`：浅色或深色。
 - `authenticated` 和 `currentUser`：登录状态和用户资料。
 
-看 [frontend/src/main.tsx:5686](../../frontend/src/main.tsx#L5686)。`document.documentElement.lang` 由 [htmlLangForLocale](../../frontend/src/main.tsx#L5700) 设置，语言偏好会写 localStorage，并且登录后同步到账户。
+看 [frontend/src/main.tsx:5976](../../frontend/src/main.tsx#L5976)。`document.documentElement.lang` 由 [htmlLangForLocale](../../frontend/src/main.tsx#L5991) 设置，语言偏好会写 localStorage，并且登录后同步到账户。
 
 ## 国际化扩展点
 
@@ -50,7 +52,7 @@ FastOJ 前端是 React + TypeScript + Vite。它不是多页面路由应用，�
 
 ## API client
 
-API client 统一在 [frontend/src/lib/api.ts:495](../../frontend/src/lib/api.ts#L495)。它负责：
+API client 统一在 [frontend/src/lib/api.ts:524](../../frontend/src/lib/api.ts#L524)。它负责：
 
 - 拼接 `API_BASE`。
 - 附带 JWT。
@@ -58,7 +60,7 @@ API client 统一在 [frontend/src/lib/api.ts:495](../../frontend/src/lib/api.ts
 - 用 Zod schema 校验重要响应。
 - 提供问题、提交、AI、管理后台等方法。
 
-提交入口和管理员导入入口都在这个 client 中；导入题目调用 [adminCreateProblemImport](../../frontend/src/lib/api.ts#L610)，WebSocket 创建在 [makeJudgeSocket](../../frontend/src/lib/api.ts#L876)。讨论区点赞/取消点赞只返回 `{ liked, like_count }` 这样的轻量结果，前端会把它合并回已有评论树，而不是把响应当作完整评论重新解析。
+提交入口和管理员导入入口都在这个 client 中；原创出题调用 [adminCreateProblemDraft](../../frontend/src/lib/api.ts#L633)，导入题目调用 [adminCreateProblemImport](../../frontend/src/lib/api.ts#L639)，Agent SSE 调用 [streamAdminAgentRun](../../frontend/src/lib/api.ts#L842)，WebSocket 创建在 [makeJudgeSocket](../../frontend/src/lib/api.ts#L907)。讨论区点赞/取消点赞只返回 `{ liked, like_count }` 这样的轻量结果，前端会把它合并回已有评论树，而不是把响应当作完整评论重新解析。
 
 ## 题库页
 
@@ -76,7 +78,7 @@ API client 统一在 [frontend/src/lib/api.ts:495](../../frontend/src/lib/api.ts
 
 ## 工作台是前端最重要的组件
 
-`Workspace` 入口在 [frontend/src/main.tsx:1433](../../frontend/src/main.tsx#L1433)。它承担了刷题体验的核心状态：
+`Workspace` 入口在 [frontend/src/main.tsx:1558](../../frontend/src/main.tsx#L1558)。它承担了刷题体验的核心状态：
 
 - 当前代码。
 - 当前语言。
@@ -96,7 +98,7 @@ API client 统一在 [frontend/src/lib/api.ts:495](../../frontend/src/lib/api.ts
 
 上图下半部分就是工作台的数据流：用户动作进入 `judge(runOnly)`，再经 `api.submit` 到后端；提交创建后，`connectStatus` 同时连接 WebSocket 和 polling fallback，最终更新 JudgeTimeline、RunResultPanel 和 AI panel。
 
-提交动作在 [frontend/src/main.tsx:1715](../../frontend/src/main.tsx#L1715)，状态连接在 [frontend/src/main.tsx:1756](../../frontend/src/main.tsx#L1756)。
+提交动作在 [frontend/src/main.tsx:1867](../../frontend/src/main.tsx#L1867)，状态连接在 [frontend/src/main.tsx:1914](../../frontend/src/main.tsx#L1914)。
 
 ## WebSocket-first + polling fallback
 
@@ -113,14 +115,30 @@ API client 统一在 [frontend/src/lib/api.ts:495](../../frontend/src/lib/api.ts
 
 `RunResultPanel` 展示公开运行输入、官方期望输出、用户实际输出和 diff。它只处理公开 run 的输入输出，不展示隐藏用例内容。自定义用例的删除控件在用例 tab 右上角，hover 或键盘聚焦时出现；重置使用回退箭头图标而不是文字 `R`。组件文件在 [frontend/src/components/RunResultPanel.tsx](../../frontend/src/components/RunResultPanel.tsx)，并通过 lazy component 按需加载。
 
+## 题解可视化
+
+题解不是只展示 Markdown。`OfficialSolution` 在题解底部放一个“打开可视化”入口，代码在
+[frontend/src/main.tsx:2467](../../frontend/src/main.tsx#L2467)。用户进入独立
+`visualizer` view 后，[VisualizerPage](../../frontend/src/main.tsx#L2507) 会重新获取题目详情，并渲染
+[AlgorithmVisualizer](../../frontend/src/components/AlgorithmVisualizer.tsx#L381)。
+
+可视化数据来源由 [getAlgorithmVisualization](../../frontend/src/lib/algorithmVisualizations.ts#L6939) 统一决策：
+
+1. 优先使用正式题目返回的 `visualization`，也就是管理员 Agent 生成并发布的题目级 spec。
+2. 如果没有题目级 spec，再使用 seed 题的题目定制 demo。
+3. 如果仍没有，再按算法族回退到通用模板。
+
+Agent spec 适配入口是 [externalVisualization](../../frontend/src/lib/algorithmVisualizations.ts#L483)。它会把后端
+`state` 转成前端能渲染的数组、指针、窗口、DP 表、图、拓扑、并查集、bit rows、栈、队列和变量面板。
+
 ## AI Copilot Panel
 
 AI 面板组件在 [frontend/src/components/AICopilotPanel.tsx:39](../../frontend/src/components/AICopilotPanel.tsx#L39)，由 `Workspace` 右侧栏渲染。它依赖当前 `submission`，并通过这些函数调用后端：
 
-- explain：[frontend/src/main.tsx:1810](../../frontend/src/main.tsx#L1810)
-- review：[frontend/src/main.tsx:1835](../../frontend/src/main.tsx#L1835)
-- hint：[frontend/src/main.tsx:1853](../../frontend/src/main.tsx#L1853)
-- chat：[frontend/src/main.tsx:1871](../../frontend/src/main.tsx#L1871)
+- explain：[frontend/src/main.tsx:1968](../../frontend/src/main.tsx#L1968)
+- review：[frontend/src/main.tsx:1993](../../frontend/src/main.tsx#L1993)
+- hint：[frontend/src/main.tsx:2011](../../frontend/src/main.tsx#L2011)
+- chat：[frontend/src/main.tsx:2030](../../frontend/src/main.tsx#L2030)
 
 工作台会在新题目、新提交、语言变化时清理旧 AI 状态，避免旧提交的解释出现在新提交上。AI 面板里的“解释”和“审查”是提交结果相关操作：“解释”优先说明最近一次 verdict、错误原因和下一步；“审查”更像代码 review，关注算法、边界和复杂度风险。“轻提示 / 方向提示 / 重提示”收在 `AI 提示` 折叠区里，它们是基于当前题目、语言和代码动态生成的个性化提示，不等同于左侧题目详情里的固定官方提示。
 
@@ -138,14 +156,16 @@ AI 面板组件在 [frontend/src/components/AICopilotPanel.tsx:39](../../fronten
 
 ## AdminPage
 
-管理后台入口在 [frontend/src/main.tsx:3622](../../frontend/src/main.tsx#L3622)。它覆盖：
+管理后台入口在 [frontend/src/main.tsx:3841](../../frontend/src/main.tsx#L3841)。它覆盖：
 
 - 用户与权限管理：账号列表、状态、角色、内容管理员权限和管理员重置密码。密码重置输入有显示/隐藏按钮，错误或成功反馈只显示在密码重置区域，避免全页提示挡住主要内容。
 - 题目基础信息管理。
 - 用例管理。
 - 官方解法管理。
 - AI 原创出题 Agent 草稿、校验、发布。
-- 导入题目 Agent：来源链接、原始材料 textarea、适配要求、模式/语言/模型选择和导入为草稿，表单入口在 [frontend/src/main.tsx:3539](../../frontend/src/main.tsx#L3539)。
+- 导入题目 Agent：来源链接、原始材料 textarea、适配要求、模式/语言/模型选择和导入为草稿，表单入口在 [frontend/src/main.tsx:3804](../../frontend/src/main.tsx#L3804)。
+- Agent 会话工作区：左侧抽屉是出题/导入 session，中间是 run、step、draft 和追问时间线，右侧抽屉是草稿预览、编辑、重校验、生成官方解法和审批。
+- Agent SSE：创建 run 后前端调用 [streamAdminAgentRun](../../frontend/src/lib/api.ts#L842) 合并 `snapshot`、`step`、`draft_ready` 和 `run_status` 事件。
 - 导入草稿来源摘要：导入 chip、来源、原始材料长度、导入说明和管理员可折叠原文预览。
 
 注意：前端是否显示 admin 页面不是安全边界。后端管理接口使用 `require_admin` 做服务端角色检查。
@@ -156,22 +176,27 @@ AI 面板组件在 [frontend/src/components/AICopilotPanel.tsx:39](../../fronten
 
 - `CodeEditor`：进入工作台编辑区时加载，Monaco 使用 ESM editor API、显式 `editor.worker` 和 FastOJ 支持语言贡献。
 - `CodeBlock`：题解代码出现时加载，Shiki 使用 `shiki/core`，按实际语言动态加载 grammar 和 `github-dark` theme。
-- `TrainingGraph`、`JudgeTimeline`、`AICopilotPanel`、`RunResultPanel`、`SubmissionTrail`、`AuthPage`、`SettingsPage`：按 view 或 tab 渲染时加载。
+- `TrainingGraph`、`AlgorithmVisualizer`、`JudgeTimeline`、`AICopilotPanel`、`RunResultPanel`、`SubmissionTrail`、`AuthPage`、`SettingsPage`：按 view 或 tab 渲染时加载。
 
 生产 build 的具体 chunk 大小会随功能变动。当前仍会看到 Vite 大 chunk 警告，主要来自 lazy-loaded Monaco editor API、Shiki 语言包和部分训练图谱资源；判断首屏体验时应结合懒加载边界，而不是只看单个 chunk 的警告。
 
 ## 代码导航
 
-- React App：[frontend/src/main.tsx:5686](../../frontend/src/main.tsx#L5686)
+- React App：[frontend/src/main.tsx:5976](../../frontend/src/main.tsx#L5976)
 - lazy component 声明：[frontend/src/main.tsx:146](../../frontend/src/main.tsx#L146)
 - 题库页：[frontend/src/main.tsx:619](../../frontend/src/main.tsx#L619)
-- 工作台：[frontend/src/main.tsx:1433](../../frontend/src/main.tsx#L1433)
-- 提交动作：[frontend/src/main.tsx:1715](../../frontend/src/main.tsx#L1715)
-- 状态连接：[frontend/src/main.tsx:1756](../../frontend/src/main.tsx#L1756)
+- 工作台：[frontend/src/main.tsx:1558](../../frontend/src/main.tsx#L1558)
+- 提交动作：[frontend/src/main.tsx:1867](../../frontend/src/main.tsx#L1867)
+- 状态连接：[frontend/src/main.tsx:1914](../../frontend/src/main.tsx#L1914)
+- 题解可视化入口：[frontend/src/main.tsx:2467](../../frontend/src/main.tsx#L2467)
+- 独立可视化页：[frontend/src/main.tsx:2507](../../frontend/src/main.tsx#L2507)
+- AlgorithmVisualizer：[frontend/src/components/AlgorithmVisualizer.tsx:381](../../frontend/src/components/AlgorithmVisualizer.tsx#L381)
 - AI 面板：[frontend/src/components/AICopilotPanel.tsx:39](../../frontend/src/components/AICopilotPanel.tsx#L39)
-- AdminPage：[frontend/src/main.tsx:3622](../../frontend/src/main.tsx#L3622)
-- API client：[frontend/src/lib/api.ts:495](../../frontend/src/lib/api.ts#L495)
-- WebSocket 创建：[frontend/src/lib/api.ts:876](../../frontend/src/lib/api.ts#L876)
+- AdminPage：[frontend/src/main.tsx:3841](../../frontend/src/main.tsx#L3841)
+- Agent session timeline：[frontend/src/main.tsx:3449](../../frontend/src/main.tsx#L3449)
+- API client：[frontend/src/lib/api.ts:524](../../frontend/src/lib/api.ts#L524)
+- Agent SSE client：[frontend/src/lib/api.ts:842](../../frontend/src/lib/api.ts#L842)
+- WebSocket 创建：[frontend/src/lib/api.ts:907](../../frontend/src/lib/api.ts#L907)
 - starter 生成：[frontend/src/lib/problemModes.ts:977](../../frontend/src/lib/problemModes.ts#L977)
 - locale registry：[frontend/src/lib/i18n.ts:5](../../frontend/src/lib/i18n.ts#L5)
 - locale fallback helpers：[frontend/src/lib/i18n.ts:53](../../frontend/src/lib/i18n.ts#L53)

@@ -47,7 +47,7 @@ FastAPI 应用入口在 [backend/main.py:39](../../backend/main.py#L39)。路由
 
 ## 前端分层
 
-前端是 Vite + React + TypeScript，`App` 入口在 [frontend/src/main.tsx:5686](../../frontend/src/main.tsx#L5686)，核心刷题工作台在 [frontend/src/main.tsx:1433](../../frontend/src/main.tsx#L1433)。当前项目选择单入口状态组织主要视图，但会用 `React.lazy` 按需加载重组件：
+前端是 Vite + React + TypeScript，`App` 入口在 [frontend/src/main.tsx:5976](../../frontend/src/main.tsx#L5976)，核心刷题工作台在 [frontend/src/main.tsx:1558](../../frontend/src/main.tsx#L1558)。当前项目选择单入口状态组织主要视图，但会用 `React.lazy` 按需加载重组件：
 
 - 题库页：搜索、筛选、卡片/列表布局。
 - 工作台：题面、代码编辑器、公开运行输入、结果面板、判题时间线、AI Copilot。
@@ -57,7 +57,7 @@ FastAPI 应用入口在 [backend/main.py:39](../../backend/main.py#L39)。路由
 
 Monaco editor、Shiki 代码高亮、React Flow 图谱、xterm 判题时间线、AI 面板、运行结果面板、认证页和设置页都不是首屏同步依赖。它们在 [frontend/src/main.tsx:146](../../frontend/src/main.tsx#L146) 附近声明为 lazy component，并由各自页面或 tab 按需加载。
 
-公共 API client 在 [frontend/src/lib/api.ts:495](../../frontend/src/lib/api.ts#L495)，题目模式和 starter code 在 [frontend/src/lib/problemModes.ts:935](../../frontend/src/lib/problemModes.ts#L935)，前端 locale registry、本地化文案和搜索在 [frontend/src/lib/i18n.ts:5](../../frontend/src/lib/i18n.ts#L5)。后端也有对应的 locale registry 和请求校验，见 [backend/core/locales.py:5](../../backend/core/locales.py#L5)。
+公共 API client 在 [frontend/src/lib/api.ts:524](../../frontend/src/lib/api.ts#L524)，题目模式和 starter code 在 [frontend/src/lib/problemModes.ts:935](../../frontend/src/lib/problemModes.ts#L935)，前端 locale registry、本地化文案和搜索在 [frontend/src/lib/i18n.ts:5](../../frontend/src/lib/i18n.ts#L5)。后端也有对应的 locale registry 和请求校验，见 [backend/core/locales.py:5](../../backend/core/locales.py#L5)。
 
 ## Docker Compose 拓扑
 
@@ -100,8 +100,8 @@ Compose 里 API 设置 `JUDGE_ASYNC=true`，表示提交优先进入 Redis 异�
 - 启动 Redis 状态 relay：[backend/main.py:119](../../backend/main.py#L119)
 - 配置入口：[backend/core/config.py:5](../../backend/core/config.py#L5)
 - Compose 服务定义：[docker-compose.yml:1](../../docker-compose.yml#L1)
-- 前端 App 入口：[frontend/src/main.tsx:5686](../../frontend/src/main.tsx#L5686)
-- 前端 API client：[frontend/src/lib/api.ts:495](../../frontend/src/lib/api.ts#L495)
+- 前端 App 入口：[frontend/src/main.tsx:5976](../../frontend/src/main.tsx#L5976)
+- 前端 API client：[frontend/src/lib/api.ts:524](../../frontend/src/lib/api.ts#L524)
 - 前端 locale registry：[frontend/src/lib/i18n.ts:5](../../frontend/src/lib/i18n.ts#L5)
 - 后端 locale registry：[backend/core/locales.py:5](../../backend/core/locales.py#L5)
 

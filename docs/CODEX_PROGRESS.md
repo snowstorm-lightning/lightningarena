@@ -16,6 +16,7 @@
 - [x] Agent visualization prompts now ask for concrete operation, decision, state-delta fields, and at least one renderable state pane; generated specs can use bitRows, topo indegree queues, variables, graph, DSU, DP dependencies, windows, queues, and stacks.
 - [x] Graph visual shortcuts open the selected problem directly on the same visualizer page; ordinary topic practice still routes through the problem library with topic tags applied.
 - [x] Updated README and README.zh-CN to describe the learning-path graph, reusable visualization templates, and Agent-generated visualization specs instead of the old node-click tag-filter behavior.
+- [x] Refreshed `docs/project-guide` with a dedicated Agent and visualization design chapter covering run/session/step tracing, permissions, import rewriting, validation repair, trace redaction, approval, generated visualization specs, frontend rendering priority, and test anchors. Existing project-guide line references for frontend, judge, Agent, and WebSocket entry points were updated to current code locations.
 - [x] Verification passed: `uv run ruff check .`; `uv run pytest` (288 passed); `cd frontend && npm run build` (existing Vite large chunk warnings); `cd frontend && npm test` (14 files / 71 tests). Headless Chromium smoke against the Vite app opened `Single Number` and `Alien Dictionary` through the solution CTA, confirmed bit-row/topological panes rendered, and found no page-level horizontal overflow.
 
 ## 2026-06-15 Logic Audit, Hidden-Case Hardening, And Admin UI Fixes

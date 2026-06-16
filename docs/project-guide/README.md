@@ -11,10 +11,11 @@
 1. 先读 [01-architecture.md](01-architecture.md)：知道 FastOJ 是什么，服务如何部署，FastAPI、PostgreSQL、Redis、Worker、Docker 和 React 如何配合。
 2. 再读 [02-judge-pipeline.md](02-judge-pipeline.md)：这是项目的核心链路，重点理解提交从前端到 Docker 沙箱再回到 WebSocket 的全过程。
 3. 接着读 [03-data-and-problem-modes.md](03-data-and-problem-modes.md)：把表结构、题目模式、测试用例和提交结果串起来。
-4. 然后读 [04-ai-and-safety.md](04-ai-and-safety.md)：讲清楚 AI 如何接入、出题/导入 Agent 如何工作、为什么不会泄露隐藏用例或导入原文。
-5. 再读 [05-frontend-tour.md](05-frontend-tour.md)：理解单页 React 应用、工作台状态、Admin 导入表单、API client、WebSocket 和 polling fallback。
+4. 然后读 [04-ai-and-safety.md](04-ai-and-safety.md)：讲清楚 AI 如何接入、学习者侧 AI 和管理员 Agent 的安全边界。
+5. 再读 [05-frontend-tour.md](05-frontend-tour.md)：理解单页 React 应用、工作台状态、Admin Agent 工作区、API client、WebSocket/SSE 和 polling fallback。
 6. 再读 [06-ops-and-testing.md](06-ops-and-testing.md)：知道如何启动、验证、部署、排障。
-7. 最后读 [07-project-explainer.md](07-project-explainer.md)：把前面的内容整理成一条可以对外讲清楚的项目主线。
+7. 重点读 [08-admin-agent-and-visualization.md](08-admin-agent-and-visualization.md)：系统理解出题/导入 Agent 的设计、运行记录、修复、审批、trace 清洗和题解可视化链路。
+8. 最后读 [07-project-explainer.md](07-project-explainer.md)：把前面的内容整理成一条可以对外讲清楚的项目主线。
 
 ## 半天上手路线
 
@@ -25,7 +26,8 @@
 3. 用 40 分钟读 [03-data-and-problem-modes.md](03-data-and-problem-modes.md)，重点分清 `Problem`、`TestCase`、`Submission`、`TestCaseResult`。
 4. 用 40 分钟读 [05-frontend-tour.md](05-frontend-tour.md)，知道 `main.tsx` 怎么分段看。
 5. 用 30 分钟读 [06-ops-and-testing.md](06-ops-and-testing.md)，把本地启动、最小验收和常见 pending/judging 排障记住。
-6. 最后用 [07-project-explainer.md](07-project-explainer.md) 复述项目，检查自己是否能讲清主链路。
+6. 如果要讲管理后台或 AI 出题，用 45 分钟读 [08-admin-agent-and-visualization.md](08-admin-agent-and-visualization.md)，重点记住 run/session/step、草稿审批和可视化 spec 的边界。
+7. 最后用 [07-project-explainer.md](07-project-explainer.md) 复述项目，检查自己是否能讲清主链路。
 
 ## 文档目录
 
@@ -38,6 +40,7 @@
 | [05-frontend-tour.md](05-frontend-tour.md) | “前端页面、工作台和 Admin 导入表单怎么组织？” |
 | [06-ops-and-testing.md](06-ops-and-testing.md) | “怎么启动、测试、部署和排障？” |
 | [07-project-explainer.md](07-project-explainer.md) | “如何用一条清晰主线讲 FastOJ？” |
+| [08-admin-agent-and-visualization.md](08-admin-agent-and-visualization.md) | “管理员出题/导入 Agent、trace、审批和题解可视化是怎么设计的？” |
 
 ## 总体架构图
 
@@ -77,12 +80,15 @@
 
 - FastAPI 路由注册：[backend/main.py:93](../../backend/main.py#L93)
 - API 启动时开启 Redis 状态 relay：[backend/main.py:119](../../backend/main.py#L119)
-- 提交服务入口：[backend/services/submission_service.py:33](../../backend/services/submission_service.py#L33)
+- 提交服务入口：[backend/services/submission_service.py:43](../../backend/services/submission_service.py#L43)
 - Redis 队列服务：[backend/services/queue_service.py:15](../../backend/services/queue_service.py#L15)
 - Worker 消费任务：[backend/worker/tasks/consumer.py:112](../../backend/worker/tasks/consumer.py#L112)
 - 判题执行核心：[backend/worker/tasks/judge_task.py:127](../../backend/worker/tasks/judge_task.py#L127)
 - Docker 沙箱执行：[backend/sandbox/executor.py:92](../../backend/sandbox/executor.py#L92)
-- 前端工作台入口：[frontend/src/main.tsx:1433](../../frontend/src/main.tsx#L1433)
+- 前端工作台入口：[frontend/src/main.tsx:1558](../../frontend/src/main.tsx#L1558)
+- 管理员 Agent API：[backend/api/admin_agent.py:88](../../backend/api/admin_agent.py#L88)
+- 管理员 Agent Service：[backend/services/problem_authoring_agent.py:430](../../backend/services/problem_authoring_agent.py#L430)
+- 题解可视化入口：[frontend/src/components/AlgorithmVisualizer.tsx:381](../../frontend/src/components/AlgorithmVisualizer.tsx#L381)
 
 ## 阅读建议
 
@@ -105,5 +111,7 @@
 - Function mode 如何把“用户写函数”转换成“沙箱里可执行的 stdin/stdout 程序”。
 - 隐藏用例在 API、WebSocket、AI prompt 中如何被隔离。
 - 导入题目 Agent 如何保存原文、重写题目并只把原文留在管理员草稿元数据里。
+- 管理员 Agent 为什么要保留 run/session/step trace，以及 trace 如何清洗敏感字段。
+- 题解可视化为什么优先使用题目级 Agent spec，再回退到题目定制和通用模板。
 - Worker 不在线时，开发 fallback 和生产 503 边界如何保护 API 服务。
 - 如果继续迭代，你会如何做自动化浏览器验收、队列可观测性、Worker 横向扩展和更彻底的前端页面级拆分。

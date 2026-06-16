@@ -20,6 +20,7 @@ Upgrade the current FastAPI + PostgreSQL + Redis + Docker Worker + static fronte
 - Agent visualization schema now requires present visualization steps to include renderable state and at least two of `operation`, `decision`, and `delta`; prompts request these fields plus richer pane states, including `bitRows` and `topo`, when they make the official solution easier to follow.
 - Graph visual shortcuts call the same visualizer route as the solution CTA. Library/recommendation opens still default to public cases.
 - README and README.zh-CN were updated to describe the learning-path graph, interactive algorithm visualizations, reusable templates, and Agent-generated visualization specs.
+- `docs/project-guide` now has a dedicated Agent and visualization design chapter. It documents permissions, run/session/step tracing, background SSE execution, import rewriting, validation repair, trace redaction, approval, generated visualization spec contracts, frontend rendering priority, and test anchors, with current line references for the relevant backend/frontend entry points.
 - Verification passed: `uv run ruff check .`; `uv run pytest` (288 passed); `cd frontend && npm run build` (existing Vite large chunk warnings); `cd frontend && npm test` (14 files / 76 tests). Earlier headless Chromium smoke against the Vite app opened `Single Number` and `Alien Dictionary` through the solution CTA, confirmed bit-row/topological panes rendered, and found no page-level horizontal overflow.
 
 ## 2026-06-15 Logic Audit, Hidden-Case Hardening, And Admin UI Fixes

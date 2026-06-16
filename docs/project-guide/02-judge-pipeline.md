@@ -12,12 +12,12 @@
 
 第一次读判题链路时，先按下面 6 个入口走一遍，不要先陷进 retry、dead-letter 和 pending reclaim：
 
-1. 前端点击按钮：[frontend/src/main.tsx:1715](../../frontend/src/main.tsx#L1715)。
+1. 前端点击按钮：[frontend/src/main.tsx:1867](../../frontend/src/main.tsx#L1867)。
 2. API route 接收请求：[backend/api/submissions/__init__.py:22](../../backend/api/submissions/__init__.py#L22)。
-3. `SubmissionService` 创建提交并调度任务：[backend/services/submission_service.py:33](../../backend/services/submission_service.py#L33)。
+3. `SubmissionService` 创建提交并调度任务：[backend/services/submission_service.py:43](../../backend/services/submission_service.py#L43)。
 4. `QueueService.push_task` 写入 Redis Stream：[backend/services/queue_service.py:116](../../backend/services/queue_service.py#L116)。
 5. Worker child 执行 `JudgeTask.execute`：[backend/worker/tasks/judge_task.py:127](../../backend/worker/tasks/judge_task.py#L127)。
-6. 前端 `connectStatus` 接收 WebSocket 和 polling 结果：[frontend/src/main.tsx:1756](../../frontend/src/main.tsx#L1756)。
+6. 前端 `connectStatus` 接收 WebSocket 和 polling 结果：[frontend/src/main.tsx:1914](../../frontend/src/main.tsx#L1914)。
 
 第二遍再看 heartbeat、active task marker、retry/dead-letter 和 pending reclaim。它们是可靠性增强，不是理解一次正常提交的前置条件。
 
@@ -41,12 +41,12 @@ API 路由分别在 [backend/api/submissions/run.py:14](../../backend/api/submis
 
 关键代码：
 
-- 创建正式提交：[backend/services/submission_service.py:33](../../backend/services/submission_service.py#L33)
-- 创建公开运行：[backend/services/submission_service.py:85](../../backend/services/submission_service.py#L85)
-- Function mode 包装：[backend/services/submission_service.py:132](../../backend/services/submission_service.py#L132)
-- 队列或 inline 判题选择：[backend/services/submission_service.py:142](../../backend/services/submission_service.py#L142)
+- 创建正式提交：[backend/services/submission_service.py:43](../../backend/services/submission_service.py#L43)
+- 创建公开运行：[backend/services/submission_service.py:97](../../backend/services/submission_service.py#L97)
+- Function mode 包装：[backend/services/submission_service.py:192](../../backend/services/submission_service.py#L192)
+- 队列或 inline 判题选择：[backend/services/submission_service.py:225](../../backend/services/submission_service.py#L225)
 
-`SubmissionService` 里有一个重要生产边界：inline judge 只在 `DEBUG=true` 或显式 `JUDGE_INLINE_FALLBACK=true` 时允许。`DEBUG=false` 时必须走 Redis Worker；如果没有 live worker heartbeat、Redis 不可用，或入队失败，提交 API 返回 `503 Judge service unavailable`，不会让 FastAPI API 进程承担判题负载。提交前 heartbeat 检查入口看 [backend/services/submission_service.py:182](../../backend/services/submission_service.py#L182)，队列或 inline 策略入口看 [backend/services/submission_service.py:142](../../backend/services/submission_service.py#L142)。
+`SubmissionService` 里有一个重要生产边界：inline judge 只在 `DEBUG=true` 或显式 `JUDGE_INLINE_FALLBACK=true` 时允许。`DEBUG=false` 时必须走 Redis Worker；如果没有 live worker heartbeat、Redis 不可用，或入队失败，提交 API 返回 `503 Judge service unavailable`，不会让 FastAPI API 进程承担判题负载。提交前 heartbeat 检查入口看 [backend/services/submission_service.py:265](../../backend/services/submission_service.py#L265)，队列或 inline 策略入口看 [backend/services/submission_service.py:225](../../backend/services/submission_service.py#L225)。
 
 ## QueueService：Redis Streams 核心
 
@@ -157,7 +157,7 @@ Parent 检测到 child 超过 `JUDGE_TASK_HARD_TIMEOUT_SECONDS` 时，会先 `te
 - 发布 progress。
 - 汇总最终 verdict。
 
-隐藏用例保护发生在写结果时：隐藏用例的 `input`、`expected_output`、`actual_output` 都写成 `None`，看 [backend/worker/tasks/judge_task.py:220](../../backend/worker/tasks/judge_task.py#L220)。
+隐藏用例保护发生在写结果时：隐藏用例的 `input`、`expected_output`、`actual_output` 都写成 `None`，看 [backend/worker/tasks/judge_task.py:223](../../backend/worker/tasks/judge_task.py#L223)。
 
 ## SandboxExecutor：Docker-first 执行
 
@@ -176,9 +176,9 @@ Parent 检测到 child 超过 `JUDGE_TASK_HARD_TIMEOUT_SECONDS` 时，会先 `te
 
 ## 前端如何接收结果
 
-工作台提交入口是 [frontend/src/main.tsx:1715](../../frontend/src/main.tsx#L1715)。提交创建成功后调用 [connectStatus](../../frontend/src/main.tsx#L1756)：
+工作台提交入口是 [frontend/src/main.tsx:1867](../../frontend/src/main.tsx#L1867)。提交创建成功后调用 [connectStatus](../../frontend/src/main.tsx#L1914)：
 
-- 优先创建 WebSocket：[frontend/src/lib/api.ts:876](../../frontend/src/lib/api.ts#L876)
+- 优先创建 WebSocket：[frontend/src/lib/api.ts:907](../../frontend/src/lib/api.ts#L907)
 - 同时启动轮询，每 1.6 秒拉取提交详情。
 - WebSocket 收到 result 后停止轮询。
 - 如果 WebSocket 丢事件，轮询看到 finished 会补一个 terminal event。
@@ -203,7 +203,7 @@ Streams 有 consumer group、ack、pending、claim、message id 和 dead-letter 
 
 - Run API：[backend/api/submissions/run.py:14](../../backend/api/submissions/run.py#L14)
 - Submit API：[backend/api/submissions/__init__.py:22](../../backend/api/submissions/__init__.py#L22)
-- 提交服务：[backend/services/submission_service.py:33](../../backend/services/submission_service.py#L33)
+- 提交服务：[backend/services/submission_service.py:43](../../backend/services/submission_service.py#L43)
 - 队列服务：[backend/services/queue_service.py:15](../../backend/services/queue_service.py#L15)
 - 入队：[backend/services/queue_service.py:116](../../backend/services/queue_service.py#L116)
 - 出队：[backend/services/queue_service.py:134](../../backend/services/queue_service.py#L134)
@@ -212,4 +212,4 @@ Streams 有 consumer group、ack、pending、claim、message id 和 dead-letter 
 - Worker 消费：[backend/worker/tasks/consumer.py:112](../../backend/worker/tasks/consumer.py#L112)
 - 判题执行：[backend/worker/tasks/judge_task.py:127](../../backend/worker/tasks/judge_task.py#L127)
 - Docker 沙箱：[backend/sandbox/executor.py:149](../../backend/sandbox/executor.py#L149)
-- 前端提交：[frontend/src/main.tsx:1715](../../frontend/src/main.tsx#L1715)
+- 前端提交：[frontend/src/main.tsx:1867](../../frontend/src/main.tsx#L1867)

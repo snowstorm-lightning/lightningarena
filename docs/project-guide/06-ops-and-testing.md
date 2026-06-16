@@ -153,7 +153,7 @@ docker compose ps
 - Worker 是否能连接 Docker socket。
 - Worker heartbeat 是否存在。相关代码在 [backend/services/queue_service.py:44](../../backend/services/queue_service.py#L44)。
 - Worker active task marker 是否长期不变。可以用 `docker compose exec redis sh -lc 'for key in $(redis-cli --scan --pattern "judge:worker:active-task:*"); do echo "$key"; redis-cli GET "$key"; done'` 查看，里面有 `submission_id`、`message_id`、`last_progress_at` 和 `deadline_at`。
-- 生产环境如果没有 heartbeat 会返回 `503 Judge service unavailable`；只有 `DEBUG=true` 或 `JUDGE_INLINE_FALLBACK=true` 才允许 inline fallback。相关代码在 [backend/services/submission_service.py:182](../../backend/services/submission_service.py#L182) 和 [backend/services/submission_service.py:142](../../backend/services/submission_service.py#L142)。
+- 生产环境如果没有 heartbeat 会返回 `503 Judge service unavailable`；只有 `DEBUG=true` 或 `JUDGE_INLINE_FALLBACK=true` 才允许 inline fallback。相关代码在 [backend/services/submission_service.py:265](../../backend/services/submission_service.py#L265) 和 [backend/services/submission_service.py:225](../../backend/services/submission_service.py#L225)。
 
 ### 提交一直 judging
 
@@ -172,7 +172,7 @@ docker compose ps
 
 - API startup 是否创建 relay task：[backend/main.py:119](../../backend/main.py#L119)
 - relay 是否订阅状态 channel：[backend/api/websocket/status_relay.py:13](../../backend/api/websocket/status_relay.py#L13)
-- 前端是否调用 `makeJudgeSocket`：[frontend/src/lib/api.ts:876](../../frontend/src/lib/api.ts#L876)
+- 前端是否调用 `makeJudgeSocket`：[frontend/src/lib/api.ts:907](../../frontend/src/lib/api.ts#L907)
 
 ### Docker judge 不可用
 
@@ -212,7 +212,7 @@ Docker 执行入口在 [backend/sandbox/executor.py:92](../../backend/sandbox/ex
 - API health：[backend/main.py:106](../../backend/main.py#L106)
 - API startup tasks：[backend/main.py:112](../../backend/main.py#L112)
 - Queue heartbeat：[backend/services/queue_service.py:44](../../backend/services/queue_service.py#L44)
-- Inline fallback：[backend/services/submission_service.py:142](../../backend/services/submission_service.py#L142)
+- Inline fallback：[backend/services/submission_service.py:225](../../backend/services/submission_service.py#L225)
 - Docker sandbox：[backend/sandbox/executor.py:92](../../backend/sandbox/executor.py#L92)
 - Seed 官方题解：[backend/scripts/seed_official_solutions.py](../../backend/scripts/seed_official_solutions.py)
 - Seed 用例增强：[backend/scripts/seed_testcase_augmentation.py](../../backend/scripts/seed_testcase_augmentation.py)

@@ -53,7 +53,7 @@ ACM mode 是传统 OJ 模式：
 4. 沙箱直接执行用户程序。
 5. JudgeTask 比较 stdout 和 testcase.output。
 
-前端 ACM starter 在 [frontend/src/lib/problemModes.ts:173](../../frontend/src/lib/problemModes.ts#L173)。后端不需要额外包装，`SubmissionService._prepare_judge_code` 会直接返回用户代码，看 [backend/services/submission_service.py:132](../../backend/services/submission_service.py#L132)。
+前端 ACM starter 在 [frontend/src/lib/problemModes.ts:173](../../frontend/src/lib/problemModes.ts#L173)。后端不需要额外包装，`SubmissionService._prepare_judge_code` 会直接返回用户代码，看 [backend/services/submission_service.py:192](../../backend/services/submission_service.py#L192)。
 
 ## Function mode
 
@@ -144,7 +144,7 @@ ACM mode 则由题目的 `input_format` 和 `output_format` 约定，用户程�
 
 隐藏用例可以保存在数据库中，管理员可以管理，但普通提交详情不能返回隐藏输入、期望输出或实际输出。
 
-JudgeTask 写 `TestCaseResult` 时对隐藏用例做了空值处理：[backend/worker/tasks/judge_task.py:220](../../backend/worker/tasks/judge_task.py#L220)。
+JudgeTask 写 `TestCaseResult` 时对隐藏用例做了空值处理：[backend/worker/tasks/judge_task.py:223](../../backend/worker/tasks/judge_task.py#L223)。
 
 普通用户获取提交详情时还会过滤隐藏结果：[backend/api/submissions/__init__.py:85](../../backend/api/submissions/__init__.py#L85)。
 
@@ -160,7 +160,7 @@ JudgeTask 写 `TestCaseResult` 时对隐藏用例做了空值处理：[backend/w
 - Function mode 包装入口：[backend/services/function_mode.py:4181](../../backend/services/function_mode.py#L4181)
 - 前端题目模式判断：[frontend/src/lib/problemModes.ts:935](../../frontend/src/lib/problemModes.ts#L935)
 - 前端 starter 生成：[frontend/src/lib/problemModes.ts:977](../../frontend/src/lib/problemModes.ts#L977)
-- 隐藏结果写入保护：[backend/worker/tasks/judge_task.py:220](../../backend/worker/tasks/judge_task.py#L220)
+- 隐藏结果写入保护：[backend/worker/tasks/judge_task.py:223](../../backend/worker/tasks/judge_task.py#L223)
 
 ## 讲解口径
 

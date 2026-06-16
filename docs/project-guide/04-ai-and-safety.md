@@ -65,20 +65,27 @@ chat 的 rules 在 [backend/ai/service.py:62](../../backend/ai/service.py#L62)�
 - **官方提示**：题目作者写好的固定内容，显示在工作台左侧题目详情中，类似 LeetCode 的 hint。它来自题目数据，不调用 AI，也不依赖用户当前代码。
 - **AI 提示**：学习者在右侧 AI 判题助手里主动请求的动态内容。它会结合当前题目、语言和代码，但仍然不能看到隐藏用例。
 
-## 出题 Agent 流程
+## 出题/导入 Agent 流程
 
-管理员出题 Agent 是一个“生成/导入、校验、修复、入库”的闭环：
+管理员 Agent 是一个“生成/导入、校验、修复、入库、审批”的闭环。详细设计见
+[08-admin-agent-and-visualization.md](08-admin-agent-and-visualization.md)，这里先从安全边界理解：
 
 ![管理员出题 Agent 流程](assets/agent-flow.svg)
 
 关键代码：
 
-- 最大修复次数配置读取：[backend/services/problem_authoring_agent.py:77](../../backend/services/problem_authoring_agent.py#L77)
-- 草稿校验器：[backend/services/problem_authoring_agent.py:128](../../backend/services/problem_authoring_agent.py#L128)
-- 创建草稿流程：[backend/services/problem_authoring_agent.py:423](../../backend/services/problem_authoring_agent.py#L423)
-- 导入草稿流程：[backend/services/problem_authoring_agent.py:450](../../backend/services/problem_authoring_agent.py#L450)
-- 导入专用 prompt：[backend/ai/prompts/problem_authoring.py:19](../../backend/ai/prompts/problem_authoring.py#L19)
-- 批准草稿发布正式题目：[backend/services/problem_authoring_agent.py:1681](../../backend/services/problem_authoring_agent.py#L1681)
+- 最大修复次数配置读取：[backend/services/problem_authoring_agent.py:91](../../backend/services/problem_authoring_agent.py#L91)
+- 草稿校验器：[backend/services/problem_authoring_agent.py:142](../../backend/services/problem_authoring_agent.py#L142)
+- 创建草稿流程：[backend/services/problem_authoring_agent.py:441](../../backend/services/problem_authoring_agent.py#L441)
+- 导入草稿流程：[backend/services/problem_authoring_agent.py:468](../../backend/services/problem_authoring_agent.py#L468)
+- 统一模型生成、校验、修复和持久化流程：[backend/services/problem_authoring_agent.py:899](../../backend/services/problem_authoring_agent.py#L899)
+- 导入专用 prompt：[backend/ai/prompts/problem_authoring.py:22](../../backend/ai/prompts/problem_authoring.py#L22)
+- 批准草稿发布正式题目：[backend/services/problem_authoring_agent.py:1097](../../backend/services/problem_authoring_agent.py#L1097)
+- 题解可视化 schema：[backend/schemas/problem_authoring.py:186](../../backend/schemas/problem_authoring.py#L186)
+
+Agent 的输出先进入 `ProblemDraft`，不会直接变成正式题。草稿通过 validation 后仍需要管理员审批；
+审批时才创建正式 `Problem`、`TestCase` 和 `Solution`，并把草稿中的 `visualization_json` 复制到正式题目。
+导入原文和 source metadata 不会复制到正式 `Problem`。
 
 ## 导入题目 Agent 的边界
 
@@ -88,10 +95,22 @@ chat 的 rules 在 [backend/ai/service.py:62](../../backend/ai/service.py#L62)�
 - 导入的代码只能作为思路参考，官方解法要按 FastOJ 当前语言和模式重新整理。
 - 函数模式、ACM 模式和双模式仍要符合当前平台的输入输出合同。
 - ACM 原文如果已经有规范样例和 Python 官方代码，服务会先尝试通用结构化预解析和沙箱预检；预检结果只进入 Agent trace 和模型上下文，最终题面、样例解释和官方题解仍由模型重写。
-- 原始材料保存到 `ProblemDraft.source_metadata_json`，只在管理员草稿 UI/API 中展示。
+- 原始材料保存到 `ProblemDraft.source_metadata_json`，只在管理员草稿体系内用于追溯。
+- 管理员 run/session 响应也不会回显完整 `raw_material`，只展示长度摘要。
 - 普通题面接口、普通用户页面和学习者侧 AI 上下文不返回 `raw_material`。
 
-入口包括 [ProblemImportRequest](../../backend/schemas/problem_authoring.py#L78)、[POST /api/v1/admin/agent/problem-imports](../../backend/api/admin_agent.py#L99) 和 [build_import_prompt](../../backend/ai/prompts/problem_authoring.py#L105)。
+入口包括 [ProblemImportRequest](../../backend/schemas/problem_authoring.py#L78)、[POST /api/v1/admin/agent/problem-imports](../../backend/api/admin_agent.py#L129) 和 [build_import_prompt](../../backend/ai/prompts/problem_authoring.py#L165)。
+
+## Agent trace 和追问上下文
+
+Agent run/step trace 是管理员排障工具，但不能当作原始 prompt 日志使用。API 返回 trace 前会清洗：
+
+- `raw_material` 只保留长度。
+- `prompt`、`code`、`official_solution_code`、`official_solutions`、`testcases`、`hidden_testcases`、`case_results` 等字段会被 redacted。
+- `validation` 会压缩成摘要。
+- 嵌套对象和长文本会截断。
+
+清洗入口是 [backend/api/admin_agent.py:957](../../backend/api/admin_agent.py#L957)。对 Agent run 追问时，service 也会用安全上下文，不会把原始导入材料、隐藏用例或完整代码再次发给模型，入口在 [backend/services/problem_authoring_agent.py:2401](../../backend/services/problem_authoring_agent.py#L2401)。
 
 ## Agent 修复为什么安全
 
@@ -102,11 +121,24 @@ chat 的 rules 在 [backend/ai/service.py:62](../../backend/ai/service.py#L62)�
 - 只保留公开样例内容。
 - 对隐藏用例只给数量和聚合 case summary。
 
-入口：[backend/services/problem_authoring_agent.py:2868](../../backend/services/problem_authoring_agent.py#L2868)。
+入口：[backend/services/problem_authoring_agent.py:2308](../../backend/services/problem_authoring_agent.py#L2308)。
+
+## Agent 可视化的安全边界
+
+出题和导入 prompt 会要求模型在非平凡题目中尽量返回 `visualization`，但可视化也受安全边界约束：
+
+- 可视化必须解释同一个官方解法。
+- `steps` 必须有可渲染 `state`，并且至少包含 `operation`、`decision`、`delta` 中的两个字段。
+- 输入只能用公开样例或很小的自造 toy input。
+- 隐藏用例内容不能进入 `visualization.input`、`state` 或步骤说明。
+
+服务端 schema 约束在 [AuthoredVisualizationStep](../../backend/schemas/problem_authoring.py#L186) 和
+[AuthoredVisualization](../../backend/schemas/problem_authoring.py#L204)。发布后普通题目详情只返回正式题目的
+`visualization_json`，读取入口是 [ProblemService._visualization](../../backend/services/problem_service.py#L295)。
 
 ## 隐藏用例的三道防线
 
-1. **判题写库时隐藏内容不写到结果表**：见 [backend/worker/tasks/judge_task.py:220](../../backend/worker/tasks/judge_task.py#L220)。
+1. **判题写库时隐藏内容不写到结果表**：见 [backend/worker/tasks/judge_task.py:223](../../backend/worker/tasks/judge_task.py#L223)。
 2. **普通提交详情过滤隐藏结果**：见 [backend/api/submissions/__init__.py:85](../../backend/api/submissions/__init__.py#L85)。
 3. **AI 上下文只加入公开 result**：见 [backend/ai/service.py:112](../../backend/ai/service.py#L112)。
 
@@ -138,7 +170,9 @@ AI 不知道隐藏输入输出，只知道有隐藏用例失败。它可以基�
 - 提交安全上下文：[backend/ai/service.py:112](../../backend/ai/service.py#L112)
 - 隐藏失败摘要：[backend/ai/service.py:132](../../backend/ai/service.py#L132)
 - secret redaction：[backend/ai/service.py:287](../../backend/ai/service.py#L287)
-- 出题 Agent：[backend/services/problem_authoring_agent.py:423](../../backend/services/problem_authoring_agent.py#L423)
-- 导入题目 Agent：[backend/services/problem_authoring_agent.py:450](../../backend/services/problem_authoring_agent.py#L450)
-- Agent 修复上下文：[backend/services/problem_authoring_agent.py:2868](../../backend/services/problem_authoring_agent.py#L2868)
+- 出题 Agent：[backend/services/problem_authoring_agent.py:441](../../backend/services/problem_authoring_agent.py#L441)
+- 导入题目 Agent：[backend/services/problem_authoring_agent.py:468](../../backend/services/problem_authoring_agent.py#L468)
+- 统一 Agent 生成流程：[backend/services/problem_authoring_agent.py:899](../../backend/services/problem_authoring_agent.py#L899)
+- Agent 修复上下文：[backend/services/problem_authoring_agent.py:2308](../../backend/services/problem_authoring_agent.py#L2308)
 - Admin Agent API：[backend/api/admin_agent.py:57](../../backend/api/admin_agent.py#L57)
+- Agent 详细设计：[docs/project-guide/08-admin-agent-and-visualization.md](08-admin-agent-and-visualization.md)
