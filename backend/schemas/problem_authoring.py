@@ -186,6 +186,9 @@ class AuthoredOfficialSolution(BaseModel):
 class AuthoredVisualizationStep(BaseModel):
     title: str = Field(min_length=1, max_length=120)
     description: str = Field(min_length=1, max_length=800)
+    operation: str | None = Field(default=None, max_length=240)
+    decision: str | None = Field(default=None, max_length=300)
+    delta: str | None = Field(default=None, max_length=300)
     state: dict[str, Any] = Field(default_factory=dict)
 
 

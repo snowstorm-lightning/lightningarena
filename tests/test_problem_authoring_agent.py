@@ -648,6 +648,9 @@ def authored_visualization_payload() -> str:
             {
                 "title": "Read public sample",
                 "description": "Store the sample input in a buffer.",
+                "operation": "buffer = stdin.read()",
+                "decision": "The public sample is the only value needed for this toy visualization.",
+                "delta": "buffer now contains 7",
                 "state": {
                     "array": [{"value": "7", "state": "active"}],
                     "table": {"buffer": "7"},
@@ -1908,11 +1911,13 @@ def test_create_and_approve_draft_persists_solution_visualization():
 
     draft_visualization = load_json(draft.visualization_json, {})
     assert draft_visualization["title"] == "Echo stdin scan"
+    assert draft_visualization["steps"][0]["operation"] == "buffer = stdin.read()"
     assert draft_visualization["steps"][0]["state"]["table"]["buffer"] == "7"
 
     response = get_problem_draft(str(draft.id), db, user)
     assert response.visualization is not None
     assert response.visualization.title == "Echo stdin scan"
+    assert response.visualization.steps[0].delta == "buffer now contains 7"
     assert response.visualization.steps[1].state["result"] == "7"
 
     approved = service.approve_draft(str(draft.id), user)
@@ -1923,6 +1928,7 @@ def test_create_and_approve_draft_persists_solution_visualization():
     assert published is not None
     assert published.visualization is not None
     assert published.visualization["kind"] == "scan"
+    assert published.visualization["steps"][0]["decision"].startswith("The public sample")
     assert published.visualization["steps"][1]["state"]["result"] == "7"
 
 

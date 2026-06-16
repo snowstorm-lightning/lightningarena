@@ -51,7 +51,7 @@ test("chooses reusable templates for problems without dedicated demos", () => {
       slug: "kth-largest-element-in-an-array",
       title: "Kth Largest Element in an Array",
       tags: ["Array", "Heap"],
-      template: "Priority-queue Candidates",
+      template: "Fixed-size Min Heap",
     },
     {
       slug: "maximum-depth-of-binary-tree",
@@ -63,13 +63,19 @@ test("chooses reusable templates for problems without dedicated demos", () => {
       slug: "lru-cache",
       title: "LRU Cache",
       tags: ["Design", "Hash Table", "Linked List"],
-      template: "Data-structure Coordination",
+      template: "LRU Map + Doubly Linked List",
     },
     {
       slug: "threshold-connectivity-review",
       title: "Threshold Connectivity Review",
       tags: ["Graph", "Offline", "DSU"],
-      template: "Graph or Grid Search",
+      template: "Offline DSU Threshold Sweep",
+    },
+    {
+      slug: "maximum-subarray",
+      title: "Maximum Subarray",
+      tags: ["Array", "Dynamic Programming"],
+      template: "Kadane Current Segment",
     },
   ];
 
@@ -132,4 +138,87 @@ test("renders solution-generated visualization for a new imported problem", asyn
 
   expect(screen.getByText("Union allowed edges")).toBeInTheDocument();
   expect(screen.getByText("not connected")).toBeInTheDocument();
+});
+
+test("renders problem-specific operation, decision, and delta guidance", async () => {
+  const user = userEvent.setup();
+  const problem: ProblemDetail = {
+    ...sortColorsProblem,
+    id: "p-lru",
+    title: "LRU Cache",
+    slug: "lru-cache",
+    tags: ["Design", "Hash Table", "Linked List"],
+  };
+
+  render(<AlgorithmVisualizer problem={problem} locale="en" />);
+
+  expect(screen.getByText("Problem-specific")).toBeInTheDocument();
+  expect(screen.getByText("LRU Cache: LRU Map + Doubly Linked List")).toBeInTheDocument();
+  expect(screen.getByText("map[1]=node; insert front")).toBeInTheDocument();
+  expect(screen.getByText("Capacity is not full, so no eviction is needed.")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Next" }));
+
+  expect(screen.getByText("get(1) refreshes recency")).toBeInTheDocument();
+  expect(screen.getByText("remove(1); insert front")).toBeInTheDocument();
+  expect(screen.getByText("return 1")).toBeInTheDocument();
+});
+
+test("renders generated graph and dsu panes from imported visualization specs", async () => {
+  const user = userEvent.setup();
+  const problem: ProblemDetail = {
+    ...sortColorsProblem,
+    id: "p-dsu",
+    title: "Connectivity Review",
+    slug: "connectivity-review",
+    tags: ["Graph", "DSU"],
+    visualization: {
+      kind: "graph",
+      title: "Union Find Walkthrough",
+      subtitle: "Union edges before answering the query.",
+      invariant: "Parent roots encode current components.",
+      input: "n=3, edge=(1,2), query=(1,3)",
+      complexity: "O(alpha(n)) per union/find",
+      steps: [
+        {
+          title: "Union one edge",
+          description: "Join 1 and 2.",
+          operation: "union(1, 2)",
+          decision: "The edge is allowed by the current query.",
+          delta: "parent[2] = 1",
+          state: {
+            graph: {
+              nodes: [{ id: "1", state: "done" }, { id: "2", state: "done" }, { id: "3", state: "muted" }],
+              edges: [{ from: "1", to: "2", label: "allowed", state: "done" }],
+              frontier: ["1-2"],
+            },
+            dsu: [{ node: "1", parent: "1" }, { node: "2", parent: "1", state: "done" }, { node: "3", parent: "3" }],
+          },
+        },
+        {
+          title: "Compare roots",
+          description: "1 and 3 are still disconnected.",
+          operation: "find(1) == find(3)",
+          decision: "Roots differ.",
+          delta: "answer=false",
+          state: {
+            dsu: [{ node: "1", parent: "1", state: "active" }, { node: "3", parent: "3", state: "active" }],
+            result: "false",
+          },
+        },
+      ],
+    },
+  };
+
+  render(<AlgorithmVisualizer problem={problem} locale="en" />);
+
+  expect(screen.getByText("Solution-matched")).toBeInTheDocument();
+  expect(screen.getByText("union(1, 2)")).toBeInTheDocument();
+  expect(screen.getByText("parent[2] = 1")).toBeInTheDocument();
+  expect(screen.getByText("1 -> 2 (allowed)")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Next" }));
+
+  expect(screen.getByText("find(1) == find(3)")).toBeInTheDocument();
+  expect(screen.getByText("false")).toBeInTheDocument();
 });

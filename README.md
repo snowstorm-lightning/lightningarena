@@ -36,11 +36,13 @@ frontend tour, operations, and code entry points.
 - **A product frontend, not just forms.** The React UI includes a searchable
   library, card/list layouts, Monaco editing, split result panels, output diffs,
   judge timelines, AI copilot, account settings, shared discussions, a React Flow
-  learning-path graph, interactive algorithm visualizations, reusable visual
-  templates for non-demo problems, and a full admin console.
+  learning-path graph, interactive algorithm visualizations, problem/approach
+  specific visual templates for key patterns, reusable fallback templates for
+  non-demo problems, and a full admin console.
 - **Admin-grade problem operations.** Administrators can generate original
   drafts, import external problem material, ask Agents to include solution-matched
-  visualization specs when possible, stream Agent traces over SSE,
+  visualization specs with concrete operations, decisions, and state deltas when
+  possible, stream Agent traces over SSE,
   validate official solutions in the sandbox, manage users and permissions, edit
   testcase sets, revalidate drafts, and publish multilingual official solutions.
   Trace, follow-up, and draft-source summaries expose lengths and safe metadata
@@ -75,7 +77,8 @@ frontend tour, operations, and code entry points.
    OJ-style list, and jump into recommended practice.
 3. **Coding workbench** - read the statement, study the official solution, open
    a dedicated visualization page from the bottom of the solution, step through
-   problem-specific demos or algorithm-family templates, code in
+   solution-matched Agent specs, problem-specific demos, approach variants, or
+   clearly labeled generic templates, code in
    Monaco, edit public-run inputs, compare official expected output with your
    output, submit for hidden judging, and watch realtime status. Wrong answers
    keep the judge feedback, diff view, submission code, and AI follow-up in one
@@ -86,8 +89,8 @@ frontend tour, operations, and code entry points.
    advance, combination, and contrast edges; each topic opens a planning drawer
    with mastery stats, prerequisites, next topics, traps, recommended problems,
    practice filters, and direct links to visualized exercises. Agent-authored or
-   imported visualization JSON is preferred over generic templates after a draft
-   is published.
+   imported visualization JSON is preferred over problem-specific and generic
+   templates after a draft is published.
 6. **Admin console** - manage problems, testcase sets, users, permissions, AI
    authoring drafts, import workflows, Agent run traces, official solutions, and
    draft publication from one protected workspace.

@@ -34,19 +34,61 @@ export type VisualCell = {
   state?: "active" | "done" | "muted" | "match" | "candidate" | "blocked";
 };
 
+export type VisualVariable = {
+  name: string;
+  value: string;
+  changed?: boolean;
+};
+
+export type VisualGraphNode = {
+  id: string;
+  label?: string;
+  state?: VisualCell["state"];
+};
+
+export type VisualGraphEdge = {
+  from: string;
+  to: string;
+  label?: string;
+  state?: "active" | "done" | "muted" | "candidate" | "blocked";
+};
+
+export type VisualDsuRow = {
+  node: string;
+  parent: string;
+  rank?: string;
+  state?: VisualCell["state"];
+};
+
+export type VisualCellRef = {
+  row: number;
+  col: number;
+};
+
+export type VisualDpValue = string | number | null;
+
 export type AlgorithmVisualStep = {
   title: LocalizedString;
   description: LocalizedString;
+  operation?: LocalizedString;
+  decision?: LocalizedString;
+  delta?: LocalizedString;
   array?: VisualCell[];
   chars?: VisualCell[];
   pointers?: VisualPointer[];
   window?: { start: number; end: number };
   hashRows?: Array<{ key: string; value: string; state?: "active" | "match" | "muted" }>;
   grid?: VisualCell[][];
-  dp?: Array<Array<number | null>>;
-  activeCell?: { row: number; col: number };
+  dp?: VisualDpValue[][];
+  dpRows?: string[];
+  dpCols?: string[];
+  activeCell?: VisualCellRef;
+  dependencies?: VisualCellRef[];
   stack?: Array<{ index: number; value: string; state?: "active" | "done" }>;
   queue?: string[];
+  variables?: VisualVariable[];
+  graph?: { nodes: VisualGraphNode[]; edges: VisualGraphEdge[]; frontier?: string[] };
+  dsu?: VisualDsuRow[];
   result?: string;
 };
 
@@ -54,6 +96,8 @@ export type AlgorithmVisualization = {
   slug: string;
   topicId: string;
   kind: AlgorithmVisualKind;
+  source?: "curated" | "generated" | "template";
+  fitLabel?: LocalizedString;
   templateName?: LocalizedString;
   title: LocalizedString;
   subtitle: LocalizedString;
@@ -200,10 +244,121 @@ function stateStack(value: unknown): AlgorithmVisualStep["stack"] | undefined {
   });
 }
 
+function stateVariables(value: unknown): VisualVariable[] | undefined {
+  if (Array.isArray(value)) {
+    return value.map((item, index) => {
+      if (item && typeof item === "object") {
+        const record = item as Record<string, unknown>;
+        return {
+          name: String(record.name ?? record.key ?? `v${index + 1}`),
+          value: String(record.value ?? ""),
+          changed: Boolean(record.changed),
+        };
+      }
+      return { name: `v${index + 1}`, value: String(item) };
+    });
+  }
+  if (value && typeof value === "object") {
+    return Object.entries(value as Record<string, unknown>).map(([name, item]) => ({ name, value: String(item) }));
+  }
+  return undefined;
+}
+
+function stateDsu(value: unknown): VisualDsuRow[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value.map((item, index) => {
+    if (item && typeof item === "object") {
+      const record = item as Record<string, unknown>;
+      return {
+        node: String(record.node ?? index),
+        parent: String(record.parent ?? record.root ?? record.node ?? index),
+        rank: record.rank === undefined ? undefined : String(record.rank),
+        state: safeCellState(record.state),
+      };
+    }
+    return { node: String(index), parent: String(item) };
+  });
+}
+
+function stateGraph(value: unknown): AlgorithmVisualStep["graph"] | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const record = value as Record<string, unknown>;
+  const rawNodes = Array.isArray(record.nodes) ? record.nodes : [];
+  const rawEdges = Array.isArray(record.edges) ? record.edges : [];
+  if (!rawNodes.length && !rawEdges.length) return undefined;
+  const nodes: VisualGraphNode[] = rawNodes.map((item, index) => {
+    if (item && typeof item === "object") {
+      const node = item as Record<string, unknown>;
+      return {
+        id: String(node.id ?? node.value ?? index),
+        label: node.label === undefined ? undefined : String(node.label),
+        state: safeCellState(node.state),
+      };
+    }
+    return { id: String(item), label: String(item) };
+  });
+  const edges: VisualGraphEdge[] = rawEdges.map((item) => {
+    if (item && typeof item === "object") {
+      const edge = item as Record<string, unknown>;
+      return {
+        from: String(edge.from ?? edge.source ?? ""),
+        to: String(edge.to ?? edge.target ?? ""),
+        label: edge.label === undefined ? undefined : String(edge.label),
+        state: ["active", "done", "muted", "candidate", "blocked"].includes(String(edge.state))
+          ? String(edge.state) as VisualGraphEdge["state"]
+          : undefined,
+      };
+    }
+    const [from = "", to = ""] = String(item).split("->");
+    return { from: from.trim(), to: to.trim() };
+  }).filter((edge) => edge.from && edge.to);
+  return {
+    nodes,
+    edges,
+    frontier: Array.isArray(record.frontier) ? record.frontier.map(String) : undefined,
+  };
+}
+
+function stateCellRef(value: unknown): VisualCellRef | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const record = value as Record<string, unknown>;
+  const row = Number(record.row);
+  const col = Number(record.col);
+  return Number.isFinite(row) && Number.isFinite(col) ? { row, col } : undefined;
+}
+
+function stateCellRefs(value: unknown): VisualCellRef[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value.map(stateCellRef).filter((item): item is VisualCellRef => Boolean(item));
+}
+
+function stateWindow(value: unknown): AlgorithmVisualStep["window"] | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const record = value as Record<string, unknown>;
+  const start = Number(record.start ?? record.left ?? record.l);
+  const end = Number(record.end ?? record.right ?? record.r);
+  return Number.isFinite(start) && Number.isFinite(end) ? { start, end } : undefined;
+}
+
+function stateDp(value: unknown): VisualDpValue[][] | undefined {
+  if (!Array.isArray(value) || !Array.isArray(value[0])) return undefined;
+  return (value as unknown[][]).map((row) => row.map((item) => (
+    item === null || typeof item === "number" || typeof item === "string" ? item : String(item)
+  )));
+}
+
+function stateLabels(value: unknown): string[] | undefined {
+  return Array.isArray(value) ? value.map(String) : undefined;
+}
+
 function externalVisualization(problem: VisualProblem): AlgorithmVisualization | null {
   const spec = problem.visualization;
   if (!spec || typeof spec !== "object") return null;
-  const rawSteps = Array.isArray(spec.steps) ? spec.steps : [];
+  const variant = Array.isArray(spec.variants)
+    ? spec.variants.find((item) => item && typeof item === "object") as Record<string, unknown> | undefined
+    : undefined;
+  const source = variant ?? spec;
+  const rawSteps = Array.isArray(source.steps) ? source.steps : [];
   if (rawSteps.length < 2) return null;
   const steps: AlgorithmVisualStep[] = rawSteps.slice(0, 8).map((item, index) => {
     const record = item && typeof item === "object" ? item as Record<string, unknown> : {};
@@ -211,31 +366,44 @@ function externalVisualization(problem: VisualProblem): AlgorithmVisualization |
     const visualStep: AlgorithmVisualStep = {
       title: localized(record.title, `Step ${index + 1}`),
       description: localized(record.description, ""),
+      operation: localized(record.operation, ""),
+      decision: localized(record.decision, ""),
+      delta: localized(record.delta, ""),
     };
     visualStep.array = stateCells(state.array);
     visualStep.chars = stateCells(state.chars);
     visualStep.pointers = statePointers(state.pointers);
+    visualStep.window = stateWindow(state.window);
     visualStep.hashRows = stateHashRows(state.hashRows ?? state.table ?? state.map);
     visualStep.grid = stateGrid(state.grid);
-    visualStep.dp = Array.isArray(state.dp) ? state.dp as Array<Array<number | null>> : undefined;
+    visualStep.dp = stateDp(state.dp);
+    visualStep.dpRows = stateLabels(state.dpRows ?? state.rows);
+    visualStep.dpCols = stateLabels(state.dpCols ?? state.cols);
+    visualStep.activeCell = stateCellRef(state.activeCell ?? state.active);
+    visualStep.dependencies = stateCellRefs(state.dependencies);
     visualStep.stack = stateStack(state.stack);
     visualStep.queue = Array.isArray(state.queue) ? state.queue.map(String) : undefined;
+    visualStep.variables = stateVariables(state.variables ?? state.vars);
+    visualStep.graph = stateGraph(state.graph);
+    visualStep.dsu = stateDsu(state.dsu ?? state.parents);
     visualStep.result = typeof state.result === "string" ? state.result : undefined;
-    if (!visualStep.array && !visualStep.chars && !visualStep.hashRows && !visualStep.grid && !visualStep.dp && !visualStep.stack && !visualStep.queue && !visualStep.result) {
+    if (!visualStep.array && !visualStep.chars && !visualStep.hashRows && !visualStep.grid && !visualStep.dp && !visualStep.stack && !visualStep.queue && !visualStep.variables && !visualStep.graph && !visualStep.dsu && !visualStep.result) {
       visualStep.result = typeof record.description === "string" ? record.description : undefined;
     }
     return visualStep;
   });
   return {
     slug: problem.slug,
-    topicId: "agent-visualization",
-    kind: safeKind(spec.kind),
+    topicId: String(source.approach_key ?? source.template_key ?? "agent-visualization"),
+    kind: safeKind(source.kind),
+    source: "generated",
+    fitLabel: text("题解匹配", "Solution-matched"),
     templateName: text("题解生成", "Solution-generated"),
-    title: localized(spec.title, `${problemTitle(problem)} visualization`),
-    subtitle: localized(spec.subtitle, "Step through the official solution."),
-    input: typeof spec.input === "string" && spec.input.trim() ? spec.input.trim() : sampleInput(problem, ""),
-    invariant: localized(spec.invariant, "Track the state defined by the official solution."),
-    complexity: typeof spec.complexity === "string" && spec.complexity.trim() ? spec.complexity.trim() : "see official solution",
+    title: localized(source.title, `${problemTitle(problem)} visualization`),
+    subtitle: localized(source.subtitle, "Step through the official solution."),
+    input: typeof source.input === "string" && source.input.trim() ? source.input.trim() : sampleInput(problem, ""),
+    invariant: localized(source.invariant, "Track the state defined by the official solution."),
+    complexity: typeof source.complexity === "string" && source.complexity.trim() ? source.complexity.trim() : "see official solution",
     steps,
   };
 }
@@ -784,6 +952,35 @@ function makeTemplate(
     slug: problem.slug,
     topicId: TOPIC_BY_TEMPLATE[templateKey],
     kind,
+    source: "template",
+    fitLabel: text("通用模板", "General template"),
+    templateName,
+    title: templateTitle(problem, templateName),
+    subtitle,
+    input: sampleInput(problem, fallbackInput),
+    invariant,
+    complexity,
+    steps,
+  };
+}
+
+function makeCurated(
+  problem: VisualProblem,
+  topicId: string,
+  kind: AlgorithmVisualKind,
+  templateName: LocalizedString,
+  subtitle: LocalizedString,
+  invariant: LocalizedString,
+  complexity: string,
+  steps: AlgorithmVisualStep[],
+  fallbackInput: string,
+): AlgorithmVisualization {
+  return {
+    slug: problem.slug,
+    topicId,
+    kind,
+    source: "curated",
+    fitLabel: text("题目定制", "Problem-specific"),
     templateName,
     title: templateTitle(problem, templateName),
     subtitle,
@@ -1582,6 +1779,603 @@ function scanTemplate(problem: VisualProblem): AlgorithmVisualization {
   );
 }
 
+function addTwoNumbersCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "linked-list-pointers",
+    "pointers",
+    text("链表逐位相加", "Linked-list Digit Addition"),
+    text("两个指针同步向后走，carry 只影响下一位。", "Move both list pointers together; carry only affects the next digit."),
+    text("当前输出节点只由 l1.val、l2.val 和 carry 决定。", "The current output node depends only on l1.val, l2.val, and carry."),
+    "O(max(m,n)) time / O(max(m,n)) space",
+    [
+      {
+        title: text("从最低位开始", "Start at the least significant digit"),
+        description: text("链表头就是个位，先把两个头节点和 carry=0 对齐。", "The heads are the ones digits, so align both heads with carry=0."),
+        operation: text("sum = 2 + 5 + 0", "sum = 2 + 5 + 0"),
+        decision: text("sum < 10，不产生进位。", "sum < 10, so no carry is produced."),
+        delta: text("输出 7，两个输入指针后移。", "Append 7 and advance both input pointers."),
+        array: cells(["l1:2", "l1:4", "l1:3"], [0]),
+        pointers: [{ index: 0, label: "p1/p2" }],
+        variables: [{ name: "carry", value: "0" }, { name: "digit", value: "7", changed: true }],
+        result: "out = 7",
+      },
+      {
+        title: text("处理中间位", "Process the middle digit"),
+        description: text("4 + 6 产生进位，当前节点只写个位。", "4 + 6 creates a carry; the output node stores only the ones digit."),
+        operation: text("sum = 4 + 6 + 0", "sum = 4 + 6 + 0"),
+        decision: text("sum >= 10，所以 digit=sum%10，carry=1。", "sum >= 10, so digit=sum%10 and carry=1."),
+        delta: text("追加 0，把 carry 传给下一轮。", "Append 0 and pass carry to the next round."),
+        array: cells(["2+5", "4+6", "3+4"], [1], [0]),
+        pointers: [{ index: 1, label: "p1/p2" }],
+        variables: [{ name: "sum", value: "10", changed: true }, { name: "carry", value: "1", changed: true }],
+        result: "out = 7 -> 0",
+      },
+      {
+        title: text("最后一位带进位", "Last digit with carry"),
+        description: text("下一位把 carry 一起加进去，得到最终链表。", "The next digit includes carry and finishes the output list."),
+        operation: text("sum = 3 + 4 + 1", "sum = 3 + 4 + 1"),
+        decision: text("sum=8，不再产生额外节点。", "sum=8, so no extra tail node is needed."),
+        delta: text("追加 8，输出链表为 7 -> 0 -> 8。", "Append 8; output is 7 -> 0 -> 8."),
+        array: cells(["2+5", "4+6", "3+4"], [2], [0, 1, 2]),
+        variables: [{ name: "carry", value: "0", changed: true }],
+        result: "answer = [7,0,8]",
+      },
+    ],
+    "[2,4,3]\n[5,6,4]",
+  );
+}
+
+function validParenthesesCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "stack",
+    "stack",
+    text("括号匹配栈", "Bracket Matching Stack"),
+    text("左括号压入期望的右括号，右括号必须匹配栈顶。", "Push the expected closing bracket; each closing bracket must match the stack top."),
+    text("栈顶永远是下一个最内层位置必须出现的右括号。", "The stack top is always the closing bracket required by the innermost open group."),
+    "O(n) time / O(n) space",
+    [
+      {
+        title: text("读到左括号", "Read an opening bracket"),
+        description: text("遇到 ( 时，不压 (，而是压入它期待的 )。", "For (, push the expected ) instead of the raw opening bracket."),
+        operation: text("push(')')", "push(')')"),
+        decision: text("左括号只建立一个未来约束。", "An opening bracket only creates a future requirement."),
+        delta: text("栈顶变成 )。", "The stack top becomes )."),
+        chars: cells(["(", "[", "]", ")"], [0]),
+        stack: [{ index: 0, value: ")", state: "active" }],
+      },
+      {
+        title: text("嵌套括号入栈", "Push nested requirement"),
+        description: text("[ 在更内层，所以 ] 必须先于 ) 被匹配。", "[ is nested deeper, so ] must be matched before )."),
+        operation: text("push(']')", "push(']')"),
+        decision: text("新约束覆盖在旧约束上方。", "The new requirement sits above the old one."),
+        delta: text("栈从 [)] 变成 [), ]]。", "The stack changes from [)] to [), ]]."),
+        chars: cells(["(", "[", "]", ")"], [1], [0]),
+        stack: [{ index: 0, value: ")" }, { index: 1, value: "]", state: "active" }],
+      },
+      {
+        title: text("右括号匹配栈顶", "Closing bracket matches top"),
+        description: text("当前 ] 必须等于栈顶 ]，匹配后弹出。", "The current ] must equal the stack top ]; then pop it."),
+        operation: text("pop() == ']'", "pop() == ']'"),
+        decision: text("如果不相等，说明闭合顺序错了。", "If it differs, the closing order is invalid."),
+        delta: text("内层约束已完成，继续等待 )。", "The inner requirement is resolved; wait for )."),
+        chars: cells(["(", "[", "]", ")"], [2], [0, 1]),
+        stack: [{ index: 0, value: ")" }],
+      },
+      {
+        title: text("结束时栈为空", "Stack empty at finish"),
+        description: text("所有期望的右括号都被按顺序消费，字符串有效。", "Every expected closing bracket is consumed in order, so the string is valid."),
+        operation: text("stack.length === 0", "stack.length === 0"),
+        decision: text("没有剩余未闭合括号。", "No unclosed bracket remains."),
+        delta: text("返回 true。", "Return true."),
+        chars: cells(["(", "[", "]", ")"], [], [0, 1, 2, 3]),
+        stack: [],
+        result: "valid = true",
+      },
+    ],
+    "()[]{}",
+  );
+}
+
+function maximumSubarrayCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "dynamic-programming",
+    "dp",
+    text("Kadane 当前段", "Kadane Current Segment"),
+    text("每一步决定：接在前一段后面，还是从当前数重新开始。", "At each item, decide whether to extend the previous segment or restart here."),
+    text("current 是必须以当前下标结尾的最大和；best 是目前见过的最大和。", "current is the best sum ending at i; best is the best sum seen so far."),
+    "O(n) time / O(1) space",
+    [
+      {
+        title: text("初始化第一个数", "Initialize with the first value"),
+        description: text("当前段只能包含 -2，best 也暂时是 -2。", "The current segment can only contain -2, and best is also -2."),
+        operation: text("current = best = nums[0]", "current = best = nums[0]"),
+        decision: text("没有前驱可接。", "There is no predecessor to extend."),
+        delta: text("current=-2, best=-2。", "current=-2, best=-2."),
+        array: cells([-2, 1, -3, 4, -1, 2, 1, -5, 4], [0]),
+        variables: [{ name: "current", value: "-2", changed: true }, { name: "best", value: "-2", changed: true }],
+      },
+      {
+        title: text("遇到 1 时重启", "Restart at 1"),
+        description: text("接上 -2 会变小，所以从 1 重新开段。", "Extending -2 would be worse, so restart the segment at 1."),
+        operation: text("current = max(1, -2 + 1)", "current = max(1, -2 + 1)"),
+        decision: text("单独取当前数更优。", "Taking the current value alone is better."),
+        delta: text("current=1，best 更新为 1。", "current=1, best becomes 1."),
+        array: cells([-2, 1, -3, 4, -1, 2, 1, -5, 4], [1], [0]),
+        variables: [{ name: "current", value: "1", changed: true }, { name: "best", value: "1", changed: true }],
+      },
+      {
+        title: text("在 4 处再次重启", "Restart at 4"),
+        description: text("前面的 current 已经是负数，保留它只会拖累后续。", "The previous current is negative, so keeping it would only hurt future sums."),
+        operation: text("current = max(4, -2 + 4)", "current = max(4, -2 + 4)"),
+        decision: text("从 4 开始的新段更好。", "A new segment starting at 4 is better."),
+        delta: text("候选答案变成 [4]，best=4。", "The candidate segment is [4], best=4."),
+        array: cells([-2, 1, -3, 4, -1, 2, 1, -5, 4], [3], [0, 1, 2]),
+        pointers: [{ index: 3, label: "start/i" }],
+        variables: [{ name: "current", value: "4", changed: true }, { name: "best", value: "4", changed: true }],
+      },
+      {
+        title: text("正贡献连续扩张", "Extend through positive contribution"),
+        description: text("-1 会降低 current，但后面 +2、+1 让整段达到最大。", "-1 lowers current, but +2 and +1 make this segment optimal."),
+        operation: text("current = (((4 - 1) + 2) + 1)", "current = (((4 - 1) + 2) + 1)"),
+        decision: text("current 始终为正，继续接上后续数字。", "current stays positive, so keep extending."),
+        delta: text("best 更新为 6。", "best becomes 6."),
+        array: cells([-2, 1, -3, 4, -1, 2, 1, -5, 4], [6], [3, 4, 5, 6]),
+        pointers: [{ index: 3, label: "start" }, { index: 6, label: "i" }],
+        variables: [{ name: "current", value: "6", changed: true }, { name: "best", value: "6", changed: true }],
+        result: "answer = 6",
+      },
+    ],
+    "[-2,1,-3,4,-1,2,1,-5,4]",
+  );
+}
+
+function climbingStairsCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "dynamic-programming",
+    "dp",
+    text("爬楼梯滚动 DP", "Climbing Stairs Rolling DP"),
+    text("到第 i 阶只能从 i-1 或 i-2 来。", "Step i can only be reached from i-1 or i-2."),
+    text("ways[i] = ways[i-1] + ways[i-2]，滚动变量保存最近两格。", "ways[i] = ways[i-1] + ways[i-2]; rolling variables keep the last two states."),
+    "O(n) time / O(1) space",
+    [
+      {
+        title: text("定义前两阶", "Define the first two states"),
+        description: text("到 1 阶有 1 种，到 2 阶有 2 种。", "There is 1 way to reach step 1 and 2 ways to reach step 2."),
+        operation: text("prev2=1, prev1=2", "prev2=1, prev1=2"),
+        decision: text("它们是后续递推的边界。", "They are the recurrence base cases."),
+        delta: text("初始化最近两格。", "Initialize the two rolling states."),
+        dp: [[1, 2, null, null, null]],
+        dpCols: ["1", "2", "3", "4", "5"],
+        activeCell: { row: 0, col: 1 },
+        variables: [{ name: "prev2", value: "1" }, { name: "prev1", value: "2" }],
+      },
+      {
+        title: text("计算第 3 阶", "Compute step 3"),
+        description: text("最后一步走 1 阶来自第 2 阶，走 2 阶来自第 1 阶。", "The final move can be 1 step from step 2 or 2 steps from step 1."),
+        operation: text("cur = prev1 + prev2 = 3", "cur = prev1 + prev2 = 3"),
+        decision: text("两类路径互不重叠，可以相加。", "The two path groups do not overlap, so they can be added."),
+        delta: text("ways[3]=3。", "ways[3]=3."),
+        dp: [[1, 2, 3, null, null]],
+        dpCols: ["1", "2", "3", "4", "5"],
+        activeCell: { row: 0, col: 2 },
+        dependencies: [{ row: 0, col: 0 }, { row: 0, col: 1 }],
+        variables: [{ name: "cur", value: "3", changed: true }],
+      },
+      {
+        title: text("滚动到第 5 阶", "Roll to step 5"),
+        description: text("每次只保留最近两项，最终读出第 5 阶。", "Only the last two states are kept; read the state at step 5."),
+        operation: text("5 = 3 + 2, 8 = 5 + 3", "5 = 3 + 2, 8 = 5 + 3"),
+        decision: text("更早状态不再被后续直接使用。", "Older states are no longer directly needed."),
+        delta: text("答案是 8。", "The answer is 8."),
+        dp: [[1, 2, 3, 5, 8]],
+        dpCols: ["1", "2", "3", "4", "5"],
+        activeCell: { row: 0, col: 4 },
+        dependencies: [{ row: 0, col: 2 }, { row: 0, col: 3 }],
+        result: "answer = 8",
+      },
+    ],
+    "5",
+  );
+}
+
+function containerWaterCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "two-pointers",
+    "pointers",
+    text("对撞指针短板", "Opposite Pointers and the Shorter Wall"),
+    text("面积由较短边决定，所以每次移动短板才可能变好。", "Area is limited by the shorter wall, so only moving the shorter wall can improve it."),
+    text("当短板被固定时，向内移动长板只会让宽度变小且高度不增。", "With the shorter wall fixed, moving the taller wall inward only shrinks width without raising the limit."),
+    "O(n) time / O(1) space",
+    [
+      {
+        title: text("从最宽容器开始", "Start with the widest container"),
+        description: text("左右端点给出最大宽度，先计算当前面积。", "The two ends provide maximum width; compute that area first."),
+        operation: text("area = min(1,7) * 8 = 8", "area = min(1,7) * 8 = 8"),
+        decision: text("左边更短，瓶颈在左边。", "The left wall is shorter, so it is the bottleneck."),
+        delta: text("best=8，左指针右移。", "best=8, move left rightward."),
+        array: cells([1, 8, 6, 2, 5, 4, 8, 3, 7], [0, 8]),
+        pointers: [{ index: 0, label: "L" }, { index: 8, label: "R" }],
+        variables: [{ name: "width", value: "8" }, { name: "best", value: "8", changed: true }],
+      },
+      {
+        title: text("左墙升高后更新答案", "Update after the left wall rises"),
+        description: text("L=1 的高度 8 与 R=8 的高度 7 形成更大面积。", "Height 8 at L=1 with height 7 at R=8 gives a larger area."),
+        operation: text("area = min(8,7) * 7 = 49", "area = min(8,7) * 7 = 49"),
+        decision: text("右边 7 是短板，移动右指针。", "Right wall 7 is now the shorter side, so move right."),
+        delta: text("best 更新为 49。", "best becomes 49."),
+        array: cells([1, 8, 6, 2, 5, 4, 8, 3, 7], [1, 8], [0]),
+        pointers: [{ index: 1, label: "L" }, { index: 8, label: "R" }],
+        variables: [{ name: "area", value: "49", changed: true }, { name: "best", value: "49", changed: true }],
+      },
+      {
+        title: text("继续排除不可能边界", "Keep discarding impossible walls"),
+        description: text("每次只移动短板，所有被跳过的同宽或更窄容器都不可能超过当前 best。", "Move only the shorter wall; skipped containers with no more width cannot beat best."),
+        operation: text("while L < R", "while L < R"),
+        decision: text("短板决定上限。", "The shorter side determines the upper bound."),
+        delta: text("遍历结束后 best 保持 49。", "At the end best remains 49."),
+        array: cells([1, 8, 6, 2, 5, 4, 8, 3, 7], [], [0, 1, 2, 3, 4, 5, 6, 7, 8]),
+        result: "answer = 49",
+      },
+    ],
+    "[1,8,6,2,5,4,8,3,7]",
+  );
+}
+
+function groupAnagramsCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "hashing",
+    "hash",
+    text("异位词签名分组", "Anagram Signature Grouping"),
+    text("把每个单词转成稳定签名，签名相同就进入同一桶。", "Convert each word to a stable signature; equal signatures share a bucket."),
+    text("哈希键必须只保留字母组成，不保留原始顺序。", "The hash key must preserve letter multiset, not original order."),
+    "O(total chars * alphabet or sort cost)",
+    [
+      {
+        title: text("为 eat 建签名", "Build signature for eat"),
+        description: text("排序或计数后得到 aet，作为哈希键。", "Sorting or counting yields aet as the hash key."),
+        operation: text("key = sort('eat') = 'aet'", "key = sort('eat') = 'aet'"),
+        decision: text("桶不存在就新建。", "Create the bucket if it does not exist."),
+        delta: text("aet -> [eat]。", "aet -> [eat]."),
+        array: cells(["eat", "tea", "tan", "ate", "nat", "bat"], [0]),
+        hashRows: [{ key: "aet", value: "[eat]", state: "active" }],
+      },
+      {
+        title: text("tea 命中同一桶", "tea hits the same bucket"),
+        description: text("tea 的签名也是 aet，所以它和 eat 是异位词。", "tea also has signature aet, so it is an anagram of eat."),
+        operation: text("map['aet'].push('tea')", "map['aet'].push('tea')"),
+        decision: text("同签名意味着字符计数完全相同。", "Same signature means identical character counts."),
+        delta: text("aet 桶扩展为 [eat, tea]。", "The aet bucket becomes [eat, tea]."),
+        array: cells(["eat", "tea", "tan", "ate", "nat", "bat"], [1], [0]),
+        hashRows: [{ key: "aet", value: "[eat, tea]", state: "match" }],
+      },
+      {
+        title: text("输出所有桶", "Return all buckets"),
+        description: text("每个哈希桶就是一个异位词分组。", "Each hash bucket is one anagram group."),
+        operation: text("return Object.values(map)", "return Object.values(map)"),
+        decision: text("桶之间签名不同，不能合并。", "Buckets with different signatures cannot merge."),
+        delta: text("得到 3 个分组。", "Produce 3 groups."),
+        hashRows: [
+          { key: "aet", value: "[eat, tea, ate]", state: "match" },
+          { key: "ant", value: "[tan, nat]" },
+          { key: "abt", value: "[bat]" },
+        ],
+        result: "[[eat,tea,ate],[tan,nat],[bat]]",
+      },
+    ],
+    '["eat","tea","tan","ate","nat","bat"]',
+  );
+}
+
+function mergeIntervalsCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "arrays",
+    "scan",
+    text("排序后合并区间", "Sort Then Merge Intervals"),
+    text("按左端点排序后，只需要比较当前区间和答案末尾。", "After sorting by start, only compare the current interval with the last answer interval."),
+    text("答案数组里最后一个区间始终是已处理前缀的最右合并结果。", "The last answer interval is always the rightmost merged interval for the processed prefix."),
+    "O(n log n) time / O(n) space",
+    [
+      {
+        title: text("按左端点排序", "Sort by start"),
+        description: text("排序把可能重叠的区间放到相邻位置。", "Sorting places possibly overlapping intervals next to each other."),
+        operation: text("intervals.sort by start", "intervals.sort by start"),
+        decision: text("只有相邻比较才足够。", "Adjacent comparison becomes sufficient."),
+        delta: text("答案先放入 [1,3]。", "Put [1,3] into the answer."),
+        array: cells(["[1,3]", "[2,6]", "[8,10]", "[15,18]"], [0]),
+        result: "ans = [[1,3]]",
+      },
+      {
+        title: text("[2,6] 与末尾重叠", "[2,6] overlaps the tail"),
+        description: text("2 <= 3，说明当前区间可以并入答案末尾。", "2 <= 3, so the current interval merges into the answer tail."),
+        operation: text("tail.end = max(3, 6)", "tail.end = max(3, 6)"),
+        decision: text("当前左端点没有越过末尾右端点。", "The current start does not pass the tail end."),
+        delta: text("[1,3] 扩展为 [1,6]。", "[1,3] expands to [1,6]."),
+        array: cells(["[1,3]", "[2,6]", "[8,10]", "[15,18]"], [1], [0]),
+        result: "ans = [[1,6]]",
+      },
+      {
+        title: text("遇到不重叠区间", "Meet a disjoint interval"),
+        description: text("8 > 6，当前区间必须开启新的答案段。", "8 > 6, so the current interval must start a new answer segment."),
+        operation: text("ans.push([8,10])", "ans.push([8,10])"),
+        decision: text("和末尾已经没有交集。", "It no longer intersects the tail."),
+        delta: text("答案增加一个新区间。", "A new interval is appended."),
+        array: cells(["[1,6]", "[8,10]", "[15,18]"], [1], [0]),
+        result: "ans = [[1,6],[8,10]]",
+      },
+    ],
+    "[[1,3],[2,6],[8,10],[15,18]]",
+  );
+}
+
+function lruCacheCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "arrays",
+    "design",
+    text("LRU 哈希表 + 双向链表", "LRU Map + Doubly Linked List"),
+    text("哈希表 O(1) 定位节点，链表维护最近使用顺序。", "A map locates nodes in O(1); a list maintains recency order."),
+    text("每次 get/put 后，map 和链表必须描述同一组节点。", "After every get/put, map and list must describe the same nodes."),
+    "O(1) per operation / O(capacity) space",
+    [
+      {
+        title: text("put(1,1)", "put(1,1)"),
+        description: text("新 key 写入哈希表，并插到最近使用端。", "Insert the new key into the map and move it to the most-recent side."),
+        operation: text("map[1]=node; insert front", "map[1]=node; insert front"),
+        decision: text("容量还没满，不需要淘汰。", "Capacity is not full, so no eviction is needed."),
+        delta: text("链表为 head -> 1 -> tail。", "The list is head -> 1 -> tail."),
+        array: cells(["head", "1", "tail"], [1]),
+        hashRows: [{ key: "1", value: "node(1)", state: "active" }],
+        variables: [{ name: "capacity", value: "2" }, { name: "size", value: "1", changed: true }],
+      },
+      {
+        title: text("get(1) 提升最近性", "get(1) refreshes recency"),
+        description: text("命中 key=1 后，不只返回值，还要把节点移动到最近端。", "After hitting key=1, return the value and move the node to the most-recent side."),
+        operation: text("remove(1); insert front", "remove(1); insert front"),
+        decision: text("最近访问的节点最后被淘汰。", "The most recently used node should be evicted last."),
+        delta: text("key=1 仍在 map 中，位置更新。", "key=1 remains in the map and changes position."),
+        array: cells(["head", "1", "2", "tail"], [1], [2]),
+        hashRows: [{ key: "1", value: "value=1", state: "match" }, { key: "2", value: "value=2" }],
+        result: "return 1",
+      },
+      {
+        title: text("put(3,3) 触发淘汰", "put(3,3) evicts the least recent"),
+        description: text("容量满了，淘汰 tail 前面的最久未使用节点。", "Capacity is full, so evict the node just before tail."),
+        operation: text("evict LRU=2; insert 3", "evict LRU=2; insert 3"),
+        decision: text("2 是最久没有被访问的节点。", "2 is the least recently used node."),
+        delta: text("map 删除 2，新增 3。", "Remove 2 from the map and add 3."),
+        array: cells(["head", "3", "1", "tail"], [1], [2]),
+        hashRows: [{ key: "1", value: "node" }, { key: "3", value: "node", state: "active" }],
+        result: "cache keys = [1,3]",
+      },
+    ],
+    "capacity=2; put(1,1); put(2,2); get(1); put(3,3)",
+  );
+}
+
+function alienDictionaryCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "topological-sort",
+    "graph",
+    text("外星词典拓扑排序", "Alien Dictionary Topological Sort"),
+    text("只比较相邻单词的第一个不同字符，把它转成有向边。", "Compare adjacent words at their first differing character and turn it into a directed edge."),
+    text("入度为 0 的字符表示当前没有未满足的前置约束。", "A zero-indegree character has no remaining prerequisite."),
+    "O(total letters + edges)",
+    [
+      {
+        title: text("从相邻单词建边", "Build edges from adjacent words"),
+        description: text("wrt 和 wrf 第一个不同字符是 t/f，所以 t 必须在 f 前。", "wrt and wrf first differ at t/f, so t must come before f."),
+        operation: text("add edge t -> f", "add edge t -> f"),
+        decision: text("只用第一个不同字符，后续字符不提供顺序信息。", "Only the first differing character gives order information."),
+        delta: text("f 的入度加 1。", "indegree[f] increases by 1."),
+        graph: {
+          nodes: [{ id: "t", state: "active" }, { id: "f", state: "candidate" }, { id: "w" }, { id: "e" }, { id: "r" }],
+          edges: [{ from: "t", to: "f", state: "active" }],
+        },
+        hashRows: [{ key: "f", value: "1", state: "active" }],
+      },
+      {
+        title: text("所有入度 0 入队", "Queue all zero-indegree letters"),
+        description: text("没有前置依赖的字符可以先输出。", "Letters with no prerequisites can be emitted first."),
+        operation: text("queue.push(indegree==0)", "queue.push(indegree==0)"),
+        decision: text("入度不为 0 的字符必须等待前驱释放。", "Non-zero indegree letters must wait for predecessors."),
+        delta: text("w 进入队列。", "w enters the queue."),
+        graph: {
+          nodes: [{ id: "w", state: "active" }, { id: "e" }, { id: "r" }, { id: "t" }, { id: "f", state: "muted" }],
+          edges: [{ from: "w", to: "e" }, { from: "e", to: "r" }, { from: "r", to: "t" }, { from: "t", to: "f" }],
+          frontier: ["w"],
+        },
+        queue: ["w"],
+      },
+      {
+        title: text("弹出并释放后继", "Pop and release successors"),
+        description: text("输出 w 后，e 的入度减到 0，进入队列。", "After outputting w, e's indegree drops to 0 and joins the queue."),
+        operation: text("pop w; indegree[e]--", "pop w; indegree[e]--"),
+        decision: text("入度变 0 才能成为下一个候选。", "A node becomes a candidate only when indegree reaches 0."),
+        delta: text("order = w，queue = [e]。", "order = w, queue = [e]."),
+        graph: {
+          nodes: [{ id: "w", state: "done" }, { id: "e", state: "active" }, { id: "r" }, { id: "t" }, { id: "f" }],
+          edges: [{ from: "w", to: "e", state: "done" }, { from: "e", to: "r" }, { from: "r", to: "t" }, { from: "t", to: "f" }],
+          frontier: ["e"],
+        },
+        result: "order = wertf",
+      },
+    ],
+    '["wrt","wrf","er","ett","rftt"]',
+  );
+}
+
+function twoCarParkingLotCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "graph-search",
+    "grid",
+    text("双车状态 BFS", "Two-car State BFS"),
+    text("一个 BFS 状态同时包含两辆车的位置，扩展时检查碰撞和障碍。", "A BFS state contains both car positions; expansion checks collisions and obstacles."),
+    text("visited 要记录两辆车的位置组合，而不是只记录单个格子。", "visited records the pair of car positions, not just individual cells."),
+    "O(states * moves)",
+    [
+      {
+        title: text("起点状态入队", "Enqueue the start state"),
+        description: text("两辆车的位置组合是搜索节点。", "The pair of car positions is the search node."),
+        operation: text("queue.push((A0, B0))", "queue.push((A0, B0))"),
+        decision: text("同一辆车单独到过某格并不代表组合状态已访问。", "A single car visiting a cell does not mean the combined state was visited."),
+        delta: text("visited 增加一个二元状态。", "visited adds one paired state."),
+        grid: [
+          [{ value: "A", state: "active" }, { value: "." }, { value: "#" }],
+          [{ value: "." }, { value: "B", state: "active" }, { value: "T" }],
+        ],
+        queue: ["A(0,0),B(1,1)"],
+      },
+      {
+        title: text("同时尝试移动", "Try synchronized moves"),
+        description: text("枚举动作后，过滤撞墙、撞障碍或两车重叠的状态。", "Enumerate moves and filter wall hits, obstacles, or overlapping cars."),
+        operation: text("for move in directions", "for move in directions"),
+        decision: text("非法组合不能入队。", "Invalid paired states are not enqueued."),
+        delta: text("只保留可达且未访问的组合。", "Keep only reachable unvisited pairs."),
+        grid: [
+          [{ value: "." }, { value: "A", state: "candidate" }, { value: "#" }],
+          [{ value: "." }, { value: "B", state: "active" }, { value: "T" }],
+        ],
+        queue: ["A(0,1),B(1,1)"],
+      },
+      {
+        title: text("按层得到最短步数", "Layer count gives shortest moves"),
+        description: text("BFS 第一次到达目标组合时，层数就是最少同步移动次数。", "The first target paired state reached by BFS gives the fewest synchronized moves."),
+        operation: text("if state == target return depth", "if state == target return depth"),
+        decision: text("队列按层扩展保证最短。", "Level-order expansion guarantees shortest distance."),
+        delta: text("返回当前 depth。", "Return the current depth."),
+        result: "minimum moves = depth",
+      },
+    ],
+    "grid with two cars and targets",
+  );
+}
+
+function offlineDsuCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "graph-search",
+    "graph",
+    text("离线 DSU 阈值扫描", "Offline DSU Threshold Sweep"),
+    text("把边和查询按阈值排序，回答查询前先合并所有允许的边。", "Sort edges and queries by threshold; before each query, union all edges currently allowed."),
+    text("处理某个查询时，DSU 中只包含权重不超过该查询阈值的边。", "When answering a query, DSU contains exactly edges whose weight is within that query threshold."),
+    "O((E + Q) log(E + Q)) time",
+    [
+      {
+        title: text("按权重和阈值排序", "Sort edges and queries"),
+        description: text("离线处理让边指针只向前走，不需要为每个查询重新建图。", "Offline processing lets the edge pointer move only forward instead of rebuilding the graph per query."),
+        operation: text("sort(edges), sort(queries)", "sort(edges), sort(queries)"),
+        decision: text("查询阈值越大，可用边集合只会增加。", "As query limits grow, the usable edge set only grows."),
+        delta: text("edgePtr 初始化为 0。", "edgePtr starts at 0."),
+        variables: [{ name: "limit", value: "1" }, { name: "edgePtr", value: "0" }],
+        graph: {
+          nodes: [{ id: "1" }, { id: "2" }, { id: "3" }, { id: "4" }],
+          edges: [{ from: "2", to: "3", label: "1", state: "candidate" }, { from: "3", to: "4", label: "1", state: "candidate" }, { from: "1", to: "2", label: "100", state: "muted" }],
+        },
+      },
+      {
+        title: text("合并当前阈值允许的边", "Union edges allowed by the current limit"),
+        description: text("权重为 1 的两条边都可以加入 DSU。", "Both edges of weight 1 can be added to DSU."),
+        operation: text("union(2,3); union(3,4)", "union(2,3); union(3,4)"),
+        decision: text("edge.weight <= query.limit。", "edge.weight <= query.limit."),
+        delta: text("2、3、4 变成一个连通块。", "2, 3, and 4 become one component."),
+        dsu: [
+          { node: "1", parent: "1", state: "muted" },
+          { node: "2", parent: "2", state: "done" },
+          { node: "3", parent: "2", state: "done" },
+          { node: "4", parent: "2", state: "done" },
+        ],
+        graph: {
+          nodes: [{ id: "1", state: "muted" }, { id: "2", state: "done" }, { id: "3", state: "done" }, { id: "4", state: "done" }],
+          edges: [{ from: "2", to: "3", label: "1", state: "done" }, { from: "3", to: "4", label: "1", state: "done" }],
+        },
+      },
+      {
+        title: text("回答查询", "Answer the query"),
+        description: text("只需要比较两个端点当前根节点是否相同。", "Only compare whether the two endpoints currently have the same root."),
+        operation: text("find(1) == find(4)", "find(1) == find(4)"),
+        decision: text("1 还没有任何允许边连接到连通块。", "Node 1 has no allowed edge into the component yet."),
+        delta: text("本查询答案为 false。", "This query answer is false."),
+        dsu: [
+          { node: "1", parent: "1", state: "active" },
+          { node: "2", parent: "2" },
+          { node: "3", parent: "2" },
+          { node: "4", parent: "2", state: "active" },
+        ],
+        result: "connected = false",
+      },
+    ],
+    "n=4; edges=(2,3,1),(3,4,1),(1,2,100); query=(1,4,1)",
+  );
+}
+
+function heapTopKCurated(problem: VisualProblem): AlgorithmVisualization {
+  return makeCurated(
+    problem,
+    "heap",
+    "heap",
+    text("固定大小小根堆", "Fixed-size Min Heap"),
+    text("堆里只保留当前最大的 k 个数，堆顶就是这 k 个里的最小值。", "Keep only the current k largest values; the heap top is the smallest among them."),
+    text("扫描结束后，小根堆堆顶就是第 k 大。", "After the scan, the min-heap top is the kth largest value."),
+    "O(n log k) time / O(k) space",
+    [
+      {
+        title: text("先填满 k 个候选", "Fill k candidates"),
+        description: text("前 k 个数直接入堆。", "Push the first k values directly."),
+        operation: text("push 3, push 2", "push 3, push 2"),
+        decision: text("堆大小还没有超过 k。", "The heap size has not exceeded k."),
+        delta: text("heap=[2,3]。", "heap=[2,3]."),
+        array: cells([3, 2, 1, 5, 6, 4], [0, 1]),
+        queue: ["2", "3"],
+      },
+      {
+        title: text("遇到更大值替换堆顶", "Replace top with a larger value"),
+        description: text("5 比堆顶 2 大，说明 2 不可能再是前 k 大。", "5 is larger than heap top 2, so 2 cannot remain in the top k."),
+        operation: text("pop 2; push 5", "pop 2; push 5"),
+        decision: text("只保留最大的 k 个候选。", "Keep only the largest k candidates."),
+        delta: text("heap=[3,5]。", "heap=[3,5]."),
+        array: cells([3, 2, 1, 5, 6, 4], [3], [0, 1, 2]),
+        queue: ["3", "5"],
+      },
+      {
+        title: text("扫描结束读堆顶", "Read heap top after scan"),
+        description: text("堆中是两个最大值 [5,6]，堆顶 5 是第二大。", "The heap contains the two largest values [5,6], so top 5 is the second largest."),
+        operation: text("return heap.peek()", "return heap.peek()"),
+        decision: text("固定大小堆已经排除了所有更小元素。", "The fixed-size heap has discarded all smaller values."),
+        delta: text("答案为 5。", "The answer is 5."),
+        array: cells([3, 2, 1, 5, 6, 4], [], [0, 1, 2, 3, 4, 5]),
+        queue: ["5", "6"],
+        result: "answer = 5",
+      },
+    ],
+    "[3,2,1,5,6,4]\nk=2",
+  );
+}
+
+function curatedVisualization(problem: VisualProblem): AlgorithmVisualization | null {
+  if (problem.slug === "add-two-numbers") return addTwoNumbersCurated(problem);
+  if (problem.slug === "valid-parentheses") return validParenthesesCurated(problem);
+  if (problem.slug === "maximum-subarray") return maximumSubarrayCurated(problem);
+  if (problem.slug === "climbing-stairs") return climbingStairsCurated(problem);
+  if (problem.slug === "container-with-most-water") return containerWaterCurated(problem);
+  if (problem.slug === "group-anagrams") return groupAnagramsCurated(problem);
+  if (problem.slug === "merge-intervals") return mergeIntervalsCurated(problem);
+  if (problem.slug === "lru-cache") return lruCacheCurated(problem);
+  if (problem.slug === "alien-dictionary") return alienDictionaryCurated(problem);
+  if (problem.slug === "two-car-parking-lot") return twoCarParkingLotCurated(problem);
+  if (problem.slug.includes("threshold") || hasAnyTag(problem, ["DSU", "Union Find", "Offline"])) return offlineDsuCurated(problem);
+  if (problem.slug.includes("kth-largest") || problem.slug.includes("top-k")) return heapTopKCurated(problem);
+  return null;
+}
+
 function selectTemplate(problem: VisualProblem): TemplateKey {
   if (hasTag(problem, "KNN")) return "ai-knn";
   if (hasTag(problem, "KMeans")) return "ai-kmeans";
@@ -1646,5 +2440,9 @@ export function hasAlgorithmVisualization(problem?: VisualProblem | null): boole
 
 export function getAlgorithmVisualization(problem?: VisualProblem | null): AlgorithmVisualization | null {
   if (!problem) return null;
-  return externalVisualization(problem) ?? DEMO_FACTORIES[problem.slug]?.() ?? templateVisualization(problem);
+  const demo = DEMO_FACTORIES[problem.slug]?.();
+  return externalVisualization(problem)
+    ?? (demo ? { ...demo, source: "curated", fitLabel: text("题目定制", "Problem-specific") } : null)
+    ?? curatedVisualization(problem)
+    ?? templateVisualization(problem);
 }

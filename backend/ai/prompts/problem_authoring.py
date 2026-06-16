@@ -13,6 +13,7 @@ For ACM mode, provide stdin/stdout testcases and clear input_format/output_forma
 For both mode, provide both function_signature and input_format/output_format. Testcase input should use the function JSON argument format; ACM submissions receive the same input through stdin.
 Always include official solution code, explanation, time complexity, space complexity, and validation notes.
 When possible, include a visualization object that explains the same algorithm as the official solution.
+Visualization steps should be concrete: include operation, decision, and delta when they make the algorithm easier to follow.
 The visualization must use only public sample data or a small invented toy input; never include hidden testcase content.
 When target_languages contains multiple languages, include one official solution per requested language.
 For both mode, every official solution must be a function-style canonical solution, not a main/stdin program.
@@ -33,6 +34,7 @@ For ACM mode, provide stdin/stdout testcases and clear input_format/output_forma
 For both mode, provide both function_signature and input_format/output_format. Testcase input should use the function JSON argument format; ACM submissions receive the same input through stdin.
 Always include official solution code, explanation, time complexity, space complexity, and validation notes.
 When possible, include a visualization object that explains the same algorithm as the official solution.
+Visualization steps should be concrete: include operation, decision, and delta when they make the algorithm easier to follow.
 The visualization must use only public sample data or a small invented toy input; never include hidden testcase content.
 When target_languages contains multiple languages, include one official solution per requested language.
 For both mode, every official solution must be a function-style canonical solution, not a main/stdin program.
@@ -78,10 +80,25 @@ JSON_SCHEMA: dict[str, Any] = {
             {
                 "title": "short step title",
                 "description": "what changes in this algorithm step",
+                "operation": "optional code-like action for this step, e.g. union(2, 3) or dp[i]=dp[i-1]+dp[i-2]",
+                "decision": "optional reason this action is valid, e.g. edge.weight <= limit",
+                "delta": "optional state change from the previous step, e.g. parent[3]=2",
                 "state": {
-                    "array": ["optional compact values"],
-                    "pointers": ["optional labels"],
+                    "array": ["optional compact values or {value,state} cells"],
+                    "chars": ["optional character cells"],
+                    "pointers": [{"index": 0, "label": "i"}],
+                    "window": {"start": 0, "end": 2},
                     "table": "optional compact table or map summary",
+                    "variables": [{"name": "best", "value": "6", "changed": True}],
+                    "grid": "optional matrix of compact values or {value,state} cells",
+                    "dp": "optional DP table matrix",
+                    "activeCell": {"row": 0, "col": 0},
+                    "dependencies": [{"row": 0, "col": 0}],
+                    "graph": {"nodes": [{"id": "A", "state": "active"}], "edges": [{"from": "A", "to": "B", "label": "1"}], "frontier": ["A"]},
+                    "dsu": [{"node": "3", "parent": "2", "state": "done"}],
+                    "stack": [{"index": 0, "value": ")", "state": "active"}],
+                    "queue": ["optional frontier items"],
+                    "result": "optional current answer",
                 },
             }
         ],
@@ -117,6 +134,8 @@ def build_prompt(context: dict[str, Any]) -> str:
             "official_solutions must include exactly one solution object for every requested target_languages entry.",
             "official_solution_language/code/explanation should mirror the first official_solutions entry for backward compatibility.",
             "visualization, when present, must have 2-8 steps and must describe the same algorithm as the official solution explanation.",
+            "Each visualization step should show the operation, the decision reason, and the state delta when the algorithm has a meaningful choice.",
+            "Prefer solution-specific visualization templates such as offline DSU sweep, BFS level expansion, topological indegree, two-pointer partition, sliding-window constraint, DP table/rolling state, heap top-k, stack matching, or design data-structure coordination.",
             "visualization must not include hidden testcase content; use public samples or a small invented toy input only.",
             "For function mode, every official solution should define the function represented by function_signature in that language.",
             "For both mode, every official solution should define only the function represented by function_signature; do not generate main methods, stdin readers, or stdout printing.",
@@ -149,6 +168,8 @@ def build_import_prompt(context: dict[str, Any]) -> str:
             "official_solutions must include exactly one solution object for every requested target_languages entry.",
             "official_solution_language/code/explanation should mirror the first official_solutions entry for backward compatibility.",
             "visualization, when present, must have 2-8 steps and must describe the same algorithm as the official solution explanation.",
+            "Each visualization step should show the operation, the decision reason, and the state delta when the algorithm has a meaningful choice.",
+            "Prefer solution-specific visualization templates such as offline DSU sweep, BFS level expansion, topological indegree, two-pointer partition, sliding-window constraint, DP table/rolling state, heap top-k, stack matching, or design data-structure coordination.",
             "visualization must not include hidden testcase content; use public samples or a small invented toy input only.",
             "For function mode, every official solution should define the function represented by function_signature in that language.",
             "For both mode, every official solution should define only the function represented by function_signature; do not generate main methods, stdin readers, or stdout printing.",

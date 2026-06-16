@@ -4,7 +4,11 @@ import {
   getAlgorithmVisualization,
   type AlgorithmVisualStep,
   type VisualCell,
+  type VisualDsuRow,
+  type VisualGraphEdge,
+  type VisualGraphNode,
   type VisualPointer,
+  type VisualVariable,
 } from "../lib/algorithmVisualizations";
 import { localeText, localeValue, type Locale } from "../lib/i18n";
 import { getVisualSpec } from "../lib/problemModes";
@@ -68,15 +72,41 @@ function GridVisual({ grid }: { grid: VisualCell[][] }) {
   );
 }
 
-function DpVisual({ table, activeCell }: { table: Array<Array<number | null>>; activeCell?: { row: number; col: number } }) {
+function cellRefKey(cell: { row: number; col: number }): string {
+  return `${cell.row}:${cell.col}`;
+}
+
+function DpVisual({
+  table,
+  activeCell,
+  dependencies,
+  rows,
+  cols,
+}: {
+  table: NonNullable<AlgorithmVisualStep["dp"]>;
+  activeCell?: { row: number; col: number };
+  dependencies?: Array<{ row: number; col: number }>;
+  rows?: string[];
+  cols?: string[];
+}) {
+  const dependencyKeys = new Set((dependencies ?? []).map(cellRefKey));
+  const hasLabels = Boolean(rows?.length || cols?.length);
+  const hasAxisColumn = Boolean(rows?.length || cols?.length);
+  const colCount = (table[0]?.length ?? 1) + (hasAxisColumn ? 1 : 0);
   return (
-    <div className="visual-grid dp-grid" style={{ "--visual-cols": table[0]?.length ?? 1 } as CSSProperties}>
-      {table.flatMap((row, rowIndex) => row.map((value, colIndex) => {
+    <div className={hasLabels ? "visual-grid dp-grid labeled" : "visual-grid dp-grid"} style={{ "--visual-cols": colCount } as CSSProperties}>
+      {hasAxisColumn ? <div className="visual-axis-cell" /> : null}
+      {cols?.map((label) => <div className="visual-axis-cell" key={`col-${label}`}>{label}</div>)}
+      {table.flatMap((row, rowIndex) => row.flatMap((value, colIndex) => {
         const active = activeCell?.row === rowIndex && activeCell.col === colIndex;
+        const dependency = dependencyKeys.has(`${rowIndex}:${colIndex}`);
         return (
-          <div className={active ? "visual-cell active" : value === null ? "visual-cell muted" : "visual-cell done"} key={`${rowIndex}-${colIndex}`}>
-            <span>{value ?? "-"}</span>
-          </div>
+          [
+            colIndex === 0 && hasAxisColumn ? <div className="visual-axis-cell" key={`row-${rowIndex}`}>{rows?.[rowIndex] ?? ""}</div> : null,
+            <div className={active ? "visual-cell active" : dependency ? "visual-cell candidate" : value === null ? "visual-cell muted" : "visual-cell done"} key={`${rowIndex}-${colIndex}`}>
+              <span>{value ?? "-"}</span>
+            </div>,
+          ]
         );
       }))}
     </div>
@@ -92,6 +122,63 @@ function StackVisual({ locale, stack }: { locale: Locale; stack: NonNullable<Alg
           <small>i={item.index}</small>
         </div>
       )) : <span className="muted">{localeText(locale, { zh: "空", en: "empty" })}</span>}
+    </div>
+  );
+}
+
+function VariablesVisual({ variables }: { variables: VisualVariable[] }) {
+  return (
+    <div className="visual-variables">
+      {variables.map((item) => (
+        <div className={item.changed ? "visual-variable changed" : "visual-variable"} key={item.name}>
+          <span>{item.name}</span>
+          <strong>{item.value}</strong>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function GraphVisual({ graph }: { graph: { nodes: VisualGraphNode[]; edges: VisualGraphEdge[]; frontier?: string[] } }) {
+  const stateByNode = new Map(graph.nodes.map((node) => [node.id, node.state]));
+  return (
+    <div className="visual-graph-pane">
+      <div className="visual-graph-nodes">
+        {graph.nodes.map((node) => (
+          <span className={node.state ? `visual-graph-node ${node.state}` : "visual-graph-node"} key={node.id}>
+            {node.label ?? node.id}
+          </span>
+        ))}
+      </div>
+      <div className="visual-graph-edges">
+        {graph.edges.map((edge, index) => {
+          const inherited = edge.state ?? stateByNode.get(edge.to);
+          return (
+            <span className={inherited ? `visual-graph-edge ${inherited}` : "visual-graph-edge"} key={`${edge.from}-${edge.to}-${index}`}>
+              {edge.from}{" -> "}{edge.to}{edge.label ? ` (${edge.label})` : ""}
+            </span>
+          );
+        })}
+      </div>
+      {graph.frontier?.length ? (
+        <div className="visual-queue">
+          {graph.frontier.map((item) => <span key={item}>{item}</span>)}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function DsuVisual({ rows }: { rows: VisualDsuRow[] }) {
+  return (
+    <div className="visual-dsu">
+      {rows.map((row) => (
+        <div className={row.state ? `visual-dsu-row ${row.state}` : "visual-dsu-row"} key={row.node}>
+          <span>{row.node}</span>
+          <strong>{row.parent}</strong>
+          {row.rank ? <small>{row.rank}</small> : null}
+        </div>
+      ))}
     </div>
   );
 }
@@ -116,18 +203,45 @@ function StaticVisual({ problem, locale }: { problem?: ProblemDetail; locale: Lo
 function StepStage({ locale, step }: { locale: Locale; step: AlgorithmVisualStep }) {
   return (
     <div className="visual-stage">
+      {step.variables ? <VariablesVisual variables={step.variables} /> : null}
       {step.array ? <LinearVisual values={step.array} pointers={step.pointers} /> : null}
       {step.chars ? <LinearVisual values={step.chars} pointers={step.pointers} windowRange={step.window} /> : null}
       {step.hashRows ? <HashVisual rows={step.hashRows} /> : null}
       {step.grid ? <GridVisual grid={step.grid} /> : null}
-      {step.dp ? <DpVisual table={step.dp} activeCell={step.activeCell} /> : null}
+      {step.dp ? <DpVisual table={step.dp} activeCell={step.activeCell} dependencies={step.dependencies} rows={step.dpRows} cols={step.dpCols} /> : null}
       {step.stack ? <StackVisual locale={locale} stack={step.stack} /> : null}
+      {step.graph ? <GraphVisual graph={step.graph} /> : null}
+      {step.dsu ? <DsuVisual rows={step.dsu} /> : null}
       {step.queue ? (
         <div className="visual-queue">
           {step.queue.map((item) => <span key={item}>{item}</span>)}
         </div>
       ) : null}
       {step.result ? <div className="visual-result">{step.result}</div> : null}
+    </div>
+  );
+}
+
+function insightText(locale: Locale, value?: { zh: string; en?: string }): string {
+  return value ? localeText(locale, value) : "";
+}
+
+function StepInsights({ locale, step }: { locale: Locale; step: AlgorithmVisualStep }) {
+  const items = [
+    { label: localeText(locale, { zh: "动作", en: "Operation" }), value: insightText(locale, step.operation) },
+    { label: localeText(locale, { zh: "判断", en: "Decision" }), value: insightText(locale, step.decision) },
+    { label: localeText(locale, { zh: "变化", en: "Delta" }), value: insightText(locale, step.delta) },
+  ].filter((item) => item.value.trim());
+
+  if (!items.length) return null;
+  return (
+    <div className="visual-insights">
+      {items.map((item) => (
+        <div className="visual-insight" key={item.label}>
+          <span>{item.label}</span>
+          <strong>{item.value}</strong>
+        </div>
+      ))}
     </div>
   );
 }
@@ -167,11 +281,13 @@ export function AlgorithmVisualizer({ problem, locale }: { problem?: ProblemDeta
         <strong>{stepIndex + 1}/{demo.steps.length}</strong>
       </div>
       <div className="visual-demo-meta">
+        {demo.fitLabel ? <span>{localeText(locale, demo.fitLabel)}</span> : null}
         {demo.templateName ? <span>{localeText(locale, { zh: "模板", en: "Template" })}: {localeText(locale, demo.templateName)}</span> : null}
         <span>{demo.input}</span>
         <span>{localeText(locale, demo.invariant)}</span>
       </div>
       <StepStage locale={locale} step={step} />
+      <StepInsights locale={locale} step={step} />
       <div className="visual-narration" aria-live="polite">
         <strong>{localeText(locale, step.title)}</strong>
         <p>{localeText(locale, step.description)}</p>
