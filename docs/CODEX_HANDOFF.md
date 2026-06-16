@@ -1,10 +1,20 @@
 # Codex Handoff
 
-Updated: 2026-06-15
+Updated: 2026-06-16
 
 ## Current Goal
 
 Upgrade the current FastAPI + PostgreSQL + Redis + Docker Worker + static frontend FastOJ prototype into an AI-explainable interview training OJ platform. The target includes AI explanation/review/hints, hidden-test isolation, Redis Streams worker flow, WebSocket-first judge status, Docker sandbox hardening, Vite + React + TypeScript frontend, tests, Docker verification, and README updates.
+
+## 2026-06-16 Learning Path Graph And Algorithm Visualizations
+
+- The graph page is now a learning-path planner instead of a tag-filter duplicate. `TrainingGraph` uses `frontend/src/lib/learningPath.ts` for explicit topic data, prerequisite/advance/combine/contrast relationships, recommended problem ordering, visualized-problem coverage, mastery metrics, prerequisites, next steps, and common traps.
+- Selecting a graph node now opens an on-demand topic detail drawer inside the canvas. The drawer offers three intentional actions: start the next recommended problem, practice the topic through library filters, or open a visualized exercise. Node selection itself no longer mutates library filters.
+- The workbench detail dock has a separate `Visual` tab. `frontend/src/components/AlgorithmVisualizer.tsx` renders interactive step controls, autoplay, range scrubbing, invariants, and stable visual stages for arrays, windows, hash rows, grids, DP tables, queues, and stacks.
+- First supported interactive demos cover `two-sum`, `move-zeroes`, `sort-colors`, `3sum`, `longest-substring-without-repeating-characters`, `search-insert-position`, `rotting-oranges`, `minimum-path-sum`, and `daily-temperatures`. Unsupported problems still fall back to the prior static visual flow.
+- Graph visual shortcuts call `openProblem(id, "visual")`, so users land directly on the visual tab. Library/recommendation opens still default to public cases.
+- README and README.zh-CN were updated to describe the learning-path graph and interactive algorithm visualizations.
+- Verification passed: `uv run ruff check .`; `uv run pytest` (285 passed); `cd frontend && npm run build` (existing Vite large chunk warnings); `cd frontend && npm test` (13 files / 63 tests).
 
 ## 2026-06-15 Logic Audit, Hidden-Case Hardening, And Admin UI Fixes
 

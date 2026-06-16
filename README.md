@@ -36,7 +36,7 @@ frontend tour, operations, and code entry points.
 - **A product frontend, not just forms.** The React UI includes a searchable
   library, card/list layouts, Monaco editing, split result panels, output diffs,
   judge timelines, AI copilot, account settings, shared discussions, a React Flow
-  training graph, and a full admin console.
+  learning-path graph, interactive algorithm visualizations, and a full admin console.
 - **Admin-grade problem operations.** Administrators can generate original
   drafts, import external problem material, stream Agent traces over SSE,
   validate official solutions in the sandbox, manage users and permissions, edit
@@ -71,14 +71,17 @@ frontend tour, operations, and code entry points.
 2. **Problem library** - search, filter by tag/difficulty, see filtered total,
    completed, and current-page counts, switch between visual cards and a dense
    OJ-style list, and jump into recommended practice.
-3. **Coding workbench** - read the statement, code in Monaco, edit public-run
-   inputs, compare official expected output with your output, submit for hidden
-   judging, and watch realtime status. Wrong answers keep the judge feedback,
-   diff view, submission code, and AI follow-up in one place.
+3. **Coding workbench** - read the statement, step through the visual tab for
+   supported algorithms, code in Monaco, edit public-run inputs, compare official
+   expected output with your output, submit for hidden judging, and watch
+   realtime status. Wrong answers keep the judge feedback, diff view, submission
+   code, and AI follow-up in one place.
 4. **AI Copilot** - request progressive hints, failed-submission explanations,
    code review, and contextual chat in the active UI language.
-5. **Training graph** - browse topic nodes built with React Flow and return to
-   the library with the matching tag filter applied.
+5. **Training graph** - browse a React Flow learning path with prerequisite,
+   advance, combination, and contrast edges; each topic opens a planning drawer
+   with mastery stats, prerequisites, next topics, traps, recommended problems,
+   practice filters, and direct links to visualized exercises.
 6. **Admin console** - manage problems, testcase sets, users, permissions, AI
    authoring drafts, import workflows, Agent run traces, official solutions, and
    draft publication from one protected workspace.
@@ -97,7 +100,7 @@ is saved to the user profile after sign-in.
 | Training Graph | Auth Flow |
 | --- | --- |
 | ![FastOJ knowledge graph with topic cards and progress counts](docs/screenshots/graph-en.png) | ![FastOJ login and registration screen with account form, confirm password, product proof chips, and auth dialogs](docs/screenshots/auth-en.png) |
-| Topic map built with React Flow; clicking a node returns to the library with a tag filter applied. | Dedicated login/register screen with confirm password and clear success/error dialogs that keeps account, submissions, drafts, and AI feedback tied together. |
+| Learning-path map built with React Flow; selecting a node opens topic goals, prerequisite/next-step chips, mastery stats, recommended problems, a practice-filter action, and visualized-exercise shortcuts. | Dedicated login/register screen with confirm password and clear success/error dialogs that keeps account, submissions, drafts, and AI feedback tied together. |
 
 | Admin Console |
 | --- |

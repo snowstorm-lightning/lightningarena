@@ -41,7 +41,6 @@ import {
   getFunctionSpec,
   getLocalizedFunctionDescription,
   getProblemMode,
-  getVisualSpec,
   isLikelyStaleAcmDraft,
   nextSupportedJudgeMode,
   type JudgeMode,
@@ -56,7 +55,6 @@ import {
   localizeTags,
   localeLabel,
   localeText,
-  localeValue,
   localizedProblem,
   matchesLocalizedProblem,
   nextLocale,
@@ -150,6 +148,9 @@ const AICopilotPanel = React.lazy(() =>
 const AuthPage = React.lazy(() =>
   import("./components/AuthPages").then(({ AuthPage }) => ({ default: AuthPage })),
 );
+const AlgorithmVisualizer = React.lazy(() =>
+  import("./components/AlgorithmVisualizer").then(({ AlgorithmVisualizer }) => ({ default: AlgorithmVisualizer })),
+);
 const CodeBlock = React.lazy(() =>
   import("./components/CodeBlock").then(({ CodeBlock }) => ({ default: CodeBlock })),
 );
@@ -173,9 +174,15 @@ const TrainingGraph = React.lazy(() =>
 );
 
 type View = "library" | "workbench" | "graph" | "auth" | "settings" | "admin";
-type DetailTab = "cases" | "hint" | "solution" | "judge" | "trail" | "discussion";
+type DetailTab = "cases" | "visual" | "hint" | "solution" | "judge" | "trail" | "discussion";
 type AuthMode = "login" | "register";
 type LibraryLayout = "card" | "list";
+type LibraryFilterState = {
+  keyword: string;
+  difficulty: string;
+  tags: string;
+  page: number;
+};
 type AppTheme = "light" | "dark";
 type ProblemAuthoringMode = "function" | "acm" | "both";
 type AgentTab = "authoring" | "import";
@@ -283,6 +290,10 @@ const AI_PROFILE_FALLBACKS: Record<AIModelProfile, AIProfile> = {
     checked_at: null,
   },
 };
+
+function defaultLibraryFilters(): LibraryFilterState {
+  return { keyword: "", difficulty: "", tags: "", page: 1 };
+}
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 const percent = (value: number) => Math.round(clamp(value, 0, 1) * 100);
@@ -617,26 +628,25 @@ function AIModelDropdown({
   );
 }
 
-function LibraryPage({
+export function LibraryPage({
   selectedId,
-  selectedTag,
+  filters: libraryFilters,
   locale,
   currentUser,
+  onFiltersChange,
   onSelect,
   onGraph,
 }: {
   selectedId: string | null;
-  selectedTag: string;
+  filters: LibraryFilterState;
   locale: Locale;
   currentUser: CurrentUser | null;
+  onFiltersChange: React.Dispatch<React.SetStateAction<LibraryFilterState>>;
   onSelect: (id: string) => void;
   onGraph: () => void;
 }) {
   const text = getUI(locale);
-  const [keyword, setKeyword] = useState("");
-  const [difficulty, setDifficulty] = useState("");
-  const [tags, setTags] = useState(selectedTag);
-  const [page, setPage] = useState(1);
+  const { keyword, difficulty, tags, page } = libraryFilters;
   const [layout, setLayout] = useState<LibraryLayout>(() => {
     const defaultVersion = localStorage.getItem("fastoj.libraryLayoutDefaultVersion");
     if (defaultVersion !== LIBRARY_LAYOUT_DEFAULT_VERSION) return "list";
@@ -649,11 +659,6 @@ function LibraryPage({
     return clamp(Number.isFinite(saved) ? saved : 218, 176, 320);
   });
   const [sidebarResizing, setSidebarResizing] = useState(false);
-
-  useEffect(() => {
-    setTags(selectedTag);
-    setPage(1);
-  }, [selectedTag]);
 
   useEffect(() => {
     localStorage.setItem("fastoj.libraryLayout", layout);
@@ -670,12 +675,12 @@ function LibraryPage({
 
   const trimmedKeyword = keyword.trim();
   const needsLocalizedSearch = !LOCALE_META[locale].sourceText && Array.from(trimmedKeyword).some((char) => char.charCodeAt(0) > 127);
-  const filters: ProblemFilters = { keyword: needsLocalizedSearch ? "" : keyword, difficulty, tags: canonicalTagQuery(tags, locale), page };
+  const apiFilters: ProblemFilters = { keyword: needsLocalizedSearch ? "" : keyword, difficulty, tags: canonicalTagQuery(tags, locale), page };
   const problemsQuery = useQuery({
-    queryKey: ["problems", "library", filters, needsLocalizedSearch, currentUser?.id ?? "guest"],
+    queryKey: ["problems", "library", apiFilters, needsLocalizedSearch, currentUser?.id ?? "guest"],
     queryFn: async () => {
-      if (!needsLocalizedSearch) return api.problemList(filters);
-      const localizedFilters = { ...filters, page: 1, page_size: 100 };
+      if (!needsLocalizedSearch) return api.problemList(apiFilters);
+      const localizedFilters = { ...apiFilters, page: 1, page_size: 100 };
       const firstPage = await api.problemList(localizedFilters);
       const remainingPages = Array.from(
         { length: Math.max(0, firstPage.pagination.total_pages - 1) },
@@ -716,11 +721,12 @@ function LibraryPage({
   const recommendation = problems.find((problem) => problem.ac_rate < 0.45) ?? problems[0];
   const nextDisabled = problemsQuery.isLoading || totalPages <= 0 || page >= totalPages;
 
+  function updateFilters(patch: Partial<LibraryFilterState>) {
+    onFiltersChange((value) => ({ ...value, ...patch }));
+  }
+
   function resetFilters() {
-    setKeyword("");
-    setDifficulty("");
-    setTags("");
-    setPage(1);
+    onFiltersChange(defaultLibraryFilters());
   }
 
   function startSidebarResize(event: React.PointerEvent<HTMLDivElement>) {
@@ -766,9 +772,9 @@ function LibraryPage({
         </div>
         <div className="library-sidebar-content" aria-hidden={!sidebarOpen}>
           <div className="filter-group">
-            <input placeholder={text.keyword} value={keyword} onChange={(event) => { setKeyword(event.target.value); setPage(1); }} tabIndex={sidebarOpen ? 0 : -1} />
-            <DifficultyDropdown value={difficulty} locale={locale} onChange={(value) => { setDifficulty(value); setPage(1); }} />
-            <input placeholder={text.tagsPlaceholder} value={tags} onChange={(event) => { setTags(event.target.value); setPage(1); }} tabIndex={sidebarOpen ? 0 : -1} />
+            <input placeholder={text.keyword} value={keyword} onChange={(event) => { updateFilters({ keyword: event.target.value, page: 1 }); }} tabIndex={sidebarOpen ? 0 : -1} />
+            <DifficultyDropdown value={difficulty} locale={locale} onChange={(value) => { updateFilters({ difficulty: value, page: 1 }); }} />
+            <input placeholder={text.tagsPlaceholder} value={tags} onChange={(event) => { updateFilters({ tags: event.target.value, page: 1 }); }} tabIndex={sidebarOpen ? 0 : -1} />
             <button title={text.resetFilters} onClick={resetFilters} tabIndex={sidebarOpen ? 0 : -1}>{text.resetFilters}</button>
           </div>
           <div className="side-metrics">
@@ -828,9 +834,9 @@ function LibraryPage({
           ))}
         </div>
         <div className="pager">
-          <button disabled={page <= 1 || problemsQuery.isLoading} onClick={() => setPage((value) => Math.max(1, value - 1))}>{text.previous}</button>
+          <button disabled={page <= 1 || problemsQuery.isLoading} onClick={() => onFiltersChange((value) => ({ ...value, page: Math.max(1, value.page - 1) }))}>{text.previous}</button>
           <span>{text.page} {page}{totalPages > 0 ? ` / ${totalPages}` : ""}</span>
-          <button disabled={nextDisabled} onClick={() => setPage((value) => value + 1)}>{text.next}</button>
+          <button disabled={nextDisabled} onClick={() => onFiltersChange((value) => ({ ...value, page: value.page + 1 }))}>{text.next}</button>
         </div>
       </section>
     </main>
@@ -1535,6 +1541,7 @@ function Workspace({
   problemId,
   locale,
   theme,
+  initialDetailTab,
   currentUser,
   onBackToLibrary,
   onRequireAuth,
@@ -1543,6 +1550,7 @@ function Workspace({
   problemId: string | null;
   locale: Locale;
   theme: AppTheme;
+  initialDetailTab: DetailTab;
   currentUser: CurrentUser | null;
   onBackToLibrary: () => void;
   onRequireAuth: () => void;
@@ -1679,8 +1687,8 @@ function Workspace({
     setRunSnapshot(null);
     setActiveRunCase(0);
     clearCopilotState();
-    setDetailTab("cases");
-  }, [problemId]);
+    setDetailTab(initialDetailTab);
+  }, [problemId, initialDetailTab]);
 
   useEffect(() => () => stopStatusStream(), []);
 
@@ -2279,6 +2287,7 @@ function DetailDock({
     <section className="detail-dock statement-detail-dock judge-region">
       <div className="tabs" role="tablist" aria-label={localeText(locale, { zh: "题目详情", en: "Problem details" })}>
         <TabButton tab="cases" active={detailTab} onClick={setDetailTab}>{text.publicCases}</TabButton>
+        <TabButton tab="visual" active={detailTab} onClick={setDetailTab}>{text.visual}</TabButton>
         <TabButton tab="hint" active={detailTab} onClick={setDetailTab}>{text.officialHint}</TabButton>
         <TabButton tab="solution" active={detailTab} onClick={setDetailTab}>{text.solution}</TabButton>
         <TabButton tab="judge" active={detailTab} onClick={setDetailTab}>{text.judge}</TabButton>
@@ -2287,6 +2296,11 @@ function DetailDock({
       </div>
       <div className="detail-panel">
         {detailTab === "cases" ? <SampleCases problem={problem} locale={locale} /> : null}
+        {detailTab === "visual" ? (
+          <Suspense fallback={<LazySurface className="visual-panel" label={localeText(locale, { zh: "正在加载可视化...", en: "Loading visualization..." })} />}>
+            <AlgorithmVisualizer problem={problem} locale={locale} />
+          </Suspense>
+        ) : null}
         {detailTab === "hint" ? <ProblemGuidance problem={problem} locale={locale} /> : null}
         {detailTab === "solution" ? <OfficialSolution solution={solution} locale={locale} /> : null}
         {detailTab === "judge" ? (
@@ -2322,28 +2336,10 @@ function ProblemGuidance({ problem, locale }: { problem?: ProblemDetail; locale:
   const displayProblem = localizedProblem(problem, locale);
   return (
     <section className="problem-guidance">
-      <ProblemVisual problem={problem} locale={locale} />
       <article className="prose-panel hint-panel">
         <h3>{text.officialHint}</h3>
         {displayProblem?.hint ? <MarkdownBlock value={displayProblem.hint} /> : <p>{text.noHint}</p>}
       </article>
-    </section>
-  );
-}
-
-function ProblemVisual({ problem, locale }: { problem?: ProblemDetail; locale: Locale }) {
-  const visual = getVisualSpec(problem);
-  return (
-    <section className="visual-panel" aria-label={localeText(locale, { zh: "图形化讲解", en: "Visual explanation" })}>
-      <h3>{localeText(locale, visual.title)}</h3>
-      <div className="visual-flow">
-        {localeValue(locale, visual.steps).map((step, index) => (
-          <div className="visual-step" key={step}>
-            <span>{index + 1}</span>
-            <p>{step}</p>
-          </div>
-        ))}
-      </div>
     </section>
   );
 }
@@ -5853,7 +5849,7 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
   );
 }
 
-function App() {
+export function App() {
   const recentProblemId = useAppStore((state) => state.recentProblemId);
   const [selectedId, setSelectedId] = useState<string | null>(recentProblemId);
   const [view, setView] = useState<View>(recentProblemId ? "workbench" : "library");
@@ -5862,7 +5858,8 @@ function App() {
   const [theme, setTheme] = useState<AppTheme>(() => (localStorage.getItem("fastoj.theme") === "light" ? "light" : "dark"));
   const [authenticated, setAuthenticated] = useState(hasStoredAuth());
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
-  const [graphTag, setGraphTag] = useState("");
+  const [libraryFilters, setLibraryFilters] = useState<LibraryFilterState>(() => defaultLibraryFilters());
+  const [workbenchInitialTab, setWorkbenchInitialTab] = useState<DetailTab>("cases");
   const problemsQuery = useQuery({ queryKey: ["problems", "graph"], queryFn: () => api.problems({}) });
   const problems = useMemo(() => problemsQuery.data ?? [], [problemsQuery.data]);
 
@@ -5911,7 +5908,8 @@ function App() {
     };
   }, [authenticated]);
 
-  function openProblem(id: string) {
+  function openProblem(id: string, detailTab: DetailTab = "cases") {
+    setWorkbenchInitialTab(detailTab);
     setSelectedId(id);
     setView("workbench");
   }
@@ -5955,12 +5953,23 @@ function App() {
         </Suspense>
       ) : null}
       {view === "admin" ? <AdminPage locale={locale} currentUser={currentUser} onBack={() => setView("library")} /> : null}
-      {view === "library" ? <LibraryPage selectedId={selectedId} selectedTag={graphTag} locale={locale} currentUser={currentUser} onSelect={openProblem} onGraph={() => setView("graph")} /> : null}
+      {view === "library" ? (
+        <LibraryPage
+          selectedId={selectedId}
+          filters={libraryFilters}
+          locale={locale}
+          currentUser={currentUser}
+          onFiltersChange={setLibraryFilters}
+          onSelect={openProblem}
+          onGraph={() => setView("graph")}
+        />
+      ) : null}
       {view === "workbench" ? (
         <Workspace
           problemId={selectedId}
           locale={locale}
           theme={theme}
+          initialDetailTab={workbenchInitialTab}
           currentUser={currentUser}
           onBackToLibrary={() => setView("library")}
           authenticated={authenticated}
@@ -5976,10 +5985,12 @@ function App() {
           <TrainingGraph
             problems={problems}
             locale={locale}
-            onTag={(tag) => {
-              setGraphTag(tag);
+            onPracticeTopic={(topic) => {
+              setLibraryFilters((filters) => ({ ...filters, tags: topic.tags.join(", "), page: 1 }));
               setView("library");
             }}
+            onOpenProblem={openProblem}
+            onOpenVisualProblem={(id) => openProblem(id, "visual")}
           />
         </Suspense>
       ) : null}

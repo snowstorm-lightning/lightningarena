@@ -1,5 +1,15 @@
 # Codex Progress
 
+## 2026-06-16 Learning Path Graph And Algorithm Visualizations
+
+- [x] Reworked the React Flow graph from tag-filter cards into a learning-path map with topic levels, prerequisite/advance/combine/contrast edges, mastery metrics, prerequisite and next-step chips, common traps, recommended problem order, practice-filter action, and visualized-exercise shortcut.
+- [x] Changed the graph topic detail surface into an on-demand drawer inside the canvas, with a compact top summary bar and a details toggle so the learning map keeps the primary viewport.
+- [x] Added `frontend/src/lib/learningPath.ts` so graph topics, tags, recommended slugs, visual slugs, and progress calculations are explicit frontend product data instead of being inferred from a fixed tag list.
+- [x] Added an independent workbench `Visual` tab and `AlgorithmVisualizer` component. Supported demos now include hash scan, read/write pointers, three-way partition, sorted two pointers, sliding window, binary search, grid BFS, DP table filling, and monotonic stack walkthroughs.
+- [x] Graph visual shortcuts open the selected problem directly on the workbench visual tab; ordinary topic practice still routes through the problem library with topic tags applied.
+- [x] Updated README and README.zh-CN to describe the learning-path graph and interactive visualizations instead of the old node-click tag-filter behavior.
+- [x] Verification passed: `uv run ruff check .`; `uv run pytest` (285 passed); `cd frontend && npm run build` (existing Vite large chunk warnings); `cd frontend && npm test` (13 files / 63 tests).
+
 ## 2026-06-15 Logic Audit, Hidden-Case Hardening, And Admin UI Fixes
 
 - [x] Hardened hidden-testcase isolation across judge execution, submission detail responses, AI explain contexts, admin solution-generation contexts, and authoring repair prompts. Hidden failures now return generic status text and redact even short hidden input/output values instead of only values with 8+ characters.
