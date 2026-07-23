@@ -13,9 +13,12 @@ Docker 沙箱判题、React/Monaco 编程工作台、双语界面、管理后台
 样例来研究：判题队列、沙箱执行、异步 Worker、AI Provider 路由、管理后台和
 产品级前端交互都在同一个代码库里。
 
-如果你是第一次读这个仓库，建议先看 [FastOJ 项目深度教学指南](docs/project-guide/README.md)。
-它按新人学习路径组织，从整体架构、判题链路、数据模型、AI 安全、前端导览到运行排障，
-并提供直接可点的代码入口。
+如果你是第一次读这个仓库，请从 [FastOJ 新人学习指南](docs/project-guide/README.md) 和
+[第一天上手](docs/project-guide/00-first-day.md) 开始。路线先带你跑通 Run/Submit，
+再建立系统地图、追一次真实请求并完成第一次低风险改动，之后才按职责进入前端、判题、
+AI 安全、多智能体评估和运维专题。仓库内的
+[交互式系统导览](docs/project-guide/interactive/index.html) 可以直接本地打开，用可点击步骤
+学习系统地图、判题、数据关系和 Agent 质量门禁；它不会进入生产产品或 API 路由。
 
 ## 为什么有吸引力
 

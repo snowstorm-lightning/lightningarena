@@ -1,0 +1,959 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>FastOJ 本地交互式系统导览</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #f4f7fb;
+      --grid: rgba(49, 67, 94, 0.06);
+      --surface: #ffffff;
+      --surface-soft: #f7f9fc;
+      --ink: #172033;
+      --muted: #60708a;
+      --border: #d7dfeb;
+      --accent: #087f5b;
+      --accent-soft: #e8f7f1;
+      --info: #1769c2;
+      --warning: #b96b00;
+      --danger: #c2415d;
+      --shadow: 0 16px 45px rgba(34, 49, 75, 0.09);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --page: #070d15;
+      --grid: rgba(121, 148, 181, 0.08);
+      --surface: #111b2a;
+      --surface-soft: #0c1522;
+      --ink: #f3f6fb;
+      --muted: #a8b7cc;
+      --border: #2a3b53;
+      --accent: #36d399;
+      --accent-soft: #0b3026;
+      --info: #5da9ff;
+      --warning: #ffba4a;
+      --danger: #ff7792;
+      --shadow: 0 18px 48px rgba(0, 0, 0, 0.24);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      color: var(--ink);
+      background:
+        linear-gradient(var(--grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid) 1px, transparent 1px),
+        var(--page);
+      background-size: 28px 28px;
+    }
+
+    button,
+    a {
+      font: inherit;
+    }
+
+    button {
+      color: inherit;
+      cursor: pointer;
+    }
+
+    button:focus-visible,
+    a:focus-visible {
+      outline: 3px solid color-mix(in srgb, var(--info) 45%, transparent);
+      outline-offset: 2px;
+    }
+
+    .page {
+      width: min(1380px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 24px 0 56px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: 28px;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      width: 360px;
+      height: 360px;
+      right: -130px;
+      top: -210px;
+      border-radius: 50%;
+      background: radial-gradient(circle, color-mix(in srgb, var(--accent) 28%, transparent), transparent 68%);
+      pointer-events: none;
+    }
+
+    .hero-top,
+    .source-actions,
+    .scenario-buttons,
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .hero-top {
+      justify-content: space-between;
+    }
+
+    .eyebrow {
+      color: var(--accent);
+      font-weight: 850;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      max-width: 900px;
+      margin: 14px 0 8px;
+      font-size: clamp(2rem, 4vw, 3.5rem);
+      line-height: 1.05;
+      letter-spacing: -0.045em;
+    }
+
+    .hero p {
+      max-width: 880px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 1.02rem;
+      line-height: 1.7;
+    }
+
+    .notice {
+      margin-top: 20px;
+      padding: 13px 15px;
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+      color: var(--muted);
+      background: var(--accent-soft);
+      line-height: 1.6;
+    }
+
+    .button,
+    .topic,
+    .step {
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+    }
+
+    .button {
+      min-height: 38px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      color: var(--ink);
+      text-decoration: none;
+    }
+
+    .button:hover,
+    .button.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .button.secondary {
+      color: var(--info);
+    }
+
+    .topics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .topic {
+      min-height: 92px;
+      padding: 16px;
+      border-radius: 14px;
+      text-align: left;
+    }
+
+    .topic strong,
+    .topic span {
+      display: block;
+    }
+
+    .topic strong {
+      margin-bottom: 6px;
+      font-size: 1rem;
+    }
+
+    .topic span {
+      color: var(--muted);
+      font-size: 0.82rem;
+      line-height: 1.4;
+    }
+
+    .topic:hover,
+    .topic.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      transform: translateY(-1px);
+    }
+
+    .intro,
+    .scenarios {
+      padding: 18px 22px;
+    }
+
+    .intro {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(250px, 0.45fr);
+      align-items: center;
+      gap: 24px;
+    }
+
+    .intro h2,
+    .detail h2,
+    .transcript h2 {
+      margin: 0;
+    }
+
+    .intro p,
+    .scenarios p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .progress {
+      display: grid;
+      grid-template-columns: auto minmax(100px, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-track {
+      height: 8px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: var(--border);
+    }
+
+    .progress-bar {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--info), var(--accent));
+      transition: width 180ms ease;
+    }
+
+    .scenarios {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 18px;
+    }
+
+    .scenarios[hidden] {
+      display: none;
+    }
+
+    .scenario-buttons .button.active {
+      border-color: var(--warning);
+      background: color-mix(in srgb, var(--warning) 13%, var(--surface));
+    }
+
+    .workspace {
+      min-height: 560px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(340px, 0.8fr);
+      overflow: hidden;
+    }
+
+    .flow-wrap {
+      min-width: 0;
+      display: grid;
+      grid-template-rows: 1fr auto;
+      padding: 24px;
+      background: var(--surface-soft);
+    }
+
+    .flow {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(145px, 1fr));
+      align-content: center;
+      gap: 34px 16px;
+    }
+
+    .flow.judge {
+      grid-template-columns: repeat(5, minmax(130px, 1fr));
+    }
+
+    .flow li {
+      position: relative;
+      min-width: 0;
+    }
+
+    .flow li:not(:last-child)::after {
+      content: "→";
+      position: absolute;
+      top: 50%;
+      right: -14px;
+      transform: translate(50%, -50%);
+      color: var(--muted);
+      font-weight: 900;
+    }
+
+    .flow.judge li:nth-child(5n):not(:last-child)::after,
+    .flow:not(.judge) li:nth-child(4n):not(:last-child)::after {
+      content: "↙";
+      top: calc(100% + 17px);
+      right: 50%;
+    }
+
+    .step {
+      width: 100%;
+      min-height: 106px;
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr);
+      align-items: start;
+      gap: 10px;
+      padding: 13px;
+      border-radius: 13px;
+      color: var(--ink);
+      text-align: left;
+    }
+
+    .step:hover,
+    .step.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+      transform: translateY(-2px);
+    }
+
+    .step.visited {
+      border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+    }
+
+    .step-number {
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      border: 1px solid currentColor;
+      border-radius: 10px;
+      color: var(--info);
+      font-weight: 850;
+    }
+
+    .step strong,
+    .step small {
+      display: block;
+      overflow-wrap: anywhere;
+    }
+
+    .step strong {
+      line-height: 1.3;
+    }
+
+    .step small {
+      margin-top: 7px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .controls {
+      justify-content: space-between;
+      padding-top: 22px;
+    }
+
+    .detail {
+      min-width: 0;
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      border-left: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .detail-heading,
+    .facts,
+    .source {
+      padding: 24px;
+    }
+
+    .component {
+      display: inline-flex;
+      padding: 5px 9px;
+      border: 1px solid var(--info);
+      border-radius: 999px;
+      color: var(--info);
+      font: 0.78rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .detail h2 {
+      margin-top: 16px;
+      font-size: 1.45rem;
+    }
+
+    .detail-heading p {
+      margin: 8px 0 0;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+
+    .facts {
+      margin: 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .facts div {
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .facts dt {
+      margin-bottom: 6px;
+      color: var(--muted);
+      font-size: 0.75rem;
+      font-weight: 850;
+      letter-spacing: 0.06em;
+    }
+
+    .facts dd {
+      margin: 0;
+      line-height: 1.58;
+    }
+
+    .source {
+      align-self: end;
+      border-top: 1px solid var(--border);
+      background: var(--surface-soft);
+    }
+
+    .source h3 {
+      margin: 0 0 8px;
+    }
+
+    .source-path,
+    .command {
+      display: block;
+      width: 100%;
+      margin: 7px 0;
+      padding: 10px 11px;
+      overflow-wrap: anywhere;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      color: var(--ink);
+      background: var(--surface);
+      font: 0.82rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .source-note,
+    .copy-status {
+      color: var(--muted);
+      font-size: 0.8rem;
+      line-height: 1.5;
+    }
+
+    .copy-status {
+      min-height: 1.3em;
+      margin-top: 8px;
+      color: var(--accent);
+    }
+
+    .transcript {
+      padding: 22px;
+    }
+
+    .transcript > p {
+      margin: 7px 0 18px;
+      color: var(--muted);
+    }
+
+    .transcript ol {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+    }
+
+    .transcript li {
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+      line-height: 1.5;
+    }
+
+    .transcript li strong {
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .transcript li span {
+      color: var(--muted);
+    }
+
+    @media (max-width: 1050px) {
+      .topics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .detail {
+        border-top: 1px solid var(--border);
+        border-left: 0;
+      }
+
+      .flow,
+      .flow.judge {
+        grid-template-columns: repeat(3, minmax(145px, 1fr));
+      }
+
+      .flow li:nth-child(4n):not(:last-child)::after,
+      .flow.judge li:nth-child(5n):not(:last-child)::after {
+        content: "→";
+        top: 50%;
+        right: -14px;
+      }
+
+      .flow li:nth-child(3n):not(:last-child)::after,
+      .flow.judge li:nth-child(3n):not(:last-child)::after {
+        content: "↙";
+        top: calc(100% + 17px);
+        right: 50%;
+      }
+    }
+
+    @media (max-width: 700px) {
+      .page {
+        width: min(100% - 18px, 1380px);
+        padding-top: 10px;
+      }
+
+      .hero,
+      .intro,
+      .scenarios,
+      .transcript {
+        padding: 18px;
+      }
+
+      .topics,
+      .intro,
+      .scenarios,
+      .transcript ol {
+        grid-template-columns: 1fr;
+      }
+
+      .flow-wrap {
+        padding: 14px;
+      }
+
+      .flow,
+      .flow.judge {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+
+      .flow li:not(:last-child)::after,
+      .flow li:nth-child(3n):not(:last-child)::after,
+      .flow li:nth-child(4n):not(:last-child)::after,
+      .flow.judge li:nth-child(3n):not(:last-child)::after,
+      .flow.judge li:nth-child(5n):not(:last-child)::after {
+        content: "↓";
+        top: auto;
+        right: 50%;
+        bottom: -21px;
+        transform: translateX(50%);
+      }
+
+      .step {
+        min-height: 84px;
+      }
+
+      .detail-heading,
+      .facts,
+      .source {
+        padding: 18px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="hero card">
+      <div class="hero-top">
+        <span class="eyebrow">FastOJ · repository-local guide</span>
+        <button id="theme-toggle" class="button" type="button" aria-pressed="false">切换深色模式</button>
+      </div>
+      <h1>先在本地找到代码，再理解系统</h1>
+      <p>逐步查看每个组件接收什么、改变什么、为什么存在。源码入口首先指向当前仓库中的相对路径；GitHub 只是本地文件不可用时的备用方式。</p>
+      <div class="notice">
+        这是开发者教学文件，不属于 FastOJ 产品页面，也不会随 API 前端发布。直接双击本文件即可使用；若浏览器不展示源码文件，可从仓库根目录启动临时静态服务器。
+      </div>
+    </header>
+
+    <nav id="topics" class="topics" aria-label="导览主题"></nav>
+
+    <section class="intro card" aria-live="polite">
+      <div>
+        <span>当前主题</span>
+        <h2 id="topic-title"></h2>
+        <p id="topic-subtitle"></p>
+      </div>
+      <div class="progress" aria-label="主题进度">
+        <span id="progress-current">1</span>
+        <div class="progress-track"><i id="progress-bar" class="progress-bar"></i></div>
+        <span id="progress-total"></span>
+      </div>
+    </section>
+
+    <section id="scenarios" class="scenarios card" aria-label="判题场景">
+      <div id="scenario-buttons" class="scenario-buttons"></div>
+      <p id="scenario-description"></p>
+    </section>
+
+    <section class="workspace card">
+      <div class="flow-wrap">
+        <ol id="flow" class="flow"></ol>
+        <div class="controls">
+          <button id="previous" class="button" type="button">上一步</button>
+          <button id="next" class="button" type="button">下一步</button>
+        </div>
+      </div>
+
+      <aside class="detail" aria-live="polite" aria-atomic="true">
+        <div class="detail-heading">
+          <span id="detail-component" class="component"></span>
+          <h2 id="detail-title"></h2>
+          <p id="detail-summary"></p>
+        </div>
+        <dl class="facts">
+          <div><dt>输入</dt><dd id="detail-input"></dd></div>
+          <div><dt>状态变化</dt><dd id="detail-change"></dd></div>
+          <div><dt>为什么这样设计</dt><dd id="detail-why"></dd></div>
+        </dl>
+        <div class="source">
+          <h3>本地代码定位</h3>
+          <p class="source-note">路径相对于仓库根目录。优先在本地编辑器中定位；浏览器打开和 GitHub 查看是辅助入口。</p>
+          <code id="source-path" class="source-path"></code>
+          <code id="source-command" class="command"></code>
+          <div class="source-actions">
+            <a id="local-source" class="button" href="">浏览器打开本地文件</a>
+            <button id="copy-path" class="button" type="button">复制路径</button>
+            <button id="copy-command" class="button" type="button">复制定位命令</button>
+            <a id="github-source" class="button secondary" href="" target="_blank" rel="noreferrer">GitHub 备用</a>
+          </div>
+          <div id="copy-status" class="copy-status" role="status"></div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="transcript card">
+      <h2>完整文字路径</h2>
+      <p>交互不是获取内容的唯一方式；当前主题的全部步骤都列在下面。</p>
+      <ol id="transcript-list"></ol>
+    </section>
+  </main>
+
+  <script>
+    "use strict";
+
+    const SOURCE_BASE = "../../../";
+    const GITHUB_BASE = "https://github.com/snowstorm-lightning/fastoj/blob/master/";
+
+    const topics = [
+      { id: "architecture", title: "系统地图", subtitle: "先认识组件职责，再追踪跨边界请求。" },
+      { id: "judge", title: "判题步进", subtitle: "从 Run / Submit 到 Docker，再回到页面终态。" },
+      { id: "data", title: "数据关系", subtitle: "分清长期定义、运行记录与 Agent 草稿。" },
+      { id: "agent", title: "Agent 质量", subtitle: "多角色协作、硬证据、质量门禁和人工审批。" }
+    ];
+
+    const guide = {
+      architecture: [
+        step("学习者界面", "React / Vite", "题库、工作台、Run / Submit、实时结果和 AI 辅助入口。", "用户动作、代码、语言和题目模式", "形成 API 请求；本地保存布局与草稿偏好", "浏览器负责体验，但不是权限、判题或隐藏用例的安全边界。", "frontend/src/main.tsx", "function Workspace"),
+        step("业务入口", "FastAPI", "处理鉴权、请求合同、服务调用和安全响应。", "HTTP / WebSocket 请求", "调用 service，持久化数据或调度后台任务", "API 不在请求线程执行不可信代码或长时间 Agent 工作流。", "backend/main.py", "app = FastAPI"),
+        step("业务事实来源", "PostgreSQL", "长期保存用户、题目、用例、提交、结果和草稿。", "SQLAlchemy 事务", "持久化业务状态", "最终状态不能只存在 Redis 或浏览器内存中。", "backend/models/__init__.py", "class Submission"),
+        step("异步协调", "Redis Streams / PubSub", "分发 judge/agent 任务，维护 heartbeat 并中继实时状态。", "任务 payload 和状态事件", "产生 Stream message、pending/ack 与 PubSub event", "把交互请求和耗时后台工作解耦，同时保留恢复能力。", "backend/services/queue_service.py", "class QueueService"),
+        step("判题监督进程", "Judge Worker", "消费任务，用 parent/child watchdog 监督一次判题。", "Redis judge task", "pending → judging → finished，并最终 ack", "单次阻塞或崩溃不能拖死 Worker heartbeat。", "backend/worker/judge_worker.py", "def run_worker"),
+        step("不可信代码边界", "Docker Sandbox", "禁网、限资源、非 root 地运行多语言代码。", "包装后的代码和单个 testcase", "返回 stdout、exit code、时间和内存", "生产环境不能通过宿主机 subprocess 执行用户代码。", "backend/sandbox/executor.py", "class SandboxExecutor"),
+        step("内容工作流", "Agent Worker", "执行规划、生成、评审、评估和有限修复。", "管理员请求和清洗后的上下文", "生成可审计 AgentStep 与待审批草稿", "模型不能直接访问数据库、发布题目或绕过确定性验证。", "backend/worker/agent_worker.py", "def run_worker")
+      ],
+      judge: [
+        step("点击 Run 或 Submit", "Workspace", "工作台收集代码、语言和 judge mode。", "编辑器代码与当前题目", "创建前端请求 payload", "客户端不能决定隐藏用例内容。", "frontend/src/main.tsx", "async function judge"),
+        step("API 鉴权与校验", "Submission API", "校验身份、题目权限和请求 schema。", "HTTP payload", "进入 Run 或正式 Submit service", "权限和参数合同必须由服务端执行。", "backend/api/submissions/__init__.py", "async def create_submission"),
+        step("创建提交记录", "Submission Service", "写入初始状态，并准备 Function mode 执行包装。", "用户代码、题目模式和语言", "新增 Submission，status=pending", "数据库记录是业务事实；Redis message 只是调度载体。", "backend/services/submission_service.py", "class SubmissionService"),
+        step("检查 Worker 并入队", "Queue Service", "生产路径检查 heartbeat，再 XADD 到 judge stream。", "submission_id 和执行代码", "创建 Stream message 并发布 pending", "Worker 离线时不应把判题压力转移到 API。", "backend/services/queue_service.py", "def enqueue"),
+        step("Worker 获取任务", "Judge Worker parent", "用 consumer group 读取消息并标记 active task。", "Redis Stream message", "启动 judge child；状态转为 judging", "parent 持续 heartbeat，并负责 hard timeout 与崩溃恢复。", "backend/worker/judge_worker.py", "def run_worker"),
+        step("选择可执行用例", "Judge Task", "Run 使用公开输入；Submit 使用正式用例集合。", "题目、提交和 testcases", "形成有序 testcase 列表", "用例选择发生在可信后端，不接受客户端伪造期望输出。", "backend/worker/tasks/judge_task.py", "class JudgeTask"),
+        step("Docker 沙箱执行", "Sandbox Executor", "逐个运行用例，实施网络、资源、权限和输出限制。", "代码、stdin 与语言命令", "得到 stdout、stderr、exit code 和资源指标", "不可信代码必须与 API、数据库和宿主机隔离。", "backend/sandbox/executor.py", "class SandboxExecutor"),
+        step("比较并持久化", "JudgeTask / PostgreSQL", "比较输出、计算 verdict，并写 TestCaseResult。", "沙箱结果与官方期望", "更新 testcase 结果和 Submission 终态", "隐藏用例结果在写入和响应时都省略敏感内容。", "backend/worker/tasks/judge_task.py", "def execute"),
+        step("发布安全状态", "Redis PubSub / API relay", "Worker 发布进度，API relay 转发到对应 WebSocket。", "安全化状态事件", "产生 pending/progress/result/error 消息", "正式提交的隐藏阶段只发送聚合进度。", "backend/api/websocket/status_relay.py", "class StatusRelay"),
+        step("页面获得终态", "WebSocket + polling", "实时事件更新体验，轮询补齐丢失的最终状态。", "WebSocket event 或 submission detail", "更新时间线、结果面板和可用 AI 操作", "实时体验和最终一致性不依赖同一条传输路径。", "frontend/src/main.tsx", "function connectStatus")
+      ],
+      data: [
+        step("题目定义", "Problem", "保存题面、模式、限制、标签和公开状态。", "管理员编辑或已批准草稿", "成为题库中的长期内容实体", "题目定义与任何一次用户提交无关。", "backend/models/__init__.py", "class Problem"),
+        step("题目拥有用例", "Problem 1 → N TestCase", "每个正式用例属于一道题，可标记公开或隐藏。", "input/output、顺序、分数和 I/O metadata", "定义正式判题集合", "TestCase 是题目内容，不是一次运行的结果。", "backend/models/__init__.py", "class TestCase"),
+        step("题目拥有题解", "Problem 1 → N Solution", "官方题解属于题目，不属于某个用户。", "解释、复杂度和多语言代码", "形成可发布的官方解法", "不能把 Solution 错接成 User 的运行记录。", "backend/models/__init__.py", "class Solution"),
+        step("用户创建提交", "User 1 → N Submission", "Submission 保存某次 Run 或正式 Submit 的代码和终态。", "用户、题目、语言和代码", "创建可追踪的执行记录", "运行记录必须与题目定义分开。", "backend/models/__init__.py", "class Submission"),
+        step("提交产生逐例结果", "Submission 1 → N TestCaseResult", "每个结果记录 verdict 与安全的运行指标。", "一次用例执行结果", "累积为 Submission 终态", "隐藏内容不能进入普通用户响应、日志或 AI 上下文。", "backend/models/__init__.py", "class TestCaseResult"),
+        step("Agent 草稿独立演进", "ProblemDraft / AgentRun / AgentStep", "草稿先验证、评估和审批，批准后才生成正式 Problem。", "管理员请求与多角色输出", "持久化草稿、运行和审计步骤", "模型候选不能直接污染已发布内容。", "backend/models/__init__.py", "class ProblemDraft")
+      ],
+      agent: [
+        step("需求规划", "requirements_planner", "把管理员目标整理成结构化约束和覆盖计划。", "原创/导入材料与目标语言", "产生规划 AgentStep", "先固定合同，减少作者自行猜测需求。", "backend/services/problem_authoring_agent.py", "requirements_planner"),
+        step("候选作者", "author / importer", "依据规划生成题面、用例、题解和可视化候选。", "规划与安全上下文", "产生结构化 ProblemDraft candidate", "生成角色只提出候选，不拥有发布权限。", "backend/services/problem_authoring_agent.py", "author"),
+        step("确定性验证", "schema / Docker / mutation", "检查 schema、合同、官方解法执行和测试强度。", "完整候选", "生成硬失败、覆盖指标与 mutation score", "模型评分不能覆盖可重复的程序证据。", "backend/services/agent_quality.py", "deterministic"),
+        step("测试设计评审", "test_designer", "独立检查边界、覆盖和变异存活风险。", "已清洗的候选上下文", "产生测试维度问题列表", "评审者不共享隐藏用例正文。", "backend/services/problem_authoring_agent.py", "test_designer"),
+        step("解法质量评审", "solution_critic", "独立检查正确性、解释质量和复杂度。", "题面与候选题解", "产生解法维度问题列表", "与测试评审并行，减少共同盲区。", "backend/services/problem_authoring_agent.py", "solution_critic"),
+        step("独立评估", "quality evaluator", "汇总安全指标、角色报告和质量维度。", "确定性报告与两份 critic report", "产生维度分数与建议", "评估结果是证据汇总，不是越过硬门禁的特权。", "backend/services/agent_quality.py", "evaluate"),
+        step("混合质量门禁", "hard evidence + rubric", "确定性失败及 major/blocking issue 拥有否决权。", "所有机器证据", "pass、repair 或 reject", "高模型分不能覆盖 schema、沙箱、安全或重大问题。", "backend/services/agent_quality.py", "quality_gate"),
+        step("有限修复并重新门禁", "bounded repair", "只把安全失败摘要反馈给作者，限制修复轮数。", "可修复问题和安全摘要", "新候选重新经历完整验证", "避免无限循环，也避免把隐藏值送回模型。", "backend/services/problem_authoring_agent.py", "repair"),
+        step("管理员批准发布", "human approval", "保存完整轨迹，只有授权管理员能将已验证草稿发布。", "validated draft 与人工判断", "生成正式 Problem 或记录拒绝", "人类审批是最终内容边界，且不能跳过服务端权限。", "backend/api/admin_agent.py", "approve_problem_draft")
+      ]
+    };
+
+    const scenarios = [
+      { id: "submit", title: "正常 Submit", description: "运行正式用例集合；隐藏阶段只暴露聚合进度和安全终态。" },
+      { id: "run", title: "Run 对比", description: "仅运行用户提供或公开输入，不计入正式通过率，也不接触隐藏用例。" },
+      { id: "worker", title: "Worker 离线", description: "生产环境 heartbeat 缺失时返回服务不可用，不在 API 进程内执行判题。" },
+      { id: "timeout", title: "判题超时", description: "parent watchdog 终止卡住的 child，恢复或重试任务，并保持 Worker heartbeat。" }
+    ];
+
+    function step(title, component, summary, input, change, why, code, locate) {
+      return { title, component, summary, input, change, why, code, locate };
+    }
+
+    const state = {
+      topic: "judge",
+      index: 0,
+      scenario: "submit",
+      visited: new Set(["judge:0"])
+    };
+
+    const elements = {
+      topics: document.querySelector("#topics"),
+      topicTitle: document.querySelector("#topic-title"),
+      topicSubtitle: document.querySelector("#topic-subtitle"),
+      progressCurrent: document.querySelector("#progress-current"),
+      progressTotal: document.querySelector("#progress-total"),
+      progressBar: document.querySelector("#progress-bar"),
+      scenarios: document.querySelector("#scenarios"),
+      scenarioButtons: document.querySelector("#scenario-buttons"),
+      scenarioDescription: document.querySelector("#scenario-description"),
+      flow: document.querySelector("#flow"),
+      previous: document.querySelector("#previous"),
+      next: document.querySelector("#next"),
+      component: document.querySelector("#detail-component"),
+      title: document.querySelector("#detail-title"),
+      summary: document.querySelector("#detail-summary"),
+      input: document.querySelector("#detail-input"),
+      change: document.querySelector("#detail-change"),
+      why: document.querySelector("#detail-why"),
+      sourcePath: document.querySelector("#source-path"),
+      sourceCommand: document.querySelector("#source-command"),
+      localSource: document.querySelector("#local-source"),
+      githubSource: document.querySelector("#github-source"),
+      copyPath: document.querySelector("#copy-path"),
+      copyCommand: document.querySelector("#copy-command"),
+      copyStatus: document.querySelector("#copy-status"),
+      transcript: document.querySelector("#transcript-list"),
+      theme: document.querySelector("#theme-toggle")
+    };
+
+    function renderTopics() {
+      elements.topics.replaceChildren(...topics.map((topic) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `topic${topic.id === state.topic ? " active" : ""}`;
+        button.setAttribute("aria-current", topic.id === state.topic ? "true" : "false");
+        const title = document.createElement("strong");
+        title.textContent = topic.title;
+        const subtitle = document.createElement("span");
+        subtitle.textContent = topic.subtitle;
+        button.append(title, subtitle);
+        button.addEventListener("click", () => {
+          state.topic = topic.id;
+          state.index = 0;
+          state.visited.add(`${state.topic}:0`);
+          render();
+        });
+        return button;
+      }));
+    }
+
+    function renderScenarios() {
+      const visible = state.topic === "judge";
+      elements.scenarios.hidden = !visible;
+      if (!visible) return;
+      elements.scenarioButtons.replaceChildren(...scenarios.map((scenario) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `button${scenario.id === state.scenario ? " active" : ""}`;
+        button.textContent = scenario.title;
+        button.setAttribute("aria-pressed", scenario.id === state.scenario ? "true" : "false");
+        button.addEventListener("click", () => {
+          state.scenario = scenario.id;
+          renderScenarios();
+        });
+        return button;
+      }));
+      elements.scenarioDescription.textContent = scenarios.find((item) => item.id === state.scenario).description;
+    }
+
+    function renderFlow() {
+      const steps = guide[state.topic];
+      elements.flow.className = `flow${state.topic === "judge" ? " judge" : ""}`;
+      elements.flow.replaceChildren(...steps.map((item, index) => {
+        const listItem = document.createElement("li");
+        const button = document.createElement("button");
+        button.type = "button";
+        const active = index === state.index;
+        const visited = state.visited.has(`${state.topic}:${index}`);
+        button.className = `step${active ? " active" : ""}${visited ? " visited" : ""}`;
+        button.setAttribute("aria-current", active ? "step" : "false");
+        const number = document.createElement("span");
+        number.className = "step-number";
+        number.textContent = String(index + 1);
+        const text = document.createElement("span");
+        const title = document.createElement("strong");
+        title.textContent = item.title;
+        const component = document.createElement("small");
+        component.textContent = item.component;
+        text.append(title, component);
+        button.append(number, text);
+        button.addEventListener("click", () => selectStep(index));
+        listItem.append(button);
+        return listItem;
+      }));
+    }
+
+    function renderDetail() {
+      const steps = guide[state.topic];
+      const item = steps[state.index];
+      const command = `rg -n "${item.locate}" ${item.code}`;
+      elements.component.textContent = item.component;
+      elements.title.textContent = item.title;
+      elements.summary.textContent = item.summary;
+      elements.input.textContent = item.input;
+      elements.change.textContent = item.change;
+      elements.why.textContent = item.why;
+      elements.sourcePath.textContent = item.code;
+      elements.sourceCommand.textContent = command;
+      elements.localSource.href = SOURCE_BASE + item.code;
+      elements.githubSource.href = GITHUB_BASE + item.code;
+      elements.localSource.title = `打开仓库内的 ${item.code}`;
+      elements.copyPath.dataset.value = item.code;
+      elements.copyCommand.dataset.value = command;
+      elements.previous.disabled = state.index === 0;
+      elements.next.disabled = state.index === steps.length - 1;
+      elements.progressCurrent.textContent = String(state.index + 1);
+      elements.progressTotal.textContent = String(steps.length);
+      elements.progressBar.style.width = `${((state.index + 1) / steps.length) * 100}%`;
+      elements.copyStatus.textContent = "";
+    }
+
+    function renderTranscript() {
+      elements.transcript.replaceChildren(...guide[state.topic].map((item, index) => {
+        const listItem = document.createElement("li");
+        const title = document.createElement("strong");
+        title.textContent = `${index + 1}. ${item.title} · ${item.component}`;
+        const summary = document.createElement("span");
+        summary.textContent = item.summary;
+        listItem.append(title, summary);
+        return listItem;
+      }));
+    }
+
+    function selectStep(index) {
+      state.index = index;
+      state.visited.add(`${state.topic}:${index}`);
+      renderFlow();
+      renderDetail();
+    }
+
+    function render() {
+      const topic = topics.find((item) => item.id === state.topic);
+      elements.topicTitle.textContent = topic.title;
+      elements.topicSubtitle.textContent = topic.subtitle;
+      renderTopics();
+      renderScenarios();
+      renderFlow();
+      renderDetail();
+      renderTranscript();
+    }
+
+    async function copyText(value, successMessage) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(value);
+        } else {
+          const input = document.createElement("textarea");
+          input.value = value;
+          input.style.position = "fixed";
+          input.style.opacity = "0";
+          document.body.append(input);
+          input.select();
+          document.execCommand("copy");
+          input.remove();
+        }
+        elements.copyStatus.textContent = successMessage;
+      } catch {
+        elements.copyStatus.textContent = "浏览器未授予剪贴板权限，请手动复制上方文本。";
+      }
+    }
+
+    elements.previous.addEventListener("click", () => selectStep(Math.max(0, state.index - 1)));
+    elements.next.addEventListener("click", () => selectStep(Math.min(guide[state.topic].length - 1, state.index + 1)));
+    elements.copyPath.addEventListener("click", () => copyText(elements.copyPath.dataset.value, "已复制仓库相对路径。"));
+    elements.copyCommand.addEventListener("click", () => copyText(elements.copyCommand.dataset.value, "已复制 rg 定位命令。"));
+    elements.theme.addEventListener("click", () => {
+      const dark = document.documentElement.dataset.theme !== "dark";
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+      elements.theme.textContent = dark ? "切换浅色模式" : "切换深色模式";
+      elements.theme.setAttribute("aria-pressed", String(dark));
+      localStorage.setItem("fastoj-doc-guide-theme", dark ? "dark" : "light");
+    });
+
+    if (localStorage.getItem("fastoj-doc-guide-theme") === "dark" ||
+        (!localStorage.getItem("fastoj-doc-guide-theme") && matchMedia("(prefers-color-scheme: dark)").matches)) {
+      document.documentElement.dataset.theme = "dark";
+      elements.theme.textContent = "切换浅色模式";
+      elements.theme.setAttribute("aria-pressed", "true");
+    }
+
+    render();
+  </script>
+</body>
+</html>

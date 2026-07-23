@@ -23,9 +23,15 @@ how submissions move through queue workers and Docker isolation, and see how AI
 features can be designed without leaking hidden cases.
 
 New to the codebase? Start with the
-[FastOJ project guide](docs/project-guide/README.md). It walks through the
-architecture, judge pipeline, data model, AI safety boundaries, frontend tour,
-operations, and code entry points.
+[FastOJ newcomer guide](docs/project-guide/README.md), then complete the
+[first-day walkthrough](docs/project-guide/00-first-day.md). The guide now starts
+with a runnable Run/Submit loop, builds a system map, traces one real request,
+walks through a first low-risk contribution, and only then branches into
+frontend, judging, AI safety, multi-agent evaluation, and operations topics.
+The repository-local
+[interactive system guide](docs/project-guide/interactive/index.html) provides
+clickable system, judge, data-lifecycle, and Agent-quality walkthroughs without
+adding developer documentation to the production product or API routes.
 
 ## Why It Stands Out
 

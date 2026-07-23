@@ -2,6 +2,19 @@
 
 这篇文档回答“我怎么把项目跑起来、怎么验证它没坏、线上怎么部署、常见问题怎么定位”。详细命令以根目录 [README.zh-CN.md](../../README.zh-CN.md) 和 [docs/DEPLOYMENT.md](../DEPLOYMENT.md) 为准，这里强调理解和排障思路。
 
+## 怎么使用本章
+
+这不是要求新人一次背完的顺序课程，而是一份按场景查阅的操作手册：
+
+- 第一次启动：读“本地运行方式”和“第一次启动后的最小验收”。
+- 准备提交改动：读“测试矩阵”和“测试覆盖怎么理解”。
+- 修改数据模型：读“数据库迁移”。
+- 线上发布：先读“部署流程”，再打开完整部署文档。
+- 出现故障：直接按现象进入“常见排障”，不要从头通读。
+
+建议先完成 [00. 第一天上手](00-first-day.md)。涉及生产操作时，以
+[docs/DEPLOYMENT.md](../DEPLOYMENT.md) 为最终命令来源。
+
 ## 本地运行方式
 
 本地运行默认使用 Docker Compose。PostgreSQL、Redis、API、Worker 和 judge runtime
@@ -271,3 +284,13 @@ uv run python -m backend.scripts.agent_evaluation_report --limit 500
 运维和测试可以这样讲：
 
 Verification is split into unit-level backend tests, frontend component/schema tests, build checks, and Docker-level smoke tests. The most critical path is the real judge workflow, because it crosses API, Redis, Worker, Docker, database writes, WebSocket events, and frontend rendering. The project also documents a manual acceptance harness for browser scenarios and hidden-test safety checks.
+
+## 本章检查点
+
+- 常规启动为什么不应默认使用 `--build`？
+- 数据库迁移为什么从 API 容器内执行？
+- `pending`、`judging` 和“只有实时进度缺失”各自先查什么？
+- 什么情况下只跑局部测试，什么情况下必须跑完整矩阵？
+- 首屏慢时，如何区分 HTML 缓存、入口 bundle、lazy chunk 和 API 延迟？
+
+第一次准备提交代码时，把本章和 [07. 第一次贡献](07-first-contribution.md) 配合使用。

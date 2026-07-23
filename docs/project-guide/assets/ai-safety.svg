@@ -1,56 +1,61 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="620" viewBox="0 0 1100 620" role="img" aria-labelledby="title desc">
-  <title id="title">AI safety boundary</title>
-  <desc id="desc">Public problem context, user code after redaction, public testcase results, and hidden failure summary can be sent to AI. Hidden testcase bodies and secrets are blocked.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="680" viewBox="0 0 1120 680" role="img" aria-labelledby="title desc">
+  <title id="title">AI 上下文的三层安全过滤</title>
+  <desc id="desc">JudgeTask 写结果时省略隐藏内容，Submission API 再过滤普通响应，AIService 只构造公开上下文；允许内容进入 AI Provider，隐藏用例、secret 和导入原文被阻止。</desc>
   <defs>
-    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
       <path d="M0,0 L0,6 L9,3 z" fill="#16a34a"/>
     </marker>
-    <marker id="block" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L9,3 z" fill="#dc2626"/>
-    </marker>
     <style>
-      .bg { fill: #f8fafc; }
-      .box { fill: #ffffff; stroke: #111827; stroke-width: 2; rx: 12; }
-      .allow { fill: #f0fdf4; stroke: #16a34a; }
-      .deny { fill: #fef2f2; stroke: #dc2626; }
-      .ai { fill: #faf5ff; stroke: #9333ea; }
-      .title { font: 700 24px Arial, "Microsoft YaHei", sans-serif; fill: #111827; }
-      .label { font: 700 17px Arial, "Microsoft YaHei", sans-serif; fill: #111827; }
-      .small { font: 14px Arial, "Microsoft YaHei", sans-serif; fill: #374151; }
-      .ok { stroke: #16a34a; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
-      .no { stroke: #dc2626; stroke-width: 2.5; stroke-dasharray: 7 6; fill: none; marker-end: url(#block); }
+      .bg{fill:#f8fafc}.box{stroke-width:2;rx:14}.safe{fill:#ecfdf5;stroke:#16a34a}
+      .filter{fill:#eff6ff;stroke:#2563eb}.provider{fill:#faf5ff;stroke:#9333ea}
+      .blocked{fill:#fef2f2;stroke:#dc2626}.title{font:700 28px Arial,"Microsoft YaHei",sans-serif;fill:#0f172a}
+      .subtitle{font:16px Arial,"Microsoft YaHei",sans-serif;fill:#475569}
+      .label{font:700 19px Arial,"Microsoft YaHei",sans-serif;fill:#111827}
+      .small{font:15px Arial,"Microsoft YaHei",sans-serif;fill:#334155}
+      .arrow{stroke:#16a34a;stroke-width:2.6;fill:none;marker-end:url(#arrow)}
+      .stop{font:700 26px Arial,sans-serif;fill:#dc2626}
     </style>
   </defs>
-  <rect class="bg" width="1100" height="620"/>
-  <text x="50" y="54" class="title">AI 安全边界：只给安全上下文</text>
+  <rect class="bg" width="1120" height="680"/>
+  <text x="42" y="46" class="title">AI 安全不是一张 allow / block 清单，而是三层过滤</text>
+  <text x="42" y="76" class="subtitle">每一层都缩小可见范围；前端隐藏字段不能代替服务端数据最小化</text>
 
-  <rect x="70" y="120" width="330" height="330" class="box allow"/>
-  <text x="105" y="162" class="label">Allowed context</text>
-  <text x="105" y="202" class="small">题目标题、描述、难度、标签</text>
-  <text x="105" y="238" class="small">用户代码，先做 secret redaction</text>
-  <text x="105" y="274" class="small">公开用例 input / expected / actual</text>
-  <text x="105" y="310" class="small">verdict、公开错误信息</text>
-  <text x="105" y="346" class="small">隐藏失败摘要，不含隐藏内容</text>
+  <rect x="42" y="124" width="270" height="214" class="box safe"/>
+  <text x="70" y="162" class="label">可进入安全上下文</text>
+  <text x="70" y="200" class="small">公开题面、标签、限制</text>
+  <text x="70" y="232" class="small">用户自己的代码</text>
+  <text x="70" y="264" class="small">公开 input / expected / actual</text>
+  <text x="70" y="296" class="small">verdict、公开错误、隐藏失败摘要</text>
 
-  <rect x="700" y="120" width="330" height="330" class="box deny"/>
-  <text x="735" y="162" class="label">Blocked context</text>
-  <text x="735" y="202" class="small">隐藏用例 input</text>
-  <text x="735" y="238" class="small">隐藏 expected output</text>
-  <text x="735" y="274" class="small">隐藏 actual output</text>
-  <text x="735" y="310" class="small">JWT、API key、数据库连接串</text>
-  <text x="735" y="346" class="small">模型原始敏感响应和日志</text>
+  <rect x="360" y="124" width="400" height="360" class="box filter"/>
+  <text x="390" y="162" class="label">三层服务端保护</text>
+  <rect x="394" y="192" width="332" height="72" class="box safe"/>
+  <text x="416" y="222" class="label">1. JudgeTask 写入</text>
+  <text x="416" y="248" class="small">隐藏结果不保存 input / expected / actual</text>
+  <rect x="394" y="286" width="332" height="72" class="box safe"/>
+  <text x="416" y="316" class="label">2. Submission API 响应</text>
+  <text x="416" y="342" class="small">普通用户再经过隐藏结果过滤</text>
+  <rect x="394" y="380" width="332" height="72" class="box safe"/>
+  <text x="416" y="410" class="label">3. AIService context</text>
+  <text x="416" y="436" class="small">只拼装公开数据和安全聚合摘要</text>
 
-  <rect x="445" y="220" width="210" height="130" class="box ai"/>
-  <text x="495" y="268" class="label">AI Provider</text>
-  <text x="482" y="300" class="small">OpenAI-compatible</text>
-  <text x="484" y="326" class="small">JSON response schema</text>
+  <rect x="808" y="124" width="270" height="148" class="box provider"/>
+  <text x="836" y="162" class="label">AI Provider</text>
+  <text x="836" y="200" class="small">OpenAI-compatible API</text>
+  <text x="836" y="232" class="small">结构化 response schema</text>
+  <path class="arrow" d="M312 230 H360"/>
+  <path class="arrow" d="M760 198 H808"/>
 
-  <path class="ok" d="M400 285 H445"/>
-  <text x="415" y="270" class="small">send</text>
-  <path class="no" d="M700 285 H655"/>
-  <text x="660" y="270" class="small">omit / redact</text>
+  <rect x="808" y="314" width="270" height="246" class="box blocked"/>
+  <text x="836" y="352" class="label">始终阻止</text>
+  <text x="836" y="392" class="small">隐藏 testcase input</text>
+  <text x="836" y="424" class="small">隐藏 expected / actual</text>
+  <text x="836" y="456" class="small">JWT、API key、数据库连接串</text>
+  <text x="836" y="488" class="small">导入原文和敏感 trace</text>
+  <text x="836" y="520" class="small">模型原始敏感响应和日志</text>
+  <text x="772" y="448" class="stop">⊣</text>
 
-  <rect x="160" y="500" width="780" height="70" class="box"/>
-  <text x="190" y="532" class="label">三层保护</text>
-  <text x="190" y="558" class="small">JudgeTask 写库省略隐藏内容；提交 API 过滤隐藏结果；AIService 只构造公开上下文。</text>
+  <rect x="42" y="526" width="718" height="94" class="box safe"/>
+  <text x="70" y="564" class="label">隐藏用例失败时，AI 仍然可以帮助什么？</text>
+  <text x="70" y="598" class="small">只基于题面、代码、公开结果和“存在隐藏失败”的事实提示边界类别，不猜测或声称知道隐藏值。</text>
 </svg>

@@ -15,6 +15,21 @@ Agent run 会经过哪些状态、哪些数据能进入模型、哪些数据只�
 规划、测试设计、解法审查、混合质量门禁、变异测试和 Agent Worker 的最新设计见
 [09-multi-agent-and-evaluation.md](09-multi-agent-and-evaluation.md)。
 
+## 阅读导航
+
+- **必须前置**：[04. AI 接入与安全边界](04-ai-and-safety.md)。
+- **建议了解**：[03. 数据模型与题目模式](03-data-and-problem-modes.md)。
+- **建议时间**：主流程 60 分钟，代码锚点与测试另留 30 分钟。
+- **第一遍重点**：run/session/step、草稿生命周期、校验、审批、trace 清洗。
+- **第二遍再看**：修复循环、SSE、导入预解析和 visualization spec。
+
+第一次阅读只追一条“原创出题 → validated draft → 人工批准”主线；导入、追问、重试和
+可视化回退都可以第二遍再接入。
+
+可以先打开仓库内 [交互式系统导览](interactive/index.html) 的“Agent 质量”主题。它把多角色工作流压成可点击
+步骤，并明确区分确定性证据、模型评审、混合门禁、定向修复和人工批准；建立主线后再阅读
+本章的 run/session/step 实现细节。
+
 ## 设计目标
 
 管理员 Agent 不是一个“模型返回什么就直接发布”的功能。它的设计目标有四个：
@@ -333,3 +348,15 @@ cd frontend && npm test
 可以这样总结 Agent：
 
 FastOJ 的管理员 Agent 是一个有审计、有校验、有安全边界的内容生产流水线。模型只负责提出结构化草稿，服务端负责验证合同、运行官方解法、清洗修复上下文、记录步骤、保护隐藏用例和导入原文。管理员通过 session timeline 追踪每次生成、追问失败原因、带 guidance 重试，并且只有 validated draft 能审批成正式题目。题解可视化也是这条流水线的一部分：Agent 可以生成题解匹配的 renderable state spec，发布后前端优先展示它；没有 spec 时再使用题目专属或算法族模板兜底。
+
+## 本章检查点
+
+- `AgentRun`、`AgentStep`、`ProblemDraft` 分别保存什么？
+- schema 合法、官方解法可运行、草稿可发布是同一个状态吗？
+- 为什么 repair context 仍需清洗隐藏用例和原始材料？
+- 哪一步必须由管理员触发？
+- Agent visualization 不可用时，前端有哪些回退层？
+
+能回答这些问题后，再进入
+[09. 多智能体编排与自评估](09-multi-agent-and-evaluation.md)；否则多角色名称会掩盖真正的
+草稿和审批状态。

@@ -52,6 +52,22 @@ Use the in-app browser or an equivalent local browser against `http://127.0.0.1:
 - Move pagination forward/backward where enough data exists.
 - Click a training graph node and verify the library reopens with the corresponding tag filter.
 
+### Interactive System Guide
+
+- Open `docs/project-guide/interactive/index.html` directly, or serve the repository root with
+  `uv run python -m http.server 8765 --bind 127.0.0.1` and open
+  `/docs/project-guide/interactive/`.
+- Verify there is no System Guide entry in the FastOJ product navigation and `/guide/judge-pipeline`
+  is not a dedicated API SPA entrypoint.
+- Switch between System map, Judge walkthrough, Data relationships, and Agent quality.
+- In Judge walkthrough, select Normal Submit, Run comparison, Worker offline, and Judge timeout; verify the explanation changes and the expected step receives focus.
+- Use Previous/Next and direct step buttons. Verify the detail panel updates input, state change, design reason, and local source entry without a page reload.
+- Verify the repository-relative path and `rg` command can be copied, the local-file link resolves
+  inside the checkout, and GitHub is presented only as a secondary fallback.
+- Switch light/dark mode. At desktop and narrow mobile widths, verify cards remain readable without horizontal page overflow.
+- Navigate the topic, scenario, step, Previous/Next, and source controls by keyboard.
+- Verify the complete text transcript remains visible so the teaching content does not depend on interaction.
+
 ### Workbench
 
 - Open a function-mode problem.
@@ -119,6 +135,7 @@ Capture or visually inspect these screens after frontend layout changes:
   deterministic safety fallback.
 - Judge timeline and submission trail.
 - Training graph.
+- Repository-local interactive system guide: Judge walkthrough and Agent quality topics.
 - Auth page.
 - Settings page.
 - Admin dashboard/users/problems panels.

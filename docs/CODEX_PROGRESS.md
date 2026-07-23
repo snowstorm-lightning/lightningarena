@@ -1,5 +1,25 @@
 # Codex Progress
 
+## 2026-07-23 Interactive System Guide And Diagram Clarity
+
+- [x] Added the repository-local `docs/project-guide/interactive/index.html` teaching surface with four topics: system map, ten-step judge walkthrough, corrected data relationships, and the current multi-agent quality workflow.
+- [x] Added judge scenario lenses for normal Submit, Run, missing Worker heartbeat, and judge-child timeout. Every selectable step explains its input, state change, design reason, and source entry.
+- [x] Kept the guide dependency-free, keyboard-operable, responsive, theme-aware, reduced-motion-aware, and backed by a complete text transcript rather than making interaction the only way to receive the content.
+- [x] Replaced all seven project-guide SVGs with larger typography and lower-density layouts. Corrected the old data-model relationship errors, replaced the obsolete single-agent diagram, separated queue normal/retry/recovery scenarios, and separated frontend local state from server state.
+- [x] Kept the guide out of product navigation, the production frontend bundle, and FastAPI routes. Local source paths and copyable `rg` commands are primary; browser-local file links and GitHub are secondary.
+- [x] Updated both READMEs, the newcomer curriculum, relevant teaching chapters, deployment boundaries, and browser acceptance checks.
+- [x] Added `docs/project-guide/interactive/README.md` with the repository-root startup command, loopback-only binding, access URL, shutdown instructions, direct-file fallback, and port-conflict guidance.
+- [x] Verification passed: standalone HTML and inline JavaScript parsing; all 14 local source targets; direct `file://` Chromium rendering at desktop/mobile widths; executed-DOM local links and commands; Markdown links and `git diff --check`; Ruff; 313 backend tests; production frontend build without a `SystemGuide` chunk; 77 frontend tests; clean ESLint; rebuilt API health; retired guide route returning 404; and product DOM/CSS without guide navigation or styles.
+
+## 2026-07-23 Newcomer Documentation Learning Path
+
+- [x] Reorganized `docs/project-guide` from a depth-first chapter list into a staged newcomer path: first successful product loop, system map, one traced request, first safe contribution, role-specific advanced topics, and final project retelling.
+- [x] Added `00-first-day.md` with prerequisites, Compose startup, health verification, Run/Submit observation, first browser-to-route trace, feedback-loop commands, common newcomer mistakes, and a completion checkpoint.
+- [x] Added `07-first-contribution.md` with task selection, behavior-first code search, layer ownership, test-first scoping, risk-based verification, security review, documentation expectations, and a worked example.
+- [x] Added prerequisites, estimated reading time, first-pass/second-pass boundaries, self-check questions, and explicit next chapters to the architecture, judge, data, AI, frontend, operations, admin Agent, multi-agent evaluation, and project-explainer chapters.
+- [x] Renamed the tracked project explainer from duplicate chapter `07` to `10`, and updated repository entry links in both READMEs.
+- [x] Verification passed: all local link targets in both READMEs and the project-guide Markdown files exist; `git diff --check`; `uv run ruff check .`; `uv run pytest` (312 passed, 4 existing FastAPI lifecycle deprecation warnings); `cd frontend && npm run build` (expected large lazy-chunk warnings); and `cd frontend && npm test` (14 files / 77 tests).
+
 ## 2026-07-23 Multi-Agent Authoring And Self-Evaluation
 
 - [x] Replaced the production single-author flow with a bounded, traceable workflow: requirements planner, author/repairer, deterministic validator, parallel testcase and solution critics, independent quality evaluator, and hybrid quality gate.

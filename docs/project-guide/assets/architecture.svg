@@ -1,86 +1,100 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" role="img" aria-labelledby="title desc">
-  <title id="title">FastOJ runtime architecture</title>
-  <desc id="desc">React frontend calls FastAPI. FastAPI uses PostgreSQL, Redis Streams, WebSocket relay, worker, Docker judge runtime, and AI provider.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="700" viewBox="0 0 1120 700" role="img" aria-labelledby="title desc">
+  <title id="title">FastOJ 分层运行架构</title>
+  <desc id="desc">React 通过 FastAPI 访问 PostgreSQL。FastAPI 通过 Redis 调度 Judge Worker 和 Agent Worker；Judge Worker 调用 Docker 沙箱，Agent Worker 调用 AI Provider。</desc>
   <defs>
-    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
       <path d="M0,0 L0,6 L9,3 z" fill="#2563eb"/>
     </marker>
+    <marker id="return" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#0f766e"/>
+    </marker>
     <style>
-      .bg { fill: #f8fafc; }
-      .box { fill: #ffffff; stroke: #1f2937; stroke-width: 2; rx: 12; }
-      .soft { fill: #eff6ff; stroke: #2563eb; }
-      .data { fill: #f0fdf4; stroke: #16a34a; }
-      .worker { fill: #fff7ed; stroke: #ea580c; }
-      .ai { fill: #faf5ff; stroke: #9333ea; }
-      .title { font: 700 24px Arial, "Microsoft YaHei", sans-serif; fill: #111827; }
-      .label { font: 700 18px Arial, "Microsoft YaHei", sans-serif; fill: #111827; }
-      .small { font: 14px Arial, "Microsoft YaHei", sans-serif; fill: #374151; }
-      .arrow { stroke: #2563eb; stroke-width: 2.4; fill: none; marker-end: url(#arrow); }
-      .muted { stroke: #64748b; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .bg{fill:#f8fafc}.lane{fill:#fff;stroke:#d7dee8;stroke-width:1.5;rx:18}
+      .client{fill:#eff6ff;stroke:#2563eb}.service{fill:#eef4ff;stroke:#2563eb}
+      .data{fill:#ecfdf5;stroke:#16a34a}.worker{fill:#fff7ed;stroke:#ea580c}
+      .external{fill:#faf5ff;stroke:#9333ea}.box{stroke-width:2;rx:13}
+      .title{font:700 28px Arial,"Microsoft YaHei",sans-serif;fill:#0f172a}
+      .subtitle{font:16px Arial,"Microsoft YaHei",sans-serif;fill:#475569}
+      .lane-title{font:700 16px Arial,"Microsoft YaHei",sans-serif;fill:#64748b;letter-spacing:1px}
+      .label{font:700 20px Arial,"Microsoft YaHei",sans-serif;fill:#111827}
+      .small{font:16px Arial,"Microsoft YaHei",sans-serif;fill:#334155}
+      .arrow{stroke:#2563eb;stroke-width:2.5;fill:none;marker-end:url(#arrow)}
+      .back{stroke:#0f766e;stroke-width:2.2;fill:none;stroke-dasharray:7 6;marker-end:url(#return)}
+      .flow{font:700 15px Arial,"Microsoft YaHei",sans-serif;fill:#1d4ed8}
     </style>
   </defs>
-  <rect class="bg" width="1200" height="720"/>
-  <text x="60" y="54" class="title">FastOJ 总体运行架构</text>
-  <text x="60" y="82" class="small">前端交互、API 业务入口、Redis 异步判题、Worker 沙箱执行、数据库持久化、AI 安全辅助</text>
+  <rect class="bg" width="1120" height="700"/>
+  <text x="44" y="48" class="title">FastOJ 分层运行架构</text>
+  <text x="44" y="78" class="subtitle">先看组件职责；判题、Agent 和状态回传的细节在交互式系统导览中逐步展开</text>
 
-  <rect x="60" y="150" width="220" height="130" class="box soft"/>
-  <text x="90" y="190" class="label">React UI</text>
-  <text x="90" y="218" class="small">题库 / 工作台 / 管理后台</text>
-  <text x="90" y="244" class="small">Monaco + TanStack Query</text>
+  <rect x="36" y="108" width="220" height="536" class="lane"/>
+  <rect x="276" y="108" width="250" height="536" class="lane"/>
+  <rect x="546" y="108" width="250" height="536" class="lane"/>
+  <rect x="816" y="108" width="268" height="536" class="lane"/>
+  <text x="56" y="140" class="lane-title">CLIENT</text>
+  <text x="296" y="140" class="lane-title">BUSINESS ENTRY</text>
+  <text x="566" y="140" class="lane-title">ASYNC WORKERS</text>
+  <text x="836" y="140" class="lane-title">EXECUTION BOUNDARY</text>
 
-  <rect x="410" y="125" width="260" height="175" class="box soft"/>
-  <text x="445" y="168" class="label">FastAPI API</text>
-  <text x="445" y="198" class="small">鉴权、路由、服务层</text>
-  <text x="445" y="224" class="small">提交创建、题目查询</text>
-  <text x="445" y="250" class="small">判题调度 / AI 路由</text>
+  <rect x="56" y="206" width="180" height="132" class="box client"/>
+  <text x="78" y="246" class="label">React UI</text>
+  <text x="78" y="278" class="small">题库 / 工作台</text>
+  <text x="78" y="306" class="small">Run / Submit / AI</text>
 
-  <rect x="820" y="105" width="250" height="115" class="box data"/>
-  <text x="850" y="148" class="label">PostgreSQL</text>
-  <text x="850" y="178" class="small">用户、题目、用例</text>
-  <text x="850" y="202" class="small">提交和判题结果</text>
+  <rect x="296" y="172" width="210" height="132" class="box service"/>
+  <text x="320" y="212" class="label">FastAPI</text>
+  <text x="320" y="244" class="small">鉴权、路由、service</text>
+  <text x="320" y="272" class="small">安全响应与任务调度</text>
 
-  <rect x="820" y="270" width="250" height="135" class="box data"/>
-  <text x="850" y="314" class="label">Redis</text>
-  <text x="850" y="344" class="small">Streams: judge tasks</text>
-  <text x="850" y="370" class="small">Pub/Sub: judge status</text>
+  <rect x="296" y="378" width="210" height="132" class="box data"/>
+  <text x="320" y="418" class="label">PostgreSQL</text>
+  <text x="320" y="450" class="small">业务事实来源</text>
+  <text x="320" y="478" class="small">题目 / 提交 / 草稿</text>
 
-  <rect x="410" y="430" width="260" height="135" class="box worker"/>
-  <text x="445" y="474" class="label">Judge Worker</text>
-  <text x="445" y="504" class="small">XREADGROUP 消费任务</text>
-  <text x="445" y="530" class="small">调用 JudgeTask</text>
+  <rect x="566" y="172" width="210" height="132" class="box data"/>
+  <text x="590" y="212" class="label">Redis</text>
+  <text x="590" y="244" class="small">judge / agent Streams</text>
+  <text x="590" y="272" class="small">heartbeat / status</text>
 
-  <rect x="820" y="470" width="250" height="130" class="box worker"/>
-  <text x="850" y="514" class="label">Docker Judge</text>
-  <text x="850" y="544" class="small">禁网、限内存、非 root</text>
-  <text x="850" y="570" class="small">运行多语言代码</text>
+  <rect x="566" y="354" width="210" height="112" class="box worker"/>
+  <text x="590" y="394" class="label">Judge Worker</text>
+  <text x="590" y="426" class="small">parent / child watchdog</text>
 
-  <rect x="60" y="480" width="220" height="120" class="box ai"/>
-  <text x="90" y="524" class="label">AI Provider</text>
-  <text x="90" y="554" class="small">OpenAI-compatible</text>
-  <text x="90" y="580" class="small">只接收安全上下文</text>
+  <rect x="566" y="506" width="210" height="112" class="box worker"/>
+  <text x="590" y="546" class="label">Agent Worker</text>
+  <text x="590" y="578" class="small">多角色质量工作流</text>
 
-  <path class="arrow" d="M280 190 C330 180, 360 170, 410 170"/>
-  <text x="303" y="156" class="small">REST API</text>
-  <path class="arrow" d="M280 235 C330 250, 360 260, 410 255"/>
-  <text x="300" y="284" class="small">WebSocket</text>
+  <rect x="836" y="354" width="228" height="112" class="box worker"/>
+  <text x="860" y="394" class="label">Docker Sandbox</text>
+  <text x="860" y="426" class="small">禁网 / 限资源 / 非 root</text>
 
-  <path class="arrow" d="M670 170 C720 158, 760 150, 820 150"/>
-  <text x="704" y="136" class="small">SQLAlchemy 读写</text>
-  <path class="arrow" d="M670 260 C720 290, 760 315, 820 330"/>
-  <text x="704" y="314" class="small">提交调度 / 状态 relay</text>
+  <rect x="836" y="506" width="228" height="112" class="box external"/>
+  <text x="860" y="546" class="label">AI Provider</text>
+  <text x="860" y="578" class="small">只接收安全上下文</text>
 
-  <path class="arrow" d="M820 360 C760 390, 720 430, 670 478"/>
-  <text x="705" y="430" class="small">XREADGROUP</text>
-  <path class="muted" d="M670 455 C725 410, 770 390, 820 372"/>
-  <text x="702" y="392" class="small">ACK / publish progress</text>
-  <path class="arrow" d="M670 470 C730 390, 765 255, 820 200"/>
-  <text x="704" y="248" class="small">写回判题结果</text>
-  <path class="arrow" d="M670 505 C725 515, 770 525, 820 535"/>
-  <text x="708" y="548" class="small">Docker SDK</text>
-  <path class="arrow" d="M820 565 C750 625, 520 630, 470 565"/>
-  <text x="575" y="654" class="small">verdict / testcase results</text>
-  <path class="muted" d="M410 285 C330 335, 292 435, 280 540"/>
-  <text x="290" y="388" class="small">AIService 调 provider</text>
-  <path class="arrow" d="M820 390 C650 410, 420 395, 250 280"/>
-  <text x="500" y="410" class="small">status relay back to UI</text>
+  <path class="arrow" d="M236 244 H296"/>
+  <text x="244" y="230" class="flow">HTTP</text>
+  <path class="back" d="M296 276 H236"/>
+  <text x="242" y="300" class="flow">JSON / WS</text>
+
+  <path class="arrow" d="M401 304 V378"/>
+  <text x="412" y="347" class="flow">SQL</text>
+  <path class="arrow" d="M506 224 H566"/>
+  <text x="515" y="210" class="flow">enqueue</text>
+  <path class="back" d="M566 270 H506"/>
+  <text x="510" y="295" class="flow">status</text>
+
+  <path class="arrow" d="M671 304 V354"/>
+  <text x="683" y="336" class="flow">judge task</text>
+  <path class="arrow" d="M776 450 H836"/>
+  <text x="784" y="438" class="flow">Docker SDK</text>
+  <path class="back" d="M566 450 H506"/>
+  <text x="514" y="474" class="flow">写结果</text>
+
+  <path class="arrow" d="M724 304 H800 V562 H776"/>
+  <text x="806" y="496" class="flow">agent task</text>
+  <path class="arrow" d="M776 562 H836"/>
+  <text x="790" y="548" class="flow">safe prompt</text>
+
+  <text x="56" y="676" class="subtitle">安全边界：浏览器不决定权限；用户代码只进 Docker；模型不直接访问数据库，也不能直接发布题目。</text>
 </svg>

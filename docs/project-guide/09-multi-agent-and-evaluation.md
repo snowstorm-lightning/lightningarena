@@ -6,6 +6,20 @@
 建议先阅读 [08-admin-agent-and-visualization.md](08-admin-agent-and-visualization.md)，
 理解 `AgentRun`、`AgentStep`、草稿校验和审批，再读本章。
 
+## 阅读导航
+
+- **必须前置**：[08. 管理员 Agent 与题解可视化](08-admin-agent-and-visualization.md)。
+- **建议时间**：60–90 分钟。
+- **第一遍重点**：角色顺序、确定性证据、模型评审证据、质量门禁、定向修复。
+- **第二遍再看**：持久化队列恢复、长期指标、配置阈值。
+
+不要把多个角色理解成多个模型自由讨论。先把它当成一条有类型输入输出、有持久状态、有
+终止条件的质量流水线，再看每个角色为什么存在。
+
+如果第一次看到完整工作流仍觉得角色太多，先打开仓库内
+[交互式系统导览](interactive/index.html) 的“Agent 质量”主题，从需求规划
+逐步走到人工批准，再回到本章理解评分、恢复和长期指标。
+
 ## 最终工作流
 
 一次管理端原创或导入任务按下面的角色执行：
@@ -269,3 +283,14 @@ Stream、consumer group、死信流和 heartbeat key 也可以通过 `.env` 调�
 - `tests/test_ai_service.py`：学习者回答通过、安全替换和完整代码兜底检测。
 - `frontend/src/lib/schemas.test.ts`：evaluation 响应合同。
 - `frontend/src/components/AICopilotPanel.test.tsx`：质量分展示。
+
+## 本章检查点
+
+- 哪些结论来自确定性执行证据，哪些来自模型评审？
+- 为什么模型高分不能覆盖 schema、沙箱或重大问题 veto？
+- 定向修复如何利用失败证据，为什么要限制次数？
+- Agent Worker 崩溃后，任务如何恢复或进入死信？
+- 在线质量门禁、离线 benchmark、人工反馈和学习者回答自评估分别解决什么问题？
+
+至此专题路线完成。回到 [10. 项目讲解速查](10-project-explainer.md)，尝试先讲业务问题，
+再讲角色和评分机制，避免只罗列 Agent 名称。

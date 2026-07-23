@@ -177,6 +177,8 @@ API 镜像内置生产前端，并在应用层完成两项基础优化：
 - Vite 带内容 hash 的 `/assets/*` 使用
   `Cache-Control: public, max-age=31536000, immutable`；`/` 和 `/app`
   使用 `Cache-Control: no-cache`，确保新版本 HTML 不会继续引用旧 chunk。
+- `docs/project-guide/interactive/index.html` 是仓库本地开发者文档，不由 API 镜像提供，
+  不应配置为生产产品路由。
 
 仓库提供了 Nginx HTTPS 示例
 [`deploy/nginx/fastoj.conf.example`](../deploy/nginx/fastoj.conf.example)，其中也包含
@@ -197,7 +199,7 @@ curl -I --compressed https://fastoj.example.com/
 curl -I --compressed https://fastoj.example.com/assets/实际的-index-hash.js
 ```
 
-第一条应看到 `Cache-Control: no-cache`，第二条应看到一年 immutable 缓存；
+前两条应看到 `Cache-Control: no-cache`，最后一条应看到一年 immutable 缓存；
 压缩资源请求应带 `Content-Encoding: gzip`，响应还应有 `Vary: Accept-Encoding`。
 
 Caddy 示例：

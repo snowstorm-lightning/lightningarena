@@ -2,9 +2,23 @@
 
 FastOJ 的数据模型围绕一个问题展开：如何既支持传统 ACM stdin/stdout，又支持 LeetCode 风格的 Function mode，同时还要保存提交、用例结果、官方解法、AI 出题草稿和导入题目草稿。
 
+## 阅读导航
+
+- **建议前置**：[02. 判题链路](02-judge-pipeline.md) 的正常主线。
+- **建议时间**：45–60 分钟。
+- **第一遍重点**：四个核心模型、Run/Submit、Function/ACM、公开/隐藏用例。
+- **第二遍再看**：seed、草稿来源元数据、双模式 I/O metadata。
+
+建议先画出 `Problem → TestCase` 和 `Submission → TestCaseResult` 两组关系，再读字段。
+不要从数据库模型的第一行一路背到最后一行。
+
 ## 核心数据关系
 
 ![FastOJ 核心数据模型](assets/data-model.svg)
+
+图按题目内容、学习者运行和 Agent 草稿三个生命周期分组。特别注意：`Solution` 属于
+`Problem`，用户提交保存在 `Submission`；两者不是一条关系。交互导览的“数据关系”主题
+可以逐项查看每个实体的创建来源和生命周期。
 
 ## 表模型怎么读
 
@@ -161,9 +175,22 @@ JudgeTask 写 `TestCaseResult` 时对隐藏用例做了空值处理：[backend/w
 - 前端题目模式判断：[frontend/src/lib/problemModes.ts:935](../../frontend/src/lib/problemModes.ts#L935)
 - 前端 starter 生成：[frontend/src/lib/problemModes.ts:977](../../frontend/src/lib/problemModes.ts#L977)
 - 隐藏结果写入保护：[backend/worker/tasks/judge_task.py:223](../../backend/worker/tasks/judge_task.py#L223)
+- 本地交互式数据关系导览：[docs/project-guide/interactive/index.html](interactive/index.html)
 
 ## 讲解口径
 
 讲 Function mode 时可以按这条主线说明：
 
 Function mode is implemented as a transformation layer. The user writes only the target function, but before judging we wrap it with a generated harness based on the problem signature. The harness parses JSON-line input, calls the user function, formats the return value, and then the sandbox still executes a normal stdin/stdout program. This lets the judge pipeline stay unified for both ACM and Function mode.
+
+## 本章检查点
+
+- `Problem` 与 `Submission` 为什么不能合成一张表？
+- `TestCase` 与 `TestCaseResult` 的生命周期有什么不同？
+- Function mode 如何复用 ACM 风格的 Docker 判题管线？
+- 自定义 Run 为什么只允许客户端提交 input？
+- 隐藏结果在哪些层被去内容化或过滤？
+
+基础路线接下来可读 [05. 前端导览](05-frontend-tour.md) 或
+[07. 第一次贡献](07-first-contribution.md)。准备维护 AI 时，继续读
+[04. AI 接入与安全边界](04-ai-and-safety.md)。

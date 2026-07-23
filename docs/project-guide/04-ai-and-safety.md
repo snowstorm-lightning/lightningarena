@@ -6,6 +6,16 @@
 
 FastOJ 的 AI 不是简单把数据库里的所有信息发给模型。它的核心设计是：AI 可以帮助解释、提示、审查和出题，但不能看到隐藏用例内容，也不能把完整答案直接交给用户。
 
+## 阅读导航
+
+- **建议前置**：[03. 数据模型与题目模式](03-data-and-problem-modes.md)，尤其是隐藏用例边界。
+- **建议时间**：第一遍 35–45 分钟。
+- **第一遍重点**：学习者链路与管理员链路、允许/禁止上下文、三道隐藏用例防线。
+- **第二遍再看**：provider profile、trace、修复上下文和可视化 spec。
+
+本章先讲安全合同，再讲实现。阅读时始终问两个问题：“这段数据的使用者是谁？”以及
+“它是否会离开 FastOJ 进入外部模型服务？”
+
 ## AI 能做什么
 
 当前 AI 能力主要有两类：
@@ -48,6 +58,9 @@ FastOJ 使用 OpenAI-compatible provider 抽象，不把某一家模型服务写
 
 ![AI 安全上下文边界](assets/ai-safety.svg)
 
+这张图现在按 JudgeTask 写入、Submission API 响应和 AIService context 三层展示过滤位置。
+“页面没有渲染某字段”不算其中一层，真正的数据最小化必须发生在服务端。
+
 AIService 构造提交上下文时只遍历公开 testcase result。隐藏 result 只会影响 `hidden_failure_notice`，不会带输入输出内容。看 [backend/ai/service.py:112](../../backend/ai/service.py#L112) 和 [backend/ai/service.py:132](../../backend/ai/service.py#L132)。
 
 用户代码和问题文本还会经过 secret redaction，入口在 [backend/ai/service.py:287](../../backend/ai/service.py#L287)。
@@ -75,6 +88,10 @@ chat 的 rules 在 [backend/ai/service.py:62](../../backend/ai/service.py#L62)�
 [08-admin-agent-and-visualization.md](08-admin-agent-and-visualization.md)，这里先从安全边界理解：
 
 ![管理员出题 Agent 流程](assets/agent-flow.svg)
+
+图中流程已经对应当前多智能体实现：需求规划、候选作者、确定性验证、并行专项 critic、
+独立 evaluator、混合质量门禁、有限修复、草稿持久化和人工批准。运行项目后可在交互导览
+的“Agent 质量”主题逐步查看每个角色为什么存在。
 
 关键代码：
 
@@ -191,3 +208,15 @@ AI 不知道隐藏输入输出，只知道有隐藏用例失败。它可以基�
 - Agent 修复上下文：[backend/services/problem_authoring_agent.py:2308](../../backend/services/problem_authoring_agent.py#L2308)
 - Admin Agent API：[backend/api/admin_agent.py:57](../../backend/api/admin_agent.py#L57)
 - Agent 详细设计：[docs/project-guide/08-admin-agent-and-visualization.md](08-admin-agent-and-visualization.md)
+- 本地交互式 Agent 导览：[docs/project-guide/interactive/index.html](interactive/index.html)
+
+## 本章检查点
+
+- 学习者 AI 与管理员出题 Agent 的输入为什么不能共用一份“大上下文”？
+- 隐藏用例失败时，模型能得到什么，不能得到什么？
+- 导入原文保存在哪里，发布正式题目时会复制什么？
+- 为什么 trace 清洗和 API 权限必须由服务端完成？
+- 模型输出通过 schema 是否就代表可以直接发布？
+
+只维护学习者 Copilot 时，到这里即可转向测试或实现。维护管理员内容流水线时，下一站是
+[08. 管理员 Agent 与题解可视化](08-admin-agent-and-visualization.md)。

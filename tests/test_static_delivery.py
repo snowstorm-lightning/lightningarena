@@ -1,6 +1,7 @@
 from backend.main import (
     ASSET_CACHE_CONTROL,
     HTML_CACHE_CONTROL,
+    app,
     cache_control_for_path,
 )
 
@@ -16,3 +17,11 @@ def test_html_entrypoints_are_revalidated() -> None:
 
 def test_api_responses_do_not_receive_static_cache_policy() -> None:
     assert cache_control_for_path("/api/v1/problems") is None
+
+
+def test_developer_guide_is_not_a_product_route() -> None:
+    product_routes = {route.path for route in app.routes}
+    assert "/guide" not in product_routes
+    assert "/guide/judge-pipeline" not in product_routes
+    assert cache_control_for_path("/guide") is None
+    assert cache_control_for_path("/guide/judge-pipeline") is None

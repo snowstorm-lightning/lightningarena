@@ -1,6 +1,15 @@
-# 07. 项目讲解速查
+# 10. 项目讲解与复述速查
 
 这篇用于帮助读者用一条清晰主线讲 FastOJ。目标不是把所有技术细节一次性讲完，而是先建立项目轮廓，再按需要深入架构、判题、安全边界、测试和后续改进。
+
+## 使用方式
+
+这不是新人第一篇必读文档，而是基础路线结束后的“闭卷复述题”。先用两分钟讲，不确定的
+地方再沿链接回到对应章节。建议按“用户问题 → 系统主线 → 一个设计亮点 → 证据与取舍”
+组织，而不是从技术栈清单开始背。
+
+还没有跑过项目时，先回到 [00. 第一天上手](00-first-day.md)；还不能解释 Submit 时，先回到
+[02. 判题链路](02-judge-pipeline.md)。
 
 ## 建议讲解顺序
 
@@ -133,3 +142,14 @@ The product goal is training, not answer dumping. AI is constrained to hints, ex
 - Docker sandbox：容器限制、非 root、网络隔离、输出截断和后续 seccomp 加固。
 - AI safety：隐藏用例隔离、prompt 输入边界、管理员出题/导入工作流。
 - Frontend architecture：工作台状态、WebSocket + polling、重组件懒加载。
+
+## 最终自测
+
+不看文档，尝试回答：
+
+1. 用 30 秒说明 FastOJ 解决什么问题。
+2. 用 90 秒讲完一次 Submit。
+3. 选择 Redis Streams、Docker sandbox、Function mode 或 AI 安全中的一个讲取舍。
+4. 说出一项已经有测试证据的可靠性设计，以及一项仍可继续改进的方向。
+
+如果回答里只有技术名词，没有用户动作、状态变化或安全边界，就回到对应主线再追一次。

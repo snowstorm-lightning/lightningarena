@@ -2,9 +2,24 @@
 
 FastOJ 前端是 React + TypeScript + Vite。它不是多页面路由应用，而是在一个 App 里维护当前 view，并根据 view 渲染题库、工作台、图谱、认证、设置和管理后台。
 
+## 阅读导航
+
+- **建议前置**：[00. 第一天上手](00-first-day.md) 和
+  [01. 项目整体架构](01-architecture.md)。
+- **建议时间**：第一遍 45 分钟。
+- **第一遍重点**：题库、工作台、API client、`judge(runOnly)`、状态回传。
+- **第二遍再看**：i18n、AdminPage、懒加载、缓存和可视化。
+
+不要从 `main.tsx` 第一行顺序读到最后。先在页面复现一个动作，再按本章给出的入口跳读。
+
 ## 前端结构总览
 
 ![前端状态和数据流](assets/frontend-flow.svg)
+
+图把“页面选择”“Workspace 本地交互状态”和“服务端数据/实时状态”分开。AI 提示可以基于
+题目和当前代码，不要求已经有提交；解释和审查则可以额外使用当前 submission 的安全终态。
+开发者交互导览位于 `docs/project-guide/interactive/index.html`，不属于产品 `App` 的 view，
+也不会进入生产前端 bundle。
 
 主入口 `App` 在 [frontend/src/main.tsx:5976](../../frontend/src/main.tsx#L5976)，React root 在文件末尾创建。
 
@@ -32,7 +47,7 @@ FastOJ 前端是 React + TypeScript + Vite。它不是多页面路由应用，�
 
 `App` 维护这些关键状态：
 
-- `view`：当前页面，可能是 `library`、`workbench`、`graph`、`auth`、`settings`、`admin`。
+- `view`：当前页面，包括 `library`、`workbench`、`graph`、`auth`、`settings`、`admin`。
 - `selectedId`：当前题目 id。
 - `locale`：当前界面语言，来自 `SUPPORTED_LOCALES`。
 - `theme`：浅色或深色。
@@ -218,3 +233,14 @@ AI 面板组件在 [frontend/src/components/AICopilotPanel.tsx:39](../../fronten
 讲前端时不要只说 “React”。更好的说法是：
 
 The frontend is organized around the learner workflow. The workbench owns the active problem, language, judge mode, code draft, run cases, submission state, WebSocket events, polling fallback, and AI panel state. Static learning material lives in the statement/detail dock, while personalized AI help lives in the copilot panel. TanStack Query handles server data like problems, solutions, profiles, and submission history, while local UI preferences such as theme, panel sizes, collapsible header state, drafts, and locale are stored locally or synced to the user profile.
+
+## 本章检查点
+
+- 一个按钮点击如何定位到 API client 方法？
+- 哪些数据适合 TanStack Query，哪些只是本地 UI 状态？
+- 为什么 WebSocket 已经存在，仍然需要 polling fallback？
+- 哪些重组件不应进入首屏同步 bundle？
+- 扩展第三种语言时，为什么应修改 locale registry 而不是散落的二分判断？
+
+准备动手时继续读 [07. 第一次贡献](07-first-contribution.md)；遇到启动、构建或线上加载问题，
+转到 [06. 运行、测试、部署与排障](06-ops-and-testing.md)。

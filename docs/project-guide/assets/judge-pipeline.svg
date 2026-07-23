@@ -1,91 +1,75 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
-  <title id="title">FastOJ judge pipeline</title>
-  <desc id="desc">Run or Submit creates a submission, queues a Redis task, worker executes code in Docker, stores results, and streams status back.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="650" viewBox="0 0 1120 650" role="img" aria-labelledby="title desc">
+  <title id="title">Run 和 Submit 判题主线</title>
+  <desc id="desc">工作台请求经过 API 和 SubmissionService，进入 Redis 与 Judge Worker，由 Docker 沙箱执行，最终写数据库并通过安全状态返回页面。</desc>
   <defs>
-    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
       <path d="M0,0 L0,6 L9,3 z" fill="#0f766e"/>
     </marker>
     <style>
-      .bg { fill: #f8fafc; }
-      .box { fill: #ffffff; stroke: #111827; stroke-width: 2; rx: 12; }
-      .api { fill: #eff6ff; stroke: #2563eb; }
-      .queue { fill: #f0fdf4; stroke: #16a34a; }
-      .judge { fill: #fff7ed; stroke: #ea580c; }
-      .status { fill: #fdf2f8; stroke: #db2777; }
-      .title { font: 700 24px Arial, "Microsoft YaHei", sans-serif; fill: #111827; }
-      .label { font: 700 16px Arial, "Microsoft YaHei", sans-serif; fill: #111827; }
-      .small { font: 13px Arial, "Microsoft YaHei", sans-serif; fill: #374151; }
-      .arrow { stroke: #0f766e; stroke-width: 2.4; fill: none; marker-end: url(#arrow); }
-      .dash { stroke: #db2777; stroke-width: 2.4; stroke-dasharray: 7 6; fill: none; marker-end: url(#arrow); }
+      .bg{fill:#f8fafc}.box{stroke-width:2;rx:14}.ui{fill:#eff6ff;stroke:#2563eb}
+      .api{fill:#eef4ff;stroke:#2563eb}.queue{fill:#ecfdf5;stroke:#16a34a}
+      .judge{fill:#fff7ed;stroke:#ea580c}.result{fill:#fdf2f8;stroke:#db2777}
+      .callout{fill:#fff;stroke:#cbd5e1;stroke-width:1.5;rx:14}
+      .title{font:700 28px Arial,"Microsoft YaHei",sans-serif;fill:#0f172a}
+      .subtitle{font:16px Arial,"Microsoft YaHei",sans-serif;fill:#475569}
+      .num{font:700 16px Arial,"Microsoft YaHei",sans-serif;fill:#fff}
+      .label{font:700 19px Arial,"Microsoft YaHei",sans-serif;fill:#111827}
+      .small{font:16px Arial,"Microsoft YaHei",sans-serif;fill:#334155}
+      .arrow{stroke:#0f766e;stroke-width:2.6;fill:none;marker-end:url(#arrow)}
+      .pill{fill:#0f766e}.run{fill:#eff6ff;stroke:#2563eb}.submit{fill:#fff7ed;stroke:#ea580c}
     </style>
   </defs>
-  <rect class="bg" width="1200" height="760"/>
-  <text x="52" y="54" class="title">Run / Submit 判题链路</text>
-  <text x="52" y="82" class="small">主路径是异步队列；开发可 inline fallback，生产无 Worker 时返回 503</text>
+  <rect class="bg" width="1120" height="650"/>
+  <text x="44" y="48" class="title">Run / Submit 判题主线</text>
+  <text x="44" y="78" class="subtitle">静态图只保留五个阶段；交互版可以逐步查看十个节点、状态变化和异常场景</text>
 
-  <rect x="55" y="150" width="150" height="110" class="box api"/>
-  <text x="82" y="184" class="label">1. Workbench</text>
-  <text x="80" y="212" class="small">Run 或 Submit</text>
-  <text x="80" y="236" class="small">带代码、语言、模式</text>
+  <rect x="42" y="158" width="180" height="146" class="box ui"/>
+  <circle cx="70" cy="186" r="16" class="pill"/><text x="65" y="192" class="num">1</text>
+  <text x="92" y="193" class="label">Workbench</text>
+  <text x="66" y="230" class="small">代码 / 语言 / 模式</text>
+  <text x="66" y="260" class="small">Run 或 Submit</text>
 
-  <rect x="245" y="150" width="160" height="110" class="box api"/>
-  <text x="277" y="184" class="label">2. API route</text>
-  <text x="272" y="212" class="small">鉴权 + 参数校验</text>
-  <text x="272" y="236" class="small">run / submit 分流</text>
+  <rect x="256" y="158" width="192" height="146" class="box api"/>
+  <circle cx="284" cy="186" r="16" class="pill"/><text x="279" y="192" class="num">2</text>
+  <text x="306" y="193" class="label">API + Service</text>
+  <text x="280" y="230" class="small">鉴权 / 校验 / 包装</text>
+  <text x="280" y="260" class="small">写 pending Submission</text>
 
-  <rect x="445" y="150" width="190" height="110" class="box api"/>
-  <text x="473" y="184" class="label">3. SubmissionService</text>
-  <text x="472" y="212" class="small">写 pending 提交</text>
-  <text x="472" y="236" class="small">Function mode 包装</text>
+  <rect x="482" y="158" width="192" height="146" class="box queue"/>
+  <circle cx="510" cy="186" r="16" class="pill"/><text x="505" y="192" class="num">3</text>
+  <text x="532" y="193" class="label">Redis + Worker</text>
+  <text x="506" y="230" class="small">heartbeat / XADD</text>
+  <text x="506" y="260" class="small">consumer group 取任务</text>
 
-  <rect x="675" y="150" width="160" height="110" class="box queue"/>
-  <text x="707" y="184" class="label">4. Redis Stream</text>
-  <text x="704" y="212" class="small">XADD judge:tasks</text>
-  <text x="704" y="236" class="small">publish pending</text>
+  <rect x="708" y="158" width="192" height="146" class="box judge"/>
+  <circle cx="736" cy="186" r="16" class="pill"/><text x="731" y="192" class="num">4</text>
+  <text x="758" y="193" class="label">Judge + Docker</text>
+  <text x="732" y="230" class="small">选择可信用例</text>
+  <text x="732" y="260" class="small">受限容器逐个执行</text>
 
-  <rect x="875" y="150" width="160" height="110" class="box judge"/>
-  <text x="902" y="184" class="label">5. Worker</text>
-  <text x="903" y="212" class="small">XREADGROUP</text>
-  <text x="903" y="236" class="small">mark judging</text>
+  <rect x="934" y="158" width="144" height="146" class="box result"/>
+  <circle cx="962" cy="186" r="16" class="pill"/><text x="957" y="192" class="num">5</text>
+  <text x="984" y="193" class="label">终态</text>
+  <text x="958" y="230" class="small">写数据库</text>
+  <text x="958" y="260" class="small">WS + polling</text>
 
-  <rect x="875" y="360" width="160" height="110" class="box judge"/>
-  <text x="907" y="394" class="label">6. JudgeTask</text>
-  <text x="900" y="422" class="small">加载题目用例</text>
-  <text x="900" y="446" class="small">逐个执行</text>
+  <path class="arrow" d="M222 231 H256"/>
+  <path class="arrow" d="M448 231 H482"/>
+  <path class="arrow" d="M674 231 H708"/>
+  <path class="arrow" d="M900 231 H934"/>
 
-  <rect x="675" y="360" width="160" height="110" class="box judge"/>
-  <text x="707" y="394" class="label">7. Docker</text>
-  <text x="704" y="422" class="small">禁网沙箱</text>
-  <text x="704" y="446" class="small">返回 stdout/exit</text>
+  <rect x="70" y="378" width="450" height="156" class="box run"/>
+  <text x="98" y="414" class="label">Run：公开、可解释、可自定义 input</text>
+  <text x="98" y="450" class="small">• 只跑公开样例或用户自定义公开输入</text>
+  <text x="98" y="482" class="small">• 客户端不提交 expected output</text>
+  <text x="98" y="514" class="small">• 页面可以展示 input / expected / actual</text>
 
-  <rect x="445" y="360" width="190" height="110" class="box queue"/>
-  <text x="482" y="394" class="label">8. PostgreSQL</text>
-  <text x="472" y="422" class="small">写 TestCaseResult</text>
-  <text x="472" y="446" class="small">更新最终 verdict</text>
+  <rect x="600" y="378" width="450" height="156" class="box submit"/>
+  <text x="628" y="414" class="label">Submit：正式、完整、安全聚合</text>
+  <text x="628" y="450" class="small">• 使用正式 testcase 集合</text>
+  <text x="628" y="482" class="small">• 公开用例失败可提前停止</text>
+  <text x="628" y="514" class="small">• 隐藏阶段不返回 input / expected / actual</text>
 
-  <rect x="245" y="360" width="160" height="110" class="box status"/>
-  <text x="281" y="394" class="label">9. Status</text>
-  <text x="272" y="422" class="small">Redis Pub/Sub</text>
-  <text x="272" y="446" class="small">WebSocket relay</text>
-
-  <rect x="55" y="360" width="150" height="110" class="box status"/>
-  <text x="83" y="394" class="label">10. UI update</text>
-  <text x="80" y="422" class="small">JudgeTimeline</text>
-  <text x="80" y="446" class="small">Polling fallback</text>
-
-  <path class="arrow" d="M205 205 H245"/>
-  <path class="arrow" d="M405 205 H445"/>
-  <path class="arrow" d="M635 205 H675"/>
-  <path class="arrow" d="M835 205 H875"/>
-  <path class="arrow" d="M955 260 V360"/>
-  <path class="arrow" d="M875 415 H835"/>
-  <path class="arrow" d="M675 415 H635"/>
-  <path class="arrow" d="M445 415 H405"/>
-  <path class="arrow" d="M245 415 H205"/>
-  <path class="dash" d="M545 260 C540 300, 535 330, 530 360"/>
-  <text x="545" y="316" class="small">dev inline fallback</text>
-
-  <rect x="75" y="585" width="1050" height="90" class="box"/>
-  <text x="105" y="622" class="label">安全重点</text>
-  <text x="105" y="650" class="small">Full Submit: 公开用例失败会提前停止；隐藏用例只返回聚合结果，不返回隐藏 input / expected / actual。</text>
+  <rect x="70" y="568" width="980" height="50" class="callout"/>
+  <text x="94" y="600" class="small">生产无 Worker heartbeat：返回 503；judge child 卡住：parent hard-timeout 后终止、清理并 retry 或 dead-letter。</text>
 </svg>

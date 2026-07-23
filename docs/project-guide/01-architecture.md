@@ -2,6 +2,15 @@
 
 FastOJ 是一个面向面试训练的 AI 辅助在线评测平台。它不是只在浏览器里跑代码的演示项目，而是包含题库、用户、提交、判题队列、Docker 沙箱、实时状态、AI 辅助解释、管理后台、AI 出题/导入草稿和部署流程的一套完整 OJ 系统。
 
+## 阅读导航
+
+- **建议前置**：[00. 第一天上手](00-first-day.md)，至少体验一次 Run 和 Submit。
+- **建议时间**：第一遍 20–30 分钟。
+- **第一遍重点**：运行时组件、职责表、请求方向。
+- **第二遍再看**：目录分层、Compose 配置和具体代码行号。
+
+读完后，应能回答“一个现象应该先去哪个组件定位”，而不是只会背技术栈。
+
 ## 一句话讲清楚
 
 FastOJ uses a FastAPI backend, PostgreSQL persistence, Redis Streams based judge queue, Docker sandboxed code execution, and a React/Vite frontend to provide a LeetCode-like practice workflow with AI assistance that does not expose hidden tests. Admins can generate original drafts or import pasted external material into rewritten, validated problem drafts before publishing.
@@ -13,6 +22,10 @@ FastOJ 用 FastAPI 提供 API，PostgreSQL 保存题目和提交，Redis Streams
 ## 运行时组件
 
 ![FastOJ 总体运行架构](assets/architecture.svg)
+
+这张静态图只保留组件职责和主要边界，避免把普通 API、判题、Agent 和状态回传全部画成
+交叉线。需要单独高亮每个组件并定位本地源码时，打开仓库内
+[交互式系统导览](interactive/index.html) 的“系统地图”主题。
 
 读图时注意：API 到 PostgreSQL 是常规业务数据读写；API 到 Redis 是判题与 Agent
 任务调度、worker heartbeat 检查和状态 relay；学习者 AI provider 调用由 API 里的
@@ -109,6 +122,7 @@ Compose 里 API 设置 `JUDGE_ASYNC=true`，表示提交优先进入 Redis 异�
 - 前端 API client：[frontend/src/lib/api.ts:524](../../frontend/src/lib/api.ts#L524)
 - 前端 locale registry：[frontend/src/lib/i18n.ts:5](../../frontend/src/lib/i18n.ts#L5)
 - 后端 locale registry：[backend/core/locales.py:5](../../backend/core/locales.py#L5)
+- 本地交互式系统导览：[docs/project-guide/interactive/index.html](interactive/index.html)
 
 ## 讲解口径
 
@@ -121,3 +135,13 @@ Compose 里 API 设置 `JUDGE_ASYNC=true`，表示提交优先进入 Redis 异�
 5. 判题结果写回 PostgreSQL，同时通过 Redis Pub/Sub 发进度。
 6. API relay 把状态推到 WebSocket；前端也保留 polling fallback。
 7. AI 功能只读取安全过滤后的提交上下文。
+
+## 本章检查点
+
+- 页面变慢时，为什么不能直接断定是 FastAPI 慢？
+- PostgreSQL 和 Redis 在系统里的职责有什么区别？
+- Judge Worker 和 Agent Worker 为什么是两个独立角色？
+- 为什么判题不能放进普通 API 请求里执行？
+
+如果这些问题已经能用自己的话回答，继续读
+[02. 判题链路](02-judge-pipeline.md)。第一次阅读只追正常 Submit，不必先研究失败恢复。

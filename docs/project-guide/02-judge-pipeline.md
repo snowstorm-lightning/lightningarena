@@ -4,9 +4,24 @@
 
 第一次读这篇时，先记住五个关键词：`Submission` 是一次判题请求，`TestCaseResult` 是每个用例的结果，Redis Stream message 是异步任务，worker heartbeat 表示是否有判题服务在线，active task marker 用来排障当前卡住的任务。
 
+## 阅读导航
+
+- **建议前置**：[01. 项目整体架构](01-architecture.md)。
+- **建议时间**：主线 45 分钟；可靠性分支另留 30 分钟。
+- **第一遍重点**：前端按钮、API route、`SubmissionService`、入队、Worker、Docker、终态。
+- **第二遍再看**：heartbeat、active marker、retry/dead-letter 和 pending reclaim。
+
+请把页面或一条真实 submission 放在旁边跟读。只看类名很容易把数据库状态、队列消息和
+WebSocket 事件误认为同一种东西。
+
 ## 一次 Run 或 Submit 的完整时序
 
 ![Run / Submit 判题链路](assets/judge-pipeline.svg)
+
+静态图把主线压缩成五个阶段。打开仓库内的
+[交互式判题步进](interactive/index.html)，可以查看完整十个节点，并切换
+正常 Submit、Run、Worker 离线和判题超时四个场景。每一步都会显示输入、数据库/队列状态
+变化、设计原因和源码入口。
 
 ## 第一遍只读主线
 
@@ -53,6 +68,9 @@ API 路由分别在 [backend/api/submissions/run.py:14](../../backend/api/submis
 [backend/services/queue_service.py](../../backend/services/queue_service.py) 是异步判题的队列抽象。它不是一个简单 list queue，而是基于 Redis Streams：
 
 ![QueueService Redis Streams 设计](assets/queue-service.svg)
+
+队列图按“正常消费、任务失败、Worker 崩溃”拆成三块。三个场景之间共享同一个 Stream
+实现，但不要把正常 ACK、原子 retry/dead-letter 和 heartbeat-aware reclaim 当成一条时序。
 
 ### 连接和命名
 
@@ -213,3 +231,18 @@ Streams 有 consumer group、ack、pending、claim、message id 和 dead-letter 
 - 判题执行：[backend/worker/tasks/judge_task.py:127](../../backend/worker/tasks/judge_task.py#L127)
 - Docker 沙箱：[backend/sandbox/executor.py:149](../../backend/sandbox/executor.py#L149)
 - 前端提交：[frontend/src/main.tsx:1867](../../frontend/src/main.tsx#L1867)
+- 本地交互式系统导览：[docs/project-guide/interactive/index.html](interactive/index.html)
+
+## 本章检查点
+
+先不看文档，尝试按顺序说出：
+
+1. 谁创建 `Submission`，它的初始状态是什么？
+2. 哪一步把数据库记录变成 Redis Stream task？
+3. 谁真正调用 Docker，为什么不是 FastAPI？
+4. 结果通过哪两条路径回到页面？
+5. Worker 离线和 Worker 卡住分别会看到什么现象？
+
+如果前三项还说不清，只重读“第一遍只读主线”；如果后两项不清楚，再读可靠性小节。
+下一站是 [03. 数据模型与题目模式](03-data-and-problem-modes.md)，它会解释链路中每类记录
+为什么存在。

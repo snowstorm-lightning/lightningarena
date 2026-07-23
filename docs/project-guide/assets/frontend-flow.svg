@@ -1,82 +1,73 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="700" viewBox="0 0 1100 700" role="img" aria-labelledby="title desc">
-  <title id="title">Frontend state and data flow</title>
-  <desc id="desc">App chooses views, Workspace owns code and submission state, API client talks to FastAPI, WebSocket and polling update judge status, AI panel uses current submission.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="690" viewBox="0 0 1120 690" role="img" aria-labelledby="title desc">
+  <title id="title">前端页面、本地状态和服务端状态</title>
+  <desc id="desc">App 选择页面；工作台拥有本地编辑状态；TanStack Query、API Client、WebSocket 和 polling 负责服务端数据；AI Panel 使用题目、代码和可选提交上下文。</desc>
   <defs>
-    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
       <path d="M0,0 L0,6 L9,3 z" fill="#2563eb"/>
     </marker>
     <style>
-      .bg { fill: #f8fafc; }
-      .box { fill: #ffffff; stroke: #111827; stroke-width: 2; rx: 12; }
-      .app { fill: #eff6ff; stroke: #2563eb; }
-      .work { fill: #f0fdf4; stroke: #16a34a; }
-      .state { fill: #fff7ed; stroke: #ea580c; }
-      .ai { fill: #faf5ff; stroke: #9333ea; }
-      .title { font: 700 24px Arial, "Microsoft YaHei", sans-serif; fill: #111827; }
-      .label { font: 700 16px Arial, "Microsoft YaHei", sans-serif; fill: #111827; }
-      .small { font: 13px Arial, "Microsoft YaHei", sans-serif; fill: #374151; }
-      .arrow { stroke: #2563eb; stroke-width: 2.4; fill: none; marker-end: url(#arrow); }
-      .dash { stroke: #9333ea; stroke-width: 2.4; stroke-dasharray: 7 6; fill: none; marker-end: url(#arrow); }
+      .bg{fill:#f8fafc}.lane{fill:#fff;stroke:#d7dee8;stroke-width:1.5;rx:16}
+      .view{fill:#eff6ff;stroke:#2563eb}.local{fill:#ecfdf5;stroke:#16a34a}
+      .server{fill:#fff7ed;stroke:#ea580c}.ai{fill:#faf5ff;stroke:#9333ea}
+      .box{stroke-width:2;rx:12}.title{font:700 28px Arial,"Microsoft YaHei",sans-serif;fill:#0f172a}
+      .subtitle{font:16px Arial,"Microsoft YaHei",sans-serif;fill:#475569}
+      .section{font:700 17px Arial,"Microsoft YaHei",sans-serif;fill:#64748b}
+      .label{font:700 18px Arial,"Microsoft YaHei",sans-serif;fill:#111827}
+      .small{font:15px Arial,"Microsoft YaHei",sans-serif;fill:#334155}
+      .arrow{stroke:#2563eb;stroke-width:2.4;fill:none;marker-end:url(#arrow)}
+      .ai-arrow{stroke:#9333ea;stroke-width:2.3;stroke-dasharray:7 6;fill:none;marker-end:url(#arrow)}
     </style>
   </defs>
-  <rect class="bg" width="1100" height="700"/>
-  <text x="50" y="54" class="title">前端状态和数据流</text>
+  <rect class="bg" width="1120" height="690"/>
+  <text x="42" y="46" class="title">前端：页面、本地状态、服务端状态分开看</text>
+  <text x="42" y="76" class="subtitle">“组件拥有状态”不等于“组件是事实来源”；最终判题状态仍来自服务端</text>
 
-  <rect x="430" y="90" width="240" height="105" class="box app"/>
-  <text x="505" y="128" class="label">App</text>
-  <text x="465" y="156" class="small">view / locale / theme</text>
-  <text x="465" y="180" class="small">selected problem / auth</text>
+  <rect x="36" y="108" width="1048" height="150" class="lane"/>
+  <text x="58" y="140" class="section">A. 页面选择：App 只决定当前显示哪个产品表面</text>
+  <rect x="58" y="166" width="150" height="64" class="box view"/><text x="83" y="205" class="label">Library</text>
+  <rect x="230" y="166" width="150" height="64" class="box view"/><text x="250" y="205" class="label">Workspace</text>
+  <rect x="402" y="166" width="150" height="64" class="box view"/><text x="436" y="205" class="label">Graph</text>
+  <rect x="574" y="166" width="150" height="64" class="box view"/><text x="608" y="205" class="label">Guide</text>
+  <rect x="746" y="166" width="150" height="64" class="box view"/><text x="780" y="205" class="label">Admin</text>
+  <rect x="918" y="166" width="144" height="64" class="box view"/><text x="938" y="205" class="label">Auth / Settings</text>
 
-  <rect x="70" y="265" width="150" height="90" class="box app"/>
-  <text x="106" y="302" class="label">Library</text>
-  <text x="98" y="330" class="small">search / filters</text>
+  <rect x="36" y="280" width="504" height="342" class="lane"/>
+  <text x="58" y="312" class="section">B. Workspace 本地交互状态</text>
+  <rect x="70" y="342" width="204" height="106" class="box local"/>
+  <text x="94" y="378" class="label">编辑状态</text>
+  <text x="94" y="408" class="small">code / language / mode</text>
+  <text x="94" y="434" class="small">public run inputs</text>
+  <rect x="302" y="342" width="204" height="106" class="box local"/>
+  <text x="326" y="378" class="label">布局偏好</text>
+  <text x="326" y="408" class="small">panel size / header</text>
+  <text x="326" y="434" class="small">theme / locale</text>
+  <rect x="70" y="486" width="436" height="104" class="box ai"/>
+  <text x="94" y="522" class="label">AI Panel</text>
+  <text x="94" y="552" class="small">题目 + 当前代码 + 公开信息 + 可选 submission 安全摘要</text>
+  <text x="94" y="578" class="small">提示不要求已有提交；解释和审查可以使用当前终态</text>
 
-  <rect x="260" y="265" width="150" height="90" class="box app"/>
-  <text x="305" y="302" class="label">Graph</text>
-  <text x="292" y="330" class="small">tag navigation</text>
+  <rect x="562" y="280" width="522" height="342" class="lane"/>
+  <text x="584" y="312" class="section">C. 服务端数据与实时状态</text>
+  <rect x="596" y="342" width="204" height="106" class="box server"/>
+  <text x="620" y="378" class="label">TanStack Query</text>
+  <text x="620" y="408" class="small">题目 / 解法 / 历史</text>
+  <text x="620" y="434" class="small">staleTime / cache</text>
+  <rect x="832" y="342" width="218" height="106" class="box server"/>
+  <text x="856" y="378" class="label">API Client</text>
+  <text x="856" y="408" class="small">JWT / schema / errors</text>
+  <text x="856" y="434" class="small">Run / Submit / AI</text>
+  <rect x="596" y="486" width="204" height="104" class="box server"/>
+  <text x="620" y="522" class="label">WebSocket</text>
+  <text x="620" y="552" class="small">低延迟 judge events</text>
+  <rect x="832" y="486" width="218" height="104" class="box server"/>
+  <text x="856" y="522" class="label">Polling fallback</text>
+  <text x="856" y="552" class="small">补齐最终 submission detail</text>
 
-  <rect x="460" y="245" width="180" height="130" class="box work"/>
-  <text x="505" y="282" class="label">Workspace</text>
-  <text x="490" y="310" class="small">code / language</text>
-  <text x="490" y="334" class="small">judge mode / cases</text>
-  <text x="490" y="358" class="small">submission / events</text>
-
-  <rect x="705" y="265" width="150" height="90" class="box app"/>
-  <text x="746" y="302" class="label">Admin</text>
-  <text x="735" y="330" class="small">drafts / cases</text>
-
-  <rect x="890" y="265" width="150" height="90" class="box app"/>
-  <text x="930" y="302" class="label">Auth/Settings</text>
-  <text x="923" y="330" class="small">user profile</text>
-
-  <rect x="100" y="480" width="190" height="100" class="box state"/>
-  <text x="142" y="518" class="label">API Client</text>
-  <text x="130" y="546" class="small">fetch + JWT</text>
-  <text x="130" y="570" class="small">Zod response parse</text>
-
-  <rect x="370" y="480" width="170" height="100" class="box state"/>
-  <text x="405" y="518" class="label">WebSocket</text>
-  <text x="405" y="546" class="small">judge events</text>
-  <text x="405" y="570" class="small">real-time status</text>
-
-  <rect x="610" y="480" width="170" height="100" class="box state"/>
-  <text x="653" y="518" class="label">Polling</text>
-  <text x="646" y="546" class="small">final detail</text>
-  <text x="646" y="570" class="small">fallback state</text>
-
-  <rect x="850" y="480" width="170" height="100" class="box ai"/>
-  <text x="892" y="518" class="label">AI Panel</text>
-  <text x="882" y="546" class="small">explain/review</text>
-  <text x="882" y="570" class="small">hint/chat</text>
-
-  <path class="arrow" d="M500 195 L160 265"/>
-  <path class="arrow" d="M520 195 L350 265"/>
-  <path class="arrow" d="M550 195 V245"/>
-  <path class="arrow" d="M600 195 L760 265"/>
-  <path class="arrow" d="M625 195 L950 265"/>
-  <path class="arrow" d="M460 350 C350 410, 265 450, 220 480"/>
-  <path class="arrow" d="M500 375 C485 420, 470 450, 455 480"/>
-  <path class="arrow" d="M565 375 C610 420, 650 450, 690 480"/>
-  <path class="dash" d="M640 350 C740 420, 845 450, 925 480"/>
-  <text x="740" y="430" class="small">current submission only</text>
+  <path class="arrow" d="M800 394 H832"/>
+  <path class="arrow" d="M941 448 V486"/>
+  <path class="arrow" d="M506 454 H596"/>
+  <path class="ai-arrow" d="M596 476 H506"/>
+  <text x="516" y="442" class="small">request</text>
+  <text x="516" y="500" class="small">query / event</text>
+  <text x="58" y="660" class="subtitle">WebSocket 提供实时体验，polling 兜底终态；浏览器缓存不能替代 PostgreSQL 中的 Submission。</text>
 </svg>

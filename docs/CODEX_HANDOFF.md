@@ -6,6 +6,25 @@ Updated: 2026-07-23
 
 Upgrade the current FastAPI + PostgreSQL + Redis + Docker Worker + static frontend FastOJ prototype into an AI-explainable interview training OJ platform. The target includes AI explanation/review/hints, hidden-test isolation, Redis Streams worker flow, WebSocket-first judge status, Docker sandbox hardening, Vite + React + TypeScript frontend, tests, Docker verification, and README updates.
 
+## 2026-07-23 Interactive System Guide And Diagram Clarity
+
+- `docs/project-guide/interactive/index.html` is a dependency-free, repository-local developer guide. It is intentionally absent from product navigation, the production frontend bundle, and FastAPI routes.
+- `docs/project-guide/interactive/README.md` documents starting the guide from the repository root with `uv run python -m http.server 8765 --bind 127.0.0.1`, opening its local URL, stopping it, and changing ports safely.
+- The guide has four interactive topics: runtime component ownership, the full judge pipeline, corrected data lifecycles, and the production multi-agent quality gate. Judge scenarios explicitly cover Run, Submit, a missing Worker, and a stuck judge child.
+- Each node exposes input, state change, design reason, repository-relative source path, a copyable `rg` command, a local-file link, and a secondary GitHub fallback. Semantic buttons, `aria-current`, an `aria-live` detail panel, responsive layouts, reduced-motion behavior, and a complete transcript preserve keyboard and non-visual access.
+- All seven Markdown SVG assets were redrawn with larger text and lower information density. The data diagram no longer connects users to solutions, the Agent diagram matches planner/author/deterministic/parallel-critics/evaluator/gate/repair/approval, and the queue diagram uses three separate scenarios.
+- Static SVGs remain the GitHub/offline/print fallback; the interactive page is an enhancement rather than the only documentation path.
+- Verification passed: standalone HTML/JavaScript parsing; all 14 local source targets; direct `file://` desktop/mobile Chromium review; executed-DOM local paths and commands; Markdown links and `git diff --check`; Ruff; all 313 backend tests; production frontend build with no guide chunk; all 77 frontend tests; clean ESLint; rebuilt API health; old guide route returning 404; and product DOM/CSS without guide navigation or styles.
+
+## 2026-07-23 Newcomer Documentation Learning Path
+
+- `docs/project-guide/README.md` is now the curriculum entry point rather than a flat chapter index. It separates the mandatory foundation from role-specific frontend, backend/judge, AI, Agent, and operations topics, and includes measurable completion criteria.
+- Newcomers should begin with `docs/project-guide/00-first-day.md`: start/reuse Compose services, verify health, observe Run and Submit, and trace a simple browser request into the frontend API client and backend route before reading deeper implementation.
+- `docs/project-guide/07-first-contribution.md` provides the first-change workflow: choose a low-risk task, locate behavior and adjacent tests, keep layer ownership intact, verify by risk, recheck security boundaries, and update public/teaching/handoff documentation.
+- Existing chapters now state prerequisites, estimated time, what belongs in the first versus second reading, end-of-chapter self-checks, and a deliberate next step. The advanced Agent chapters explicitly require the AI safety and draft lifecycle chapters first.
+- The tracked project retelling chapter moved from `07-project-explainer.md` to `10-project-explainer.md`, removing the duplicate sequence number and making it the final closed-book review rather than the first reading.
+- Documentation and repository verification passed: local Markdown link targets, `git diff --check`, Ruff, all 312 backend tests, frontend production build, and all 77 frontend tests. Existing FastAPI lifecycle deprecation and Vite large lazy-chunk warnings remain unchanged.
+
 ## 2026-07-23 Multi-Agent Authoring And Self-Evaluation
 
 - Production problem authoring/import is now an explicit multi-agent state machine: planner → author → deterministic validation/mutation testing → parallel testcase/solution critics → independent evaluator → hybrid gate → bounded targeted repair. Every role remains an `AgentStep`, so the existing SSE/session trace continues to work.
