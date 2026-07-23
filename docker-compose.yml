@@ -59,6 +59,21 @@ services:
       - AI_DEEPSEEK_PRO_TIMEOUT_SECONDS=${AI_DEEPSEEK_PRO_TIMEOUT_SECONDS:-180}
       - AI_DEEPSEEK_PRO_MAX_OUTPUT_TOKENS=${AI_DEEPSEEK_PRO_MAX_OUTPUT_TOKENS:-16000}
       - AI_AUTHORING_REPAIR_ATTEMPTS=${AI_AUTHORING_REPAIR_ATTEMPTS:-6}
+      - AI_MULTI_AGENT_ENABLED=${AI_MULTI_AGENT_ENABLED:-true}
+      - AI_AGENT_EVALUATOR_PROFILE=${AI_AGENT_EVALUATOR_PROFILE:-}
+      - AI_AGENT_QUALITY_THRESHOLD=${AI_AGENT_QUALITY_THRESHOLD:-82}
+      - AI_AGENT_QUALITY_REPAIR_ATTEMPTS=${AI_AGENT_QUALITY_REPAIR_ATTEMPTS:-2}
+      - AI_AGENT_MUTATION_TESTING_ENABLED=${AI_AGENT_MUTATION_TESTING_ENABLED:-true}
+      - AI_AGENT_MUTATION_SCORE_THRESHOLD=${AI_AGENT_MUTATION_SCORE_THRESHOLD:-0.60}
+      - AI_LEARNER_RESPONSE_EVALUATION_ENABLED=${AI_LEARNER_RESPONSE_EVALUATION_ENABLED:-true}
+      - AI_AGENT_ASYNC=${AI_AGENT_ASYNC:-true}
+      - AI_AGENT_STREAM_NAME=${AI_AGENT_STREAM_NAME:-agent:tasks}
+      - AI_AGENT_CONSUMER_GROUP=${AI_AGENT_CONSUMER_GROUP:-agent-workers}
+      - AI_AGENT_DEAD_LETTER_STREAM=${AI_AGENT_DEAD_LETTER_STREAM:-agent:dead-letter}
+      - AI_AGENT_TASK_MAX_RETRIES=${AI_AGENT_TASK_MAX_RETRIES:-3}
+      - AI_AGENT_PENDING_IDLE_MS=${AI_AGENT_PENDING_IDLE_MS:-30000}
+      - AI_AGENT_WORKER_HEARTBEAT_KEY=${AI_AGENT_WORKER_HEARTBEAT_KEY:-agent:worker:heartbeat}
+      - AI_AGENT_WORKER_HEARTBEAT_TTL_SECONDS=${AI_AGENT_WORKER_HEARTBEAT_TTL_SECONDS:-15}
       - AI_QWEN_BASE_URL=${AI_QWEN_BASE_URL:-http://host.docker.internal:8080/v1}
       - AI_QWEN_API_KEY=${AI_QWEN_API_KEY:-sk-no-key-required}
       - AI_QWEN_MODEL=${AI_QWEN_MODEL:-qwen2.5-coder-7b-instruct-q4_k_m}
@@ -112,6 +127,65 @@ services:
       - ./backend:/app/backend
     healthcheck:
       test: ["CMD", "uv", "run", "python", "-c", "import redis; from backend.core.config import settings; client = redis.from_url(settings.REDIS_URL); client.ping(); client.close()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - fastoj-network
+
+  agent-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    command: ["uv", "run", "python", "-m", "backend.worker.agent_worker"]
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-fastoj}:${POSTGRES_PASSWORD:-fastoj_secret}@postgres:5432/${POSTGRES_DB:-fastoj}
+      - REDIS_URL=redis://redis:6379/0
+      - AI_PROVIDER=${AI_PROVIDER:-disabled}
+      - AI_BASE_URL=${AI_BASE_URL:-http://host.docker.internal:8080/v1}
+      - AI_API_KEY=${AI_API_KEY:-sk-no-key-required}
+      - AI_MODEL=${AI_MODEL:-qwen2.5-coder-7b-instruct-q4_k_m}
+      - AI_DEEPSEEK_BASE_URL=${AI_DEEPSEEK_BASE_URL:-https://api.deepseek.com}
+      - AI_DEEPSEEK_API_KEY=${AI_DEEPSEEK_API_KEY:-}
+      - AI_DEEPSEEK_MODEL=${AI_DEEPSEEK_MODEL:-deepseek-v4-flash}
+      - AI_DEEPSEEK_PRO_BASE_URL=${AI_DEEPSEEK_PRO_BASE_URL:-https://api.deepseek.com}
+      - AI_DEEPSEEK_PRO_API_KEY=${AI_DEEPSEEK_PRO_API_KEY:-}
+      - AI_DEEPSEEK_PRO_MODEL=${AI_DEEPSEEK_PRO_MODEL:-deepseek-v4-pro}
+      - AI_DEEPSEEK_PRO_TIMEOUT_SECONDS=${AI_DEEPSEEK_PRO_TIMEOUT_SECONDS:-180}
+      - AI_DEEPSEEK_PRO_MAX_OUTPUT_TOKENS=${AI_DEEPSEEK_PRO_MAX_OUTPUT_TOKENS:-16000}
+      - AI_AUTHORING_REPAIR_ATTEMPTS=${AI_AUTHORING_REPAIR_ATTEMPTS:-6}
+      - AI_MULTI_AGENT_ENABLED=${AI_MULTI_AGENT_ENABLED:-true}
+      - AI_AGENT_EVALUATOR_PROFILE=${AI_AGENT_EVALUATOR_PROFILE:-}
+      - AI_AGENT_QUALITY_THRESHOLD=${AI_AGENT_QUALITY_THRESHOLD:-82}
+      - AI_AGENT_QUALITY_REPAIR_ATTEMPTS=${AI_AGENT_QUALITY_REPAIR_ATTEMPTS:-2}
+      - AI_AGENT_MUTATION_TESTING_ENABLED=${AI_AGENT_MUTATION_TESTING_ENABLED:-true}
+      - AI_AGENT_MUTATION_SCORE_THRESHOLD=${AI_AGENT_MUTATION_SCORE_THRESHOLD:-0.60}
+      - AI_AGENT_ASYNC=true
+      - AI_AGENT_STREAM_NAME=${AI_AGENT_STREAM_NAME:-agent:tasks}
+      - AI_AGENT_CONSUMER_GROUP=${AI_AGENT_CONSUMER_GROUP:-agent-workers}
+      - AI_AGENT_DEAD_LETTER_STREAM=${AI_AGENT_DEAD_LETTER_STREAM:-agent:dead-letter}
+      - AI_AGENT_TASK_MAX_RETRIES=${AI_AGENT_TASK_MAX_RETRIES:-3}
+      - AI_AGENT_PENDING_IDLE_MS=${AI_AGENT_PENDING_IDLE_MS:-30000}
+      - AI_AGENT_WORKER_HEARTBEAT_KEY=${AI_AGENT_WORKER_HEARTBEAT_KEY:-agent:worker:heartbeat}
+      - AI_AGENT_WORKER_HEARTBEAT_TTL_SECONDS=${AI_AGENT_WORKER_HEARTBEAT_TTL_SECONDS:-15}
+      - JUDGE_CONTAINER_IMAGE=fastoj-judge:latest
+      - JUDGE_USE_DOCKER=true
+      - FASTOJ_ALLOW_UNSAFE_LOCAL_EXECUTION=false
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      judge-runtime:
+        condition: service_started
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./backend:/app/backend
+    healthcheck:
+      test: ["CMD", "uv", "run", "python", "-c", "import redis; from backend.core.config import settings; client = redis.from_url(settings.REDIS_URL, decode_responses=True); assert any(client.scan_iter(match=f'{settings.AI_AGENT_WORKER_HEARTBEAT_KEY}:*')); client.close()"]
       interval: 30s
       timeout: 10s
       retries: 3

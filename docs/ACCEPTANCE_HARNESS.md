@@ -1,6 +1,6 @@
 # FastOJ Acceptance Harness
 
-Updated: 2026-06-06
+Updated: 2026-07-23
 
 This document is the repeatable acceptance harness for the current product shape. It intentionally avoids printing or storing hidden testcase input, expected output, actual output, JWTs, `.env` values, or AI provider raw responses.
 
@@ -18,7 +18,7 @@ cd frontend && npm test
 When judge, worker, WebSocket, sandbox, or real submission behavior changes, also run:
 
 ```bash
-docker compose up --build -d api worker
+docker compose up --build -d api worker agent-worker
 docker compose ps
 ```
 
@@ -72,6 +72,8 @@ Use the in-app browser or an equivalent local browser against `http://127.0.0.1:
 - Run or submit again with corrected code.
 - Expected: stale hint/explain/review/chat state is cleared for the new submission, and late AI responses from the old submission do not reappear.
 - Request review and chat only after a current submission exists.
+- Verify each returned AI surface shows an answer-evaluation score. A deliberately
+  unsafe evaluator fixture must replace the answer rather than render the rejected content.
 
 ### Settings
 
@@ -92,6 +94,15 @@ Use the in-app browser or an equivalent local browser against `http://127.0.0.1:
 - Verify hidden testcase content is not shown; counts are acceptable.
 - Generate or select a validation-failed problem draft and verify the validation area shows failed checks, aggregate counts, failed-case counts, and sandbox statuses only. It must not show hidden testcase bodies, expected outputs, actual outputs, raw stderr, or provider payloads.
 - Open the `导入题目` tab, paste a disposable public-domain or self-written problem-style paragraph longer than 20 characters, add optional source URL/import notes, and verify `导入为草稿` calls the admin import flow.
+- Verify the run timeline contains planning, author, deterministic validation,
+  testcase review, solution review, evaluation, and quality-gate evidence.
+- Verify a failed quality gate starts a bounded repair round and reruns all gates.
+- Manually edit and revalidate a draft; verify a new
+  `deterministic_manual_quality_gate` step replaces the stale quality result.
+- Verify the quality overview shows evaluated runs, score, pass rates, and repair rounds.
+- Submit an “认可评估” human calibration and verify a `human_evaluation` step appears.
+- Restart `agent-worker` during a disposable run and verify the Redis pending message
+  is reclaimed without creating a second draft.
 - Select the imported draft and verify it shows a `导入` chip, source summary, raw material length, and a collapsible admin-only raw preview.
 - Verify published/public problem views do not show imported raw material or source metadata.
 - Verify the current admin surface exposes user/problem/testcase/solution management and draft review basics; submission audit, judge queue, and system health remain planned follow-ups.
@@ -104,6 +115,8 @@ Capture or visually inspect these screens after frontend layout changes:
 - Problem library with empty, loading, filtered, and populated states.
 - Workbench at 1280 px and mobile/tablet breakpoints.
 - AI Copilot panel after idle, failed run, and accepted submit states.
+- AI Copilot response accepted by the evaluator and a response replaced by the
+  deterministic safety fallback.
 - Judge timeline and submission trail.
 - Training graph.
 - Auth page.

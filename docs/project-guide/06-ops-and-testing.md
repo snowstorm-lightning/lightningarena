@@ -195,6 +195,32 @@ Docker 执行入口在 [backend/sandbox/executor.py:92](../../backend/sandbox/ex
 - AI provider 配置是否存在。
 - 本地 Qwen 服务是否监听在容器可访问的地址。
 
+### Agent run 长时间停在 running
+
+Compose/生产默认用独立 `agent-worker` 消费 `agent:tasks` Redis Stream。先检查：
+
+```bash
+docker compose ps api agent-worker redis
+docker compose logs --tail=200 agent-worker
+docker compose exec redis redis-cli XPENDING agent:tasks agent-workers
+docker compose exec redis redis-cli XLEN agent:dead-letter
+```
+
+Worker 会用 `XAUTOCLAIM` 恢复超过 `AI_AGENT_PENDING_IDLE_MS` 的 pending 消息，
+并在多次异常后写入 `agent:dead-letter`。模型返回的普通 schema/质量失败会正常结束
+run，不会作为队列崩溃无限重试。API 写 Redis 失败时会回退到本进程 BackgroundTask，
+但生产仍应修复 Redis/agent-worker，而不是长期依赖回退。
+
+质量诊断：
+
+```bash
+uv run python -m backend.scripts.run_agent_quality_benchmark
+uv run python -m backend.scripts.agent_evaluation_report --limit 500
+```
+
+管理端的质量概览来自
+`GET /api/v1/admin/agent/evaluations/metrics`，不是前端自行统计。
+
 ### 前端 build 很大
 
 当前首屏主入口已经做过组件级 code splitting：Monaco editor、Shiki 代码高亮、React Flow 图谱、xterm 判题时间线、AI 面板、运行结果、认证/设置页都会按需加载。`cd frontend && npm run build` 时如果仍看到 Vite 大 chunk 警告，先看具体 chunk 名：
@@ -231,6 +257,8 @@ Docker 执行入口在 [backend/sandbox/executor.py:92](../../backend/sandbox/ex
 - 静态压缩与缓存策略：[backend/main.py:42](../../backend/main.py#L42)
 - Nginx 生产示例：[deploy/nginx/fastoj.conf.example](../../deploy/nginx/fastoj.conf.example)
 - Queue heartbeat：[backend/services/queue_service.py:44](../../backend/services/queue_service.py#L44)
+- Agent queue：[backend/services/agent_queue_service.py](../../backend/services/agent_queue_service.py)
+- Agent worker：[backend/worker/agent_worker.py](../../backend/worker/agent_worker.py)
 - Inline fallback：[backend/services/submission_service.py:225](../../backend/services/submission_service.py#L225)
 - Docker sandbox：[backend/sandbox/executor.py:92](../../backend/sandbox/executor.py#L92)
 - Seed 官方题解：[backend/scripts/seed_official_solutions.py](../../backend/scripts/seed_official_solutions.py)

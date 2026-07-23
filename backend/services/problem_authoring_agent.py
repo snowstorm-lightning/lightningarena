@@ -3,13 +3,14 @@ import json
 import re
 import uuid
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from backend.ai.profiles import resolve_ai_config
-from backend.ai.prompts import problem_authoring
+from backend.ai.prompts import multi_agent, problem_authoring
 from backend.ai.providers import (
     AICompletion,
     AIProviderEmptyResponseError,
@@ -34,6 +35,7 @@ from backend.models import (
 )
 from backend.sandbox.executor import SandboxExecutor
 from backend.schemas.problem_authoring import (
+    AgentHumanEvaluationRequest,
     AuthoredOfficialSolution,
     AuthoredProblemDraft,
     AuthoredTestCase,
@@ -43,10 +45,22 @@ from backend.schemas.problem_authoring import (
     ProblemImportRequest,
 )
 from backend.services.acm_views import build_acm_view
+from backend.services.agent_quality import (
+    AgentCriticReport,
+    AgentQualityEvaluation,
+    deterministic_quality_evaluation,
+    extract_json_object,
+    parse_critic_report,
+    parse_hybrid_evaluation,
+    quality_gate_passes,
+    sanitized_candidate_context,
+)
 from backend.services.function_mode import wrap_function_submission
 
 DEFAULT_AUTHORING_REPAIR_ATTEMPTS = 6
 MAX_AUTHORING_REPAIR_ATTEMPTS_LIMIT = 8
+DEFAULT_AGENT_QUALITY_THRESHOLD = 82
+DEFAULT_AGENT_QUALITY_REPAIR_ATTEMPTS = 2
 SLUG_RESERVED_DRAFT_STATUSES = {"draft", "validating", "validated"}
 SAFE_RUN_CONTEXT_REDACT_KEYS = {
     "case_results",
@@ -97,6 +111,28 @@ def authoring_repair_attempts() -> int:
     return max(0, min(value, MAX_AUTHORING_REPAIR_ATTEMPTS_LIMIT))
 
 
+def agent_quality_threshold() -> int:
+    configured = getattr(settings, "AI_AGENT_QUALITY_THRESHOLD", DEFAULT_AGENT_QUALITY_THRESHOLD)
+    try:
+        value = int(configured)
+    except (TypeError, ValueError):
+        value = DEFAULT_AGENT_QUALITY_THRESHOLD
+    return max(50, min(value, 100))
+
+
+def agent_quality_repair_attempts() -> int:
+    configured = getattr(
+        settings,
+        "AI_AGENT_QUALITY_REPAIR_ATTEMPTS",
+        DEFAULT_AGENT_QUALITY_REPAIR_ATTEMPTS,
+    )
+    try:
+        value = int(configured)
+    except (TypeError, ValueError):
+        value = DEFAULT_AGENT_QUALITY_REPAIR_ATTEMPTS
+    return max(0, min(value, 4))
+
+
 def normalize_slug(value: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", value.strip().lower())
     return slug.strip("-") or "generated-problem"
@@ -142,8 +178,17 @@ def normalize_function_call_args(raw: str, parameter_names: list[str]) -> list[A
 class ProblemDraftValidationAdapter:
     """Validates generated drafts through the same sandbox executor used by judging."""
 
-    def __init__(self, executor: SandboxExecutor | None = None):
+    def __init__(
+        self,
+        executor: SandboxExecutor | None = None,
+        *,
+        mutation_testing_enabled: bool | None = None,
+    ):
         self.executor = executor or SandboxExecutor()
+        configured = bool(getattr(settings, "AI_AGENT_MUTATION_TESTING_ENABLED", True))
+        self.mutation_testing_enabled = (
+            configured if mutation_testing_enabled is None and executor is None else bool(mutation_testing_enabled)
+        )
 
     def validate(
         self,
@@ -234,6 +279,25 @@ class ProblemDraftValidationAdapter:
                 "Official solution must pass every generated testcase",
             )
 
+        mutation_report = {
+            "enabled": self.mutation_testing_enabled,
+            "eligible": False,
+            "generated": 0,
+            "killed": 0,
+            "survived": 0,
+            "score": None,
+            "mutants": [],
+        }
+        if self.mutation_testing_enabled and case_results and all(result["passed"] for result in case_results):
+            mutation_report = self._mutation_test(draft, testcases)
+            if mutation_report["eligible"] and mutation_report["generated"]:
+                threshold = self._mutation_score_threshold()
+                check(
+                    "mutation_coverage",
+                    float(mutation_report["score"] or 0) >= threshold,
+                    f"Mutation score must be at least {threshold:.0%}",
+                )
+
         passed = all(item["passed"] for item in checks)
         return {
             "passed": passed,
@@ -243,7 +307,113 @@ class ProblemDraftValidationAdapter:
             "case_summary": self._case_summary(case_results),
             "public_sample_count": public_count,
             "hidden_testcase_count": hidden_count,
+            "mutation_testing": mutation_report,
         }
+
+    def _mutation_test(
+        self,
+        draft: AuthoredProblemDraft,
+        testcases: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        python_solution = next(
+            (solution for solution in draft.official_solutions if solution.language == "python"),
+            None,
+        )
+        if python_solution is None:
+            return {
+                "enabled": True,
+                "eligible": False,
+                "generated": 0,
+                "killed": 0,
+                "survived": 0,
+                "score": None,
+                "mutants": [],
+                "reason": "python_official_solution_unavailable",
+            }
+        execution_mode = self._execution_modes_for_solution(draft, python_solution)[0]
+        source = self._solution_code_for_mode(python_solution, execution_mode)
+        mutants = self._generate_python_mutants(source)
+        outcomes: list[dict[str, Any]] = []
+        for mutation_id, mutated_source in mutants:
+            killed = self._mutant_is_killed(draft, testcases, mutated_source, execution_mode)
+            outcomes.append({"id": mutation_id, "killed": killed})
+        killed_count = sum(1 for item in outcomes if item["killed"])
+        generated = len(outcomes)
+        return {
+            "enabled": True,
+            "eligible": True,
+            "generated": generated,
+            "killed": killed_count,
+            "survived": generated - killed_count,
+            "score": round(killed_count / generated, 4) if generated else None,
+            "mutants": outcomes,
+            "reason": None if generated else "no_safe_mutation_candidates",
+        }
+
+    def _generate_python_mutants(self, source: str) -> list[tuple[str, str]]:
+        replacements = (
+            ("less_equal_to_less", r"<=", "<"),
+            ("greater_equal_to_greater", r">=", ">"),
+            ("equality_to_inequality", r"==", "!="),
+            ("plus_one_to_plus_zero", r"\+\s*1\b", "+ 0"),
+            ("minus_one_to_minus_zero", r"-\s*1\b", "- 0"),
+            ("true_to_false", r"\bTrue\b", "False"),
+            ("false_to_true", r"\bFalse\b", "True"),
+            ("ascending_to_descending", r"sorted\(([^)\n]+)\)", r"sorted(\1, reverse=True)"),
+        )
+        mutants: list[tuple[str, str]] = []
+        seen: set[str] = {source}
+        for mutation_id, pattern, replacement in replacements:
+            mutated, count = re.subn(pattern, replacement, source, count=1)
+            if count and mutated not in seen:
+                mutants.append((mutation_id, mutated))
+                seen.add(mutated)
+            if len(mutants) >= 6:
+                break
+        return mutants
+
+    def _mutant_is_killed(
+        self,
+        draft: AuthoredProblemDraft,
+        testcases: list[dict[str, Any]],
+        source: str,
+        execution_mode: str,
+    ) -> bool:
+        try:
+            code = (
+                wrap_function_submission(
+                    source,
+                    "python",
+                    draft.slug_candidate or "generated-problem",
+                    draft.function_signature,
+                )
+                if execution_mode == "function"
+                else source
+            )
+        except ValueError:
+            return True
+        for testcase in testcases:
+            input_data, expected_output = self._testcase_io_for_mode(testcase, execution_mode)
+            execution = self.executor.execute(
+                code=code,
+                language="python",
+                input_data=input_data,
+                time_limit=draft.time_limit,
+                memory_limit=draft.memory_limit,
+            )
+            actual = str(execution.get("output") or "").strip()
+            expected = expected_output.strip()
+            if execution.get("status") != "ac" or not self._outputs_match(actual, expected):
+                return True
+        return False
+
+    def _mutation_score_threshold(self) -> float:
+        configured = getattr(settings, "AI_AGENT_MUTATION_SCORE_THRESHOLD", 0.6)
+        try:
+            value = float(configured)
+        except (TypeError, ValueError):
+            value = 0.6
+        return max(0.0, min(value, 1.0))
 
     def _run_solution(self, draft: AuthoredProblemDraft, testcases: list[dict[str, Any]]) -> list[dict[str, Any]]:
         results: list[dict[str, Any]] = []
@@ -433,10 +603,19 @@ class ProblemAuthoringAgentService:
         db: Session,
         provider: BaseAIProvider | None = None,
         validator: ProblemDraftValidationAdapter | None = None,
+        *,
+        multi_agent_enabled: bool | None = None,
     ):
         self.db = db
         self.provider = provider
         self.validator = validator or ProblemDraftValidationAdapter()
+        configured = bool(getattr(settings, "AI_MULTI_AGENT_ENABLED", True))
+        # Explicit provider injection is primarily used by focused unit tests and
+        # integrations that expect one completion per action. They can opt in by
+        # passing multi_agent_enabled=True with a role-aware provider.
+        self.multi_agent_enabled = configured if multi_agent_enabled is None and provider is None else bool(
+            multi_agent_enabled
+        )
 
     def create_draft(
         self,
@@ -952,6 +1131,7 @@ class ProblemAuthoringAgentService:
             {
                 "plan": plan_items,
                 "max_repair_attempts": authoring_repair_attempts(),
+                "max_quality_repair_attempts": agent_quality_repair_attempts(),
             },
             "succeeded",
         )
@@ -961,9 +1141,19 @@ class ProblemAuthoringAgentService:
             authored: AuthoredProblemDraft | None = None
             testcases: list[dict[str, Any]] = []
             validation_report: dict[str, Any] | None = None
-            repair_context: dict[str, Any] | None = None
+            agent_plan = self._run_requirements_planner(payload, run) if self.multi_agent_enabled else None
+            repair_context: dict[str, Any] | None = (
+                {
+                    "kind": "multi_agent_plan",
+                    "instruction": "Follow this independent requirements plan while producing the complete draft.",
+                    "plan": agent_plan,
+                }
+                if agent_plan
+                else None
+            )
             last_parse_error: ValueError | None = None
             total_attempts = authoring_repair_attempts() + 1
+            quality_repair_count = 0
 
             for attempt in range(1, total_attempts + 1):
                 model_input = {
@@ -978,7 +1168,13 @@ class ProblemAuthoringAgentService:
                     self._add_step(
                         run,
                         model_step_type,
-                        "ai_provider.complete_json",
+                        (
+                            "repair_agent"
+                            if self.multi_agent_enabled and attempt > 1
+                            else "author_agent"
+                            if self.multi_agent_enabled
+                            else "ai_provider.complete_json"
+                        ),
                         model_input,
                         {**completion.metadata, "raw_length": len(raw), "attempt": attempt},
                         "succeeded",
@@ -989,7 +1185,13 @@ class ProblemAuthoringAgentService:
                     self._add_step(
                         run,
                         model_step_type,
-                        "ai_provider.complete_json",
+                        (
+                            "repair_agent"
+                            if self.multi_agent_enabled and attempt > 1
+                            else "author_agent"
+                            if self.multi_agent_enabled
+                            else "ai_provider.complete_json"
+                        ),
                         model_input,
                         {**exc.metadata, "raw_length": 0, "attempt": attempt},
                         "failed",
@@ -1021,20 +1223,95 @@ class ProblemAuthoringAgentService:
 
                 slug = self._unique_slug(authored.slug_candidate or authored.title)
                 testcases = self._testcases(authored)
-                validation_report = self.validator.validate(authored, testcases, payload.requested_languages())
+                deterministic_report = self.validator.validate(authored, testcases, payload.requested_languages())
                 self._add_step(
                     run,
                     "validation",
                     self.validator.__class__.__name__,
                     {"slug": slug, "case_count": len(testcases), "attempt": attempt},
-                    {**self._validation_step_output(validation_report), "attempt": attempt},
-                    "succeeded" if validation_report["passed"] else "failed",
-                    None if validation_report["passed"] else "Draft validation failed",
+                    {**self._validation_step_output(deterministic_report), "attempt": attempt},
+                    "succeeded" if deterministic_report["passed"] else "failed",
+                    None if deterministic_report["passed"] else "Draft validation failed",
                 )
                 self._commit_trace(run)
-                if validation_report["passed"] or attempt >= total_attempts:
+
+                quality_evaluation, critic_reports = self._evaluate_candidate_quality(
+                    payload,
+                    run,
+                    authored,
+                    deterministic_report,
+                    attempt,
+                )
+                quality_passed = quality_gate_passes(
+                    quality_evaluation,
+                    threshold=agent_quality_threshold(),
+                )
+                validation_report = {
+                    **deterministic_report,
+                    "passed": quality_passed,
+                    "deterministic_passed": bool(deterministic_report["passed"]),
+                    "summary": (
+                        deterministic_report.get("summary")
+                        if quality_passed
+                        else "quality_gate_failed"
+                    ),
+                    "quality_evaluation": quality_evaluation.model_dump(),
+                    "critic_reports": [report.model_dump() for report in critic_reports],
+                    "workflow": {
+                        "version": "multi-agent-v1" if self.multi_agent_enabled else "single-agent-compatible",
+                        "roles": (
+                            [
+                                "requirements_planner",
+                                "author",
+                                "test_designer",
+                                "solution_critic",
+                                "quality_evaluator",
+                                "repairer",
+                            ]
+                            if self.multi_agent_enabled
+                            else ["author", "deterministic_validator"]
+                        ),
+                    },
+                }
+                self._add_step(
+                    run,
+                    "quality_gate",
+                    "hybrid_quality_gate",
+                    {
+                        "attempt": attempt,
+                        "threshold": agent_quality_threshold(),
+                        "deterministic_passed": bool(deterministic_report["passed"]),
+                    },
+                    {
+                        "attempt": attempt,
+                        "passed": quality_passed,
+                        "score": quality_evaluation.overall_score,
+                        "decision": quality_evaluation.decision,
+                        "dimensions": quality_evaluation.dimensions,
+                        "blocking_issues": [
+                            issue.model_dump() for issue in quality_evaluation.blocking_issues
+                        ],
+                        "suggested_repairs": quality_evaluation.suggested_repairs,
+                        "evaluator": quality_evaluation.evaluator,
+                    },
+                    "succeeded" if quality_passed else "failed",
+                    None if quality_passed else "Candidate did not pass the hybrid quality gate",
+                )
+                self._commit_trace(run)
+                if quality_passed or attempt >= total_attempts:
                     break
-                repair_context = self._validation_repair_context(authored, testcases, validation_report, attempt)
+                if deterministic_report["passed"]:
+                    if quality_repair_count >= agent_quality_repair_attempts():
+                        break
+                    quality_repair_count += 1
+                repair_context = self._quality_repair_context(
+                    authored,
+                    testcases,
+                    deterministic_report,
+                    quality_evaluation,
+                    critic_reports,
+                    attempt,
+                )
 
             if authored is None or validation_report is None:
                 raise last_parse_error or ValueError("AI problem draft JSON does not match the required schema")
@@ -1403,7 +1680,36 @@ class ProblemAuthoringAgentService:
 
         authored = self._draft_model_from_record(draft, testcases)
         required_languages = self._target_languages_from_record(draft, authored)
-        validation_report = self.validator.validate(authored, testcases, required_languages)
+        deterministic_report = self.validator.validate(authored, testcases, required_languages)
+        validation_report = deterministic_report
+        quality_evaluation: AgentQualityEvaluation | None = None
+        if self.multi_agent_enabled:
+            quality_evaluation = deterministic_quality_evaluation(
+                authored,
+                deterministic_report,
+                threshold=agent_quality_threshold(),
+            )
+            quality_passed = quality_gate_passes(
+                quality_evaluation,
+                threshold=agent_quality_threshold(),
+            )
+            validation_report = {
+                **deterministic_report,
+                "passed": quality_passed,
+                "deterministic_passed": bool(deterministic_report["passed"]),
+                "summary": (
+                    deterministic_report.get("summary")
+                    if quality_passed
+                    else "quality_gate_failed"
+                ),
+                "quality_evaluation": quality_evaluation.model_dump(),
+                "critic_reports": [],
+                "workflow": {
+                    "version": "multi-agent-v1",
+                    "roles": ["admin_editor", "deterministic_validator"],
+                    "manual_revalidation": True,
+                },
+            }
         draft.validation_report_json = dump_json(validation_report)
         draft.status = "validated" if validation_report["passed"] else "validation_failed"
 
@@ -1436,6 +1742,32 @@ class ProblemAuthoringAgentService:
             "succeeded" if validation_report["passed"] else "failed",
             None if validation_report["passed"] else "Draft validation failed",
         )
+        if quality_evaluation is not None:
+            self._add_step(
+                run,
+                "quality_gate",
+                "deterministic_manual_quality_gate",
+                {
+                    "threshold": agent_quality_threshold(),
+                    "deterministic_passed": bool(deterministic_report["passed"]),
+                },
+                {
+                    "passed": bool(validation_report["passed"]),
+                    "score": quality_evaluation.overall_score,
+                    "decision": quality_evaluation.decision,
+                    "dimensions": quality_evaluation.dimensions,
+                    "blocking_issues": [
+                        issue.model_dump()
+                        for issue in quality_evaluation.blocking_issues
+                    ],
+                    "suggested_repairs": quality_evaluation.suggested_repairs,
+                    "evaluator": "deterministic-manual",
+                },
+                "succeeded" if validation_report["passed"] else "failed",
+                None
+                if validation_report["passed"]
+                else "Manual changes did not pass the deterministic quality gate",
+            )
         self.db.commit()
         self.db.refresh(draft)
         return draft
@@ -1556,6 +1888,282 @@ class ProblemAuthoringAgentService:
         if repair_context:
             context["repair_request"] = repair_context
         return provider.complete_json_with_metadata(system_prompt, prompt_builder(context))
+
+    def _role_completion(
+        self,
+        payload: ProblemAuthoringRequest | ProblemImportRequest,
+        system_prompt: str,
+        user_prompt: str,
+        *,
+        profile_override: str | None = None,
+    ) -> AICompletion:
+        provider = self.provider
+        if provider is None:
+            provider = build_provider(resolve_ai_config(profile_override or payload.model_profile))
+        return provider.complete_json_with_metadata(system_prompt, user_prompt)
+
+    def _run_requirements_planner(
+        self,
+        payload: ProblemAuthoringRequest | ProblemImportRequest,
+        run: AgentRun,
+    ) -> dict[str, Any]:
+        context = payload.model_dump()
+        context["response_language"] = ai_response_language(payload.locale)
+        if isinstance(payload, ProblemImportRequest):
+            context["raw_material_length"] = len(payload.raw_material)
+        try:
+            completion = self._role_completion(
+                payload,
+                multi_agent.PLANNER_SYSTEM_PROMPT,
+                multi_agent.build_planner_prompt(context),
+            )
+        except AIProviderEmptyResponseError as exc:
+            completion = AICompletion(content="", metadata=exc.metadata)
+        plan = extract_json_object(completion.content)
+        if not plan:
+            plan = {
+                "summary": "Use the authoring request as the execution contract.",
+                "algorithm_family": "infer from topic",
+                "contract_risks": [],
+                "boundary_categories": ["minimum input", "maximum input", "degenerate input"],
+                "solution_invariants": [],
+                "visualization_strategy": "show the official solution invariant step by step",
+                "author_instructions": ["Return the complete FastOJ draft JSON contract."],
+            }
+        self._add_step(
+            run,
+            "planning",
+            "requirements_planner",
+            {
+                "model_profile": payload.model_profile,
+                "topic": getattr(payload, "topic", None),
+                "mode": payload.mode,
+                "target_languages": payload.requested_languages(),
+                "raw_material_length": len(payload.raw_material)
+                if isinstance(payload, ProblemImportRequest)
+                else None,
+            },
+            {
+                **completion.metadata,
+                "plan": plan,
+                "raw_length": len(completion.content),
+                "fallback_used": not bool(extract_json_object(completion.content)),
+            },
+            "succeeded" if extract_json_object(completion.content) else "failed",
+            None if extract_json_object(completion.content) else "Planner returned invalid JSON; safe fallback plan used",
+        )
+        self._commit_trace(run)
+        return plan
+
+    def _evaluate_candidate_quality(
+        self,
+        payload: ProblemAuthoringRequest | ProblemImportRequest,
+        run: AgentRun,
+        authored: AuthoredProblemDraft,
+        validation_report: dict[str, Any],
+        attempt: int,
+    ) -> tuple[AgentQualityEvaluation, list[AgentCriticReport]]:
+        deterministic = deterministic_quality_evaluation(
+            authored,
+            validation_report,
+            threshold=agent_quality_threshold(),
+        )
+        if not self.multi_agent_enabled:
+            deterministic.overall_score = 100 if validation_report.get("passed") else 0
+            deterministic.dimensions = {
+                name: deterministic.overall_score for name in deterministic.dimensions
+            }
+            deterministic.decision = "pass" if validation_report.get("passed") else "repair"
+            deterministic.blocking_issues = [
+                issue
+                for issue in deterministic.blocking_issues
+                if issue.severity == "blocking"
+            ]
+            deterministic.suggested_repairs = [
+                issue.message for issue in deterministic.blocking_issues
+            ]
+            return deterministic, []
+        if not validation_report.get("passed"):
+            return deterministic, []
+
+        candidate = sanitized_candidate_context(authored, validation_report)
+        critics: list[AgentCriticReport] = []
+        critic_specs = (
+            (
+                "test_design_review",
+                "test_designer",
+                multi_agent.TESTCASE_CRITIC_SYSTEM_PROMPT,
+                multi_agent.build_testcase_critic_prompt,
+            ),
+            (
+                "solution_review",
+                "solution_critic",
+                multi_agent.SOLUTION_CRITIC_SYSTEM_PROMPT,
+                multi_agent.build_solution_critic_prompt,
+            ),
+        )
+        critic_prompt_context = {
+            **candidate,
+            "attempt": attempt,
+            "response_language": ai_response_language(payload.locale),
+        }
+
+        def invoke_critic(spec) -> AICompletion:
+            _step_type, _role, system_prompt, prompt_builder = spec
+            try:
+                return self._role_completion(
+                    payload,
+                    system_prompt,
+                    prompt_builder(critic_prompt_context),
+                    profile_override=self._evaluator_profile(),
+                )
+            except AIProviderEmptyResponseError as exc:
+                return AICompletion(content="", metadata=exc.metadata)
+
+        if self.provider is None:
+            with ThreadPoolExecutor(max_workers=2, thread_name_prefix="fastoj-agent-critic") as executor:
+                completions = list(executor.map(invoke_critic, critic_specs))
+        else:
+            completions = [invoke_critic(spec) for spec in critic_specs]
+
+        for (step_type, role, _system_prompt, _prompt_builder), completion in zip(
+            critic_specs,
+            completions,
+            strict=True,
+        ):
+            valid_json = bool(extract_json_object(completion.content))
+            try:
+                critic = parse_critic_report(completion.content, role)
+            except (TypeError, ValueError):
+                valid_json = False
+                critic = AgentCriticReport(
+                    role=role,
+                    score=50,
+                    confidence=0,
+                )
+            critics.append(critic)
+            self._add_step(
+                run,
+                step_type,
+                role,
+                {
+                    "attempt": attempt,
+                    "deterministic_passed": bool(validation_report.get("passed")),
+                    "public_sample_count": validation_report.get("public_sample_count"),
+                    "hidden_testcase_count": validation_report.get("hidden_testcase_count"),
+                    "parallel_group": "candidate_critics",
+                },
+                {
+                    **completion.metadata,
+                    "score": critic.score,
+                    "confidence": critic.confidence,
+                    "issues": [issue.model_dump() for issue in critic.issues],
+                    "missing_boundary_categories": critic.missing_boundary_categories,
+                    "suggested_repairs": critic.suggested_repairs,
+                    "raw_length": len(completion.content),
+                    "fallback_used": not valid_json,
+                },
+                "succeeded" if valid_json else "failed",
+                None if valid_json else f"{role} returned invalid JSON; neutral fallback report used",
+            )
+            self._commit_trace(run)
+
+        evaluator_context = {
+            "attempt": attempt,
+            "threshold": agent_quality_threshold(),
+            "deterministic_evaluation": deterministic.model_dump(),
+            "critic_reports": [report.model_dump() for report in critics],
+            "candidate": candidate,
+            "response_language": ai_response_language(payload.locale),
+        }
+        try:
+            completion = self._role_completion(
+                payload,
+                multi_agent.EVALUATOR_SYSTEM_PROMPT,
+                multi_agent.build_evaluator_prompt(evaluator_context),
+                profile_override=self._evaluator_profile(),
+            )
+        except AIProviderEmptyResponseError as exc:
+            completion = AICompletion(content="", metadata=exc.metadata)
+        valid_json = bool(extract_json_object(completion.content))
+        evaluation = (
+            parse_hybrid_evaluation(
+                completion.content,
+                deterministic,
+                critics,
+                threshold=agent_quality_threshold(),
+            )
+            if valid_json
+            else deterministic.model_copy(update={"evaluator": "deterministic-fallback"})
+        )
+        self._add_step(
+            run,
+            "evaluation",
+            "quality_evaluator",
+            {
+                "attempt": attempt,
+                "threshold": agent_quality_threshold(),
+                "deterministic_passed": deterministic.deterministic_passed,
+                "critic_scores": {report.role: report.score for report in critics},
+            },
+            {
+                **completion.metadata,
+                **evaluation.model_dump(),
+                "raw_length": len(completion.content),
+                "fallback_used": not valid_json,
+            },
+            "succeeded" if valid_json else "failed",
+            None if valid_json else "Evaluator returned invalid JSON; deterministic fallback used",
+        )
+        self._commit_trace(run)
+        return evaluation, critics
+
+    def _evaluator_profile(self) -> str | None:
+        profile = str(getattr(settings, "AI_AGENT_EVALUATOR_PROFILE", "") or "").strip()
+        return profile or None
+
+    def _quality_repair_context(
+        self,
+        authored: AuthoredProblemDraft,
+        testcases: list[dict[str, Any]],
+        deterministic_report: dict[str, Any],
+        evaluation: AgentQualityEvaluation,
+        critics: list[AgentCriticReport],
+        attempt: int,
+    ) -> dict[str, Any]:
+        context = self._validation_repair_context(
+            authored,
+            testcases,
+            deterministic_report,
+            attempt,
+        )
+        context.update(
+            {
+                "kind": "multi_agent_quality_repair",
+                "instruction": (
+                    "Return a complete replacement JSON object that fixes the cited quality issues. "
+                    "Do not merely claim the issues are fixed. Hidden testcase values remain omitted."
+                ),
+                "quality_evaluation": {
+                    "score": evaluation.overall_score,
+                    "decision": evaluation.decision,
+                    "dimensions": evaluation.dimensions,
+                    "issues": [issue.model_dump() for issue in evaluation.blocking_issues],
+                    "suggested_repairs": evaluation.suggested_repairs,
+                },
+                "critic_reports": [
+                    {
+                        "role": report.role,
+                        "score": report.score,
+                        "issues": [issue.model_dump() for issue in report.issues],
+                        "missing_boundary_categories": report.missing_boundary_categories,
+                        "suggested_repairs": report.suggested_repairs,
+                    }
+                    for report in critics
+                ],
+            }
+        )
+        return context
 
     def _agent_session_id(self, run: AgentRun, seen: set[str] | None = None) -> str:
         seen = seen or set()
@@ -2522,6 +3130,48 @@ class ProblemAuthoringAgentService:
             return
         raise PermissionError("Can only access your own agent runs")
 
+    def record_human_evaluation(
+        self,
+        run_id: str,
+        payload: AgentHumanEvaluationRequest,
+        current_user: User,
+    ) -> AgentStep:
+        run = self.db.query(AgentRun).filter(AgentRun.id == run_id).first()
+        if not run:
+            raise LookupError("Agent run not found")
+        self._ensure_run_access(run, current_user)
+        step = self._add_step(
+            run,
+            "human_evaluation",
+            "admin_reviewer",
+            {
+                "reviewer_id": str(current_user.id),
+                "automated_quality_score": self._latest_quality_score(run),
+            },
+            payload.model_dump(),
+            "succeeded",
+        )
+        self.db.commit()
+        self.db.refresh(step)
+        return step
+
+    def _latest_quality_score(self, run: AgentRun) -> int | None:
+        steps = (
+            self.db.query(AgentStep)
+            .filter(AgentStep.run_id == run.id)
+            .order_by(AgentStep.step_index.desc())
+            .all()
+        )
+        for step in steps:
+            if step.step_type != "quality_gate":
+                continue
+            value = load_json(step.output_json, {}).get("score")
+            try:
+                return int(value)
+            except (TypeError, ValueError):
+                return None
+        return None
+
     def _add_step(
         self,
         run: AgentRun,
@@ -2604,5 +3254,6 @@ class ProblemAuthoringAgentService:
             "public_sample_count": report["public_sample_count"],
             "hidden_testcase_count": report["hidden_testcase_count"],
             "case_summary": report.get("case_summary", {}),
+            "mutation_testing": report.get("mutation_testing", {}),
             "failed_checks": [check["name"] for check in report["checks"] if not check["passed"]],
         }

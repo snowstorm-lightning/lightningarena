@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 
-import type { AIExplain, AIHint, AIReview, SubmissionDetail } from "../lib/schemas";
+import type { AIExplain, AIHint, AIResponseEvaluation, AIReview, SubmissionDetail } from "../lib/schemas";
 import { localeText, type Locale, verdictInfo } from "../lib/i18n";
 import { CodeBlock } from "./CodeBlock";
 
@@ -9,6 +9,7 @@ type ChatLine = {
   role: "user" | "assistant";
   message: string;
   suggestions?: string[];
+  evaluation?: AIResponseEvaluation | null;
 };
 
 type Props = {
@@ -53,6 +54,7 @@ export function AICopilotPanel({
 }: Props) {
   const current = verdictInfo(submission?.result ?? submission?.status ?? "idle", locale);
   const [draft, setDraft] = useState("");
+  const evaluation = explain?.evaluation ?? review?.evaluation ?? hint?.evaluation ?? null;
   const placeholder = localeText(locale, { zh: "追问 AI：为什么错、怎么优化、边界怎么测...", en: "Ask AI about failures, optimization, or edge cases..." });
 
   function submitChat(event: FormEvent) {
@@ -71,6 +73,16 @@ export function AICopilotPanel({
       </div>
       {disabled && disabledReason ? <div className="recoverable-error">{disabledReason}</div> : null}
       {error ? <div className="recoverable-error">{error}</div> : null}
+      {evaluation ? (
+        <div className={`ai-evaluation-chip ${evaluation.passed ? "passed" : "blocked"}`}>
+          <strong>{localeText(locale, { zh: "回答自评", en: "Answer evaluation" })}: {evaluation.score}</strong>
+          <span>{evaluation.evaluator === "deterministic-fallback"
+            ? localeText(locale, { zh: "独立评估器不可用，已应用本地安全检查", en: "Independent evaluator unavailable; local safety guard applied" })
+            : evaluation.passed
+              ? localeText(locale, { zh: "已通过独立质量检查", en: "Passed independent quality checks" })
+              : localeText(locale, { zh: "未通过，已显示安全替代内容", en: "Failed; safe replacement shown" })}</span>
+        </div>
+      ) : null}
 
       <section>
         <h3>{localeText(locale, { zh: "当前结果", en: "Current Verdict" })}</h3>
@@ -134,6 +146,11 @@ export function AICopilotPanel({
               <strong>{line.role === "user" ? localeText(locale, { zh: "你", en: "You" }) : "AI"}</strong>
               <p>{line.message}</p>
               {line.suggestions?.length ? <List items={line.suggestions} locale={locale} /> : null}
+              {line.role === "assistant" && line.evaluation ? (
+                <small className={`ai-chat-evaluation ${line.evaluation.passed ? "passed" : "blocked"}`}>
+                  {localeText(locale, { zh: "质量分", en: "quality" })}: {line.evaluation.score}
+                </small>
+              ) : null}
             </div>
           )) : <p className="muted">{localeText(locale, { zh: "运行或提交后，可以继续追问 AI。", en: "Run or submit, then continue with follow-up questions." })}</p>}
         </div>

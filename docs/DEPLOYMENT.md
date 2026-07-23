@@ -54,7 +54,7 @@ npm run dev
 仓库现在有两个 workflow：
 
 - `.github/workflows/ci.yml`：包含代码或配置变更的 PR 和 `master` 推送时运行后端 lint/test、前端 build/test；纯文档变更（`*.md`、`docs/**`、`specs/**`）会被忽略。
-- `.github/workflows/deploy.yml`：包含代码或配置变更的 `master` 推送，或手动运行 workflow 时，构建 `api`、`worker` 业务镜像并推送到配置的镜像仓库；`judge` 运行时镜像使用稳定 tag，只在镜像不存在、`Dockerfile.judge` 变更或手动要求时构建。随后 workflow 会 SSH 到服务器，上传生产 Compose 文件，只拉取业务镜像并重启服务。纯文档 `master` 推送不会触发部署。
+- `.github/workflows/deploy.yml`：包含代码或配置变更的 `master` 推送，或手动运行 workflow 时，构建 `api`、`worker` 业务镜像并推送到配置的镜像仓库；同一个 worker 镜像分别运行 Judge Worker 和 Agent Worker。`judge` 运行时镜像使用稳定 tag，只在镜像不存在、`Dockerfile.judge` 变更或手动要求时构建。随后 workflow 会 SSH 到服务器，上传生产 Compose 文件，只拉取业务镜像并重启服务。纯文档 `master` 推送不会触发部署。
 
 需要在 GitHub 仓库 Settings -> Secrets and variables -> Actions 里配置：
 
@@ -112,6 +112,10 @@ POSTGRES_PASSWORD=足够长的随机数据库密码
 SECRET_KEY=足够长的随机应用密钥
 CORS_ORIGINS=["https://你的域名"]
 JUDGE_INLINE_FALLBACK=false
+AI_AGENT_ASYNC=true
+AI_AGENT_TASK_MAX_RETRIES=3
+AI_AGENT_PENDING_IDLE_MS=30000
+AI_AGENT_WORKER_HEARTBEAT_TTL_SECONDS=15
 ```
 
 生产环境应保持 `FASTOJ_DEBUG=false` 和 `JUDGE_INLINE_FALLBACK=false`。Redis 或
@@ -132,6 +136,13 @@ JUDGE_ACTIVE_TASK_TTL_SECONDS=180
 中调大这个值，并让 `JUDGE_ACTIVE_TASK_TTL_SECONDS` 大于 hard timeout 或至少覆盖
 最长的无进度阶段。Worker 服务在 Compose 中使用 `restart: unless-stopped`，
 healthcheck 只验证应用配置可 import 且 Redis 可 ping，不会执行判题。
+
+多智能体出题由独立 `agent-worker` 执行。它复用 worker 业务镜像，但启动命令是
+`python -m backend.worker.agent_worker`，并需要和 API 相同的 AI profile 配置、
+Docker socket 和 judge runtime。生产应保持 `AI_AGENT_ASYNC=true`；否则长模型调用
+会回到 API BackgroundTask，失去 Redis pending reclaim 和死信恢复。
+API 和 `agent-worker` 的 Stream、consumer group、pending idle、heartbeat key/TTL
+必须保持一致；Compose 已把 `.env` 中的 `AI_AGENT_*` 队列设置同时传给两个服务。
 
 在服务器生成随机密钥：
 
@@ -207,7 +218,7 @@ fastoj.example.com {
 ```bash
 cd /opt/projects/fastoj
 docker compose ps
-docker compose logs --tail=100 api worker
+docker compose logs --tail=100 api worker agent-worker
 ```
 
 如果提交长时间停在 judging，可以检查 worker 的 active task marker：
@@ -226,8 +237,8 @@ executor `finally` 可能来不及清理容器；生产排障时也要检查是�
 
 ```bash
 cd /opt/projects/fastoj
-docker compose pull api worker
-docker compose up -d --remove-orphans api worker
+docker compose pull api worker agent-worker
+docker compose up -d --remove-orphans api worker agent-worker
 ```
 
 只有判题运行时发生变化时，才需要拉取并重启 `judge-runtime`：
@@ -235,7 +246,7 @@ docker compose up -d --remove-orphans api worker
 ```bash
 cd /opt/projects/fastoj
 docker compose pull judge-runtime
-docker compose up -d judge-runtime api worker
+docker compose up -d judge-runtime api worker agent-worker
 ```
 
 备份 PostgreSQL：

@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import json
+import logging
 
 from fastapi import (
     APIRouter,
@@ -27,10 +28,13 @@ from backend.api.admin import (
     require_admin_dashboard_access,
     require_content_permission,
 )
+from backend.core.config import settings
 from backend.core.database import SessionLocal, get_db
 from backend.core.time import utc_now
 from backend.models import AgentRun, AgentStep, ProblemDraft, User
 from backend.schemas.problem_authoring import (
+    AgentEvaluationMetricsResponse,
+    AgentHumanEvaluationRequest,
     AgentRunMessageRequest,
     AgentRunMessageResponse,
     AgentRunResponse,
@@ -47,6 +51,8 @@ from backend.schemas.problem_authoring import (
     ProblemDraftUpdate,
     ProblemImportRequest,
 )
+from backend.services.agent_metrics import build_agent_evaluation_metrics
+from backend.services.agent_queue_service import agent_queue_service
 from backend.services.problem_authoring_agent import (
     AgentRunFailedError,
     AgentRunProviderUnavailableError,
@@ -55,6 +61,7 @@ from backend.services.problem_authoring_agent import (
 )
 
 router = APIRouter(prefix="/admin", tags=["admin"])
+logger = logging.getLogger(__name__)
 
 TRACE_REDACT_EXACT_KEYS = {
     "case_results",
@@ -98,7 +105,7 @@ def create_problem_draft(
             current_user,
             "problem_authoring",
         )
-        background_tasks.add_task(_execute_agent_run_background, str(run.id), str(current_user.id))
+        _dispatch_agent_run(background_tasks, run, current_user)
         return _queued_response(db, run)
 
     try:
@@ -139,7 +146,7 @@ def create_problem_import(
             current_user,
             "problem_import",
         )
-        background_tasks.add_task(_execute_agent_run_background, str(run.id), str(current_user.id))
+        _dispatch_agent_run(background_tasks, run, current_user)
         return _queued_response(db, run)
 
     try:
@@ -207,6 +214,21 @@ def list_agent_sessions(
     return [_session_response(db, session) for session in selected]
 
 
+@router.get("/agent/evaluations/metrics", response_model=AgentEvaluationMetricsResponse)
+def get_agent_evaluation_metrics(
+    limit: int = Query(500, ge=1, le=2000),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_problem_draft_read_permission),
+):
+    runs_query = db.query(AgentRun)
+    if current_user.role != ROLE_ADMIN:
+        runs_query = runs_query.filter(AgentRun.created_by == current_user.id)
+    runs = runs_query.order_by(AgentRun.created_at.desc()).limit(limit).all()
+    run_ids = [run.id for run in runs]
+    steps = db.query(AgentStep).filter(AgentStep.run_id.in_(run_ids)).all() if run_ids else []
+    return build_agent_evaluation_metrics(runs, steps)
+
+
 @router.get("/agent/sessions/{session_id}", response_model=AgentSessionResponse)
 def get_agent_session(
     session_id: str,
@@ -231,6 +253,22 @@ def get_agent_run(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Agent run not found")
     _ensure_own_run_or_admin(run, current_user)
     return _run_response(db, run)
+
+
+@router.post("/agent/runs/{run_id}/evaluations", response_model=AgentStepResponse)
+def create_agent_human_evaluation(
+    run_id: str,
+    payload: AgentHumanEvaluationRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_problem_draft_read_permission),
+):
+    try:
+        step = ProblemAuthoringAgentService(db).record_human_evaluation(run_id, payload, current_user)
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    return _step_response(step)
 
 
 @router.get("/agent/runs/{run_id}/events")
@@ -377,7 +415,7 @@ def retry_agent_run(
             parent_run_id=str(parent.id),
             retry_guidance=retry_guidance,
         )
-        background_tasks.add_task(_execute_agent_run_background, str(retry.id), str(current_user.id))
+        _dispatch_agent_run(background_tasks, retry, current_user)
         return _queued_response(db, retry)
 
     try:
@@ -572,6 +610,21 @@ def _queued_response(db: Session, run: AgentRun) -> ProblemAuthoringCreateRespon
         validation_summary={},
         steps=[_step_response(step) for step in _run_steps(db, run)],
     )
+
+
+def _dispatch_agent_run(background_tasks: BackgroundTasks, run: AgentRun, user: User) -> None:
+    if settings.AI_AGENT_ASYNC:
+        try:
+            agent_queue_service.push_task(str(run.id), str(user.id))
+            return
+        except Exception:
+            # The durable worker is preferred, but a temporary Redis outage
+            # should not strand an already-persisted run.
+            logger.exception(
+                "Durable Agent queue unavailable for run %s; using in-process fallback",
+                run.id,
+            )
+    background_tasks.add_task(_execute_agent_run_background, str(run.id), str(user.id))
 
 
 def _sse_event(event: str, event_id: str, data: dict) -> str:
@@ -1159,6 +1212,9 @@ def _validation_summary(report: dict) -> dict:
         "public_sample_count": report.get("public_sample_count", 0),
         "hidden_testcase_count": report.get("hidden_testcase_count", 0),
         "case_summary": report.get("case_summary", {}),
+        "mutation_testing": report.get("mutation_testing", {}),
+        "quality_evaluation": report.get("quality_evaluation", {}),
+        "workflow": report.get("workflow", {}),
         "failed_checks": [
             check.get("name")
             for check in report.get("checks", [])

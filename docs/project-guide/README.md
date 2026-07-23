@@ -15,7 +15,8 @@
 5. 再读 [05-frontend-tour.md](05-frontend-tour.md)：理解单页 React 应用、工作台状态、Admin Agent 工作区、API client、WebSocket/SSE 和 polling fallback。
 6. 再读 [06-ops-and-testing.md](06-ops-and-testing.md)：知道如何启动、验证、部署、排障。
 7. 重点读 [08-admin-agent-and-visualization.md](08-admin-agent-and-visualization.md)：系统理解出题/导入 Agent 的设计、运行记录、修复、审批、trace 清洗和题解可视化链路。
-8. 最后读 [07-project-explainer.md](07-project-explainer.md)：把前面的内容整理成一条可以对外讲清楚的项目主线。
+8. 接着读 [09-multi-agent-and-evaluation.md](09-multi-agent-and-evaluation.md)：理解多角色编排、混合质量门禁、变异测试、Agent Worker、回答自评估和长期指标。
+9. 最后读 [07-project-explainer.md](07-project-explainer.md)：把前面的内容整理成一条可以对外讲清楚的项目主线。
 
 ## 半天上手路线
 
@@ -41,6 +42,7 @@
 | [06-ops-and-testing.md](06-ops-and-testing.md) | “怎么启动、测试、部署和排障？” |
 | [07-project-explainer.md](07-project-explainer.md) | “如何用一条清晰主线讲 FastOJ？” |
 | [08-admin-agent-and-visualization.md](08-admin-agent-and-visualization.md) | “管理员出题/导入 Agent、trace、审批和题解可视化是怎么设计的？” |
+| [09-multi-agent-and-evaluation.md](09-multi-agent-and-evaluation.md) | “多智能体如何分工？自动评估如何与沙箱证据和人工反馈结合？” |
 
 ## 总体架构图
 

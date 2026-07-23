@@ -6,6 +6,21 @@ Updated: 2026-07-23
 
 Upgrade the current FastAPI + PostgreSQL + Redis + Docker Worker + static frontend FastOJ prototype into an AI-explainable interview training OJ platform. The target includes AI explanation/review/hints, hidden-test isolation, Redis Streams worker flow, WebSocket-first judge status, Docker sandbox hardening, Vite + React + TypeScript frontend, tests, Docker verification, and README updates.
 
+## 2026-07-23 Multi-Agent Authoring And Self-Evaluation
+
+- Production problem authoring/import is now an explicit multi-agent state machine: planner → author → deterministic validation/mutation testing → parallel testcase/solution critics → independent evaluator → hybrid gate → bounded targeted repair. Every role remains an `AgentStep`, so the existing SSE/session trace continues to work.
+- `backend/services/agent_quality.py` owns the weighted rubric and hard invariants. Deterministic failures, `major` issues, and `blocking` issues veto pass decisions; model scores cannot raise correctness, sample consistency, or safety above deterministic evidence.
+- Hidden testcase bodies are removed from critic/evaluator contexts, including occurrences copied into statement, solution, visualization, or public fields. Repair context contains counts and safe failure summaries only.
+- Python official solutions get bounded mutation testing when a safe mutation candidate exists. Mutation reports expose generated/killed IDs and aggregate score, never the testcase that killed a mutant.
+- Admin manual edits and revalidation now create a fresh `deterministic_manual_quality_gate` step in production mode, preventing stale quality reports or approval after the edit bypasses hard coverage checks.
+- Learner hint/explain/review/chat responses now carry `evaluation`. Failed responses are cleared and replaced server-side. The deterministic fallback detects hidden-value claims and complete long programs even without Markdown code fences; evaluator-provided replacement text is checked by the same guard.
+- Long Agent runs are durable Redis Stream tasks handled by `backend.worker.agent_worker`. Pending recovery uses heartbeat-aware `XPENDING`/`XCLAIM`; retries end in `agent:dead-letter` and mark a still-running DB run failed. API falls back to an in-process task if Redis enqueueing is temporarily unavailable.
+- Admin endpoints now expose aggregate evaluation metrics and human calibration. The Agent workspace shows per-run dimensions/issues plus agree, override-pass/repair, and reject actions. Human feedback is appended as trace evidence and never overwrites the automated evaluation.
+- The implementation reuses `AgentRun`, `AgentStep`, and JSON report fields; no database migration is needed. Deployment must run `api`, judge `worker`, and `agent-worker`, with matching `AI_AGENT_*` Stream/heartbeat settings.
+- Operational defaults and recovery procedures are documented in `README.md`, `README.zh-CN.md`, `docs/DEPLOYMENT.md`, `docs/ACCEPTANCE_HARNESS.md`, and the teaching chapter `docs/project-guide/09-multi-agent-and-evaluation.md`.
+- Verification passed: Ruff; 312 backend tests; 6/6 offline gate cases; both Compose config variants; frontend production build; 77 frontend tests; clean ESLint. Rebuilt API health is good and the Agent Worker heartbeat is present in Redis.
+- The combined Compose rebuild attempted to refresh the unchanged judge image and encountered an external Debian mirror 502 for the `gcc` metapackage. API and Agent Worker images built successfully, and runtime verification reused the existing healthy judge image. A later judge-only rebuild can be retried when the mirror is stable; it is not required by these Agent changes.
+
 ## 2026-07-23 Production First-Load Optimization
 
 - The problem library now preloads the first workbench dependency group—Monaco, run results, and AI copilot—when a user hovers, focuses, or presses a recommendation/problem entry. Once library data is ready, it also schedules an idle preload; `saveData` and 2G connections skip the idle transfer.

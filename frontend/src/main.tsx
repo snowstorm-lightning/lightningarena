@@ -203,7 +203,13 @@ type AppTheme = "light" | "dark";
 type ProblemAuthoringMode = "function" | "acm" | "both";
 type AgentTab = "authoring" | "import";
 type AdminSection = "agent" | "users" | "problems";
-type AIChatLine = { id: string; role: "user" | "assistant"; message: string; suggestions?: string[] };
+type AIChatLine = {
+  id: string;
+  role: "user" | "assistant";
+  message: string;
+  suggestions?: string[];
+  evaluation?: AIChat["evaluation"];
+};
 type AgentFollowUpLine = { id: string; role: "user" | "assistant"; message: string; runId?: string | null; createdAt: string };
 type DraftEditCase = {
   input: string;
@@ -1668,7 +1674,7 @@ function Workspace({
 
   const problem = problemQuery.data;
   const displayProblem = localizedProblem(problem, locale);
-  const modeInfo = getProblemMode(problem);
+  const modeInfo = useMemo(() => getProblemMode(problem), [problem]);
   const draftKey = `${language}.${judgeMode}`;
   const aiProfiles = useMemo(() => aiProfilesQuery.data ?? [], [aiProfilesQuery.data]);
   const aiPreferredProfile = preferredAIProfile(aiProfiles);
@@ -1775,7 +1781,7 @@ function Workspace({
     const nextMode = nextSupportedJudgeMode(judgeMode, modeInfo);
     if (nextMode !== judgeMode) setJudgeMode(nextMode);
     setCode(editorCodeFor(language, nextMode));
-  }, [editorCodeFor, judgeMode, language, modeInfo.defaultMode, modeInfo.supportsAcm, modeInfo.supportsFunction, problem, problemId]);
+  }, [editorCodeFor, judgeMode, language, modeInfo, problem, problemId]);
 
   useEffect(() => {
     if (!problemId || !problem) return;
@@ -2092,7 +2098,13 @@ function Workspace({
       if (activeSubmissionIdRef.current !== submissionId) return;
       setChatLines((items) => [
         ...items,
-        { id: `${Date.now()}.assistant`, role: "assistant", message: result.message, suggestions: result.suggested_actions },
+        {
+          id: `${Date.now()}.assistant`,
+          role: "assistant",
+          message: result.message,
+          suggestions: result.suggested_actions,
+          evaluation: result.evaluation,
+        },
       ]);
     } catch (error) {
       if (activeSubmissionIdRef.current !== submissionId) return;
@@ -3437,6 +3449,75 @@ function agentFailureAdvice(run: AgentRun, locale: Locale): string | null {
   return null;
 }
 
+function latestAgentQualityGate(run: AgentRun | null | undefined): Record<string, any> | null {
+  const step = [...(run?.steps ?? [])].reverse().find((item) => item.step_type === "quality_gate");
+  return step?.output ?? null;
+}
+
+function AgentQualityCard({
+  run,
+  locale,
+  evaluationBusy,
+  onEvaluate,
+}: {
+  run: AgentRun;
+  locale: Locale;
+  evaluationBusy: boolean;
+  onEvaluate: (decision: "agree" | "override_pass" | "override_repair" | "reject") => void;
+}) {
+  const quality = latestAgentQualityGate(run);
+  if (!quality) return null;
+  const score = Number(quality.score ?? 0);
+  const dimensions = quality.dimensions && typeof quality.dimensions === "object"
+    ? Object.entries(quality.dimensions as Record<string, unknown>)
+    : [];
+  const issues = Array.isArray(quality.blocking_issues) ? quality.blocking_issues : [];
+  return (
+    <section className={`agent-quality-card ${quality.passed ? "passed" : "needs-repair"}`}>
+      <div className="agent-quality-head">
+        <span>
+          <strong>{localeText(locale, { zh: "自动质量评估", en: "Automated quality evaluation" })}</strong>
+          <small>{String(quality.evaluator ?? "hybrid")} · {String(quality.decision ?? "unknown")}</small>
+        </span>
+        <span className="agent-quality-score">{score}</span>
+      </div>
+      <div className="agent-quality-dimensions">
+        {dimensions.map(([name, value]) => (
+          <span key={name}><small>{name.replaceAll("_", " ")}</small><strong>{Number(value)}</strong></span>
+        ))}
+      </div>
+      {issues.length ? (
+        <ul className="agent-quality-issues">
+          {issues.slice(0, 5).map((issue: any, index: number) => (
+            <li key={`${String(issue?.code ?? "issue")}-${index}`}>
+              <strong>{String(issue?.code ?? "QUALITY_ISSUE")}</strong>
+              <span>{String(issue?.message ?? "")}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="agent-quality-actions">
+        <span className="muted">{localeText(locale, { zh: "人工校准", en: "Human calibration" })}</span>
+        <button disabled={evaluationBusy} onClick={() => onEvaluate("agree")}>
+          {localeText(locale, { zh: "认可评估", en: "Agree" })}
+        </button>
+        {quality.passed ? (
+          <button disabled={evaluationBusy} onClick={() => onEvaluate("override_repair")}>
+            {localeText(locale, { zh: "需要修复", en: "Needs repair" })}
+          </button>
+        ) : (
+          <button disabled={evaluationBusy} onClick={() => onEvaluate("override_pass")}>
+            {localeText(locale, { zh: "人工通过", en: "Override pass" })}
+          </button>
+        )}
+        <button disabled={evaluationBusy} onClick={() => onEvaluate("reject")}>
+          {localeText(locale, { zh: "驳回", en: "Reject" })}
+        </button>
+      </div>
+    </section>
+  );
+}
+
 type AgentTimelineItem =
   | { kind: "message"; id: string; createdAt: string; role: "user" | "assistant" | "system"; message: string; runId?: string | null; pending?: boolean }
   | { kind: "run"; id: string; createdAt: string; run: AgentRun }
@@ -3453,11 +3534,15 @@ function AgentRunStepDetail({
   locale,
   expandedStepIds,
   onToggleStep,
+  evaluationBusy,
+  onHumanEvaluate,
 }: {
   run: AgentRun;
   locale: Locale;
   expandedStepIds: Set<string>;
   onToggleStep: (stepId: string) => void;
+  evaluationBusy: boolean;
+  onHumanEvaluate: (decision: "agree" | "override_pass" | "override_repair" | "reject") => void;
 }) {
   return (
     <section className="agent-run-detail">
@@ -3467,6 +3552,12 @@ function AgentRunStepDetail({
       </div>
       {run.error_message ? <p className="agent-run-error">{run.error_message}</p> : null}
       {agentFailureAdvice(run, locale) ? <p className="muted">{agentFailureAdvice(run, locale)}</p> : null}
+      <AgentQualityCard
+        run={run}
+        locale={locale}
+        evaluationBusy={evaluationBusy}
+        onEvaluate={onHumanEvaluate}
+      />
       <div className="agent-step-list">
         {(run.steps ?? []).map((step) => {
           const expanded = expandedStepIds.has(step.id);
@@ -3515,6 +3606,8 @@ function AgentSessionTimeline({
   onFollowUpDraftChange,
   onFollowUpSubmit,
   onRetryRun,
+  evaluationBusy,
+  onHumanEvaluate,
 }: {
   locale: Locale;
   text: AdminText;
@@ -3535,6 +3628,8 @@ function AgentSessionTimeline({
   onFollowUpDraftChange: (value: string) => void;
   onFollowUpSubmit: () => void;
   onRetryRun: () => void;
+  evaluationBusy: boolean;
+  onHumanEvaluate: (decision: "agree" | "override_pass" | "override_repair" | "reject") => void;
 }) {
   const selectedRun = runs.find((run) => run.id === selectedRunId) ?? null;
   const drafts = agentSessionDrafts(session);
@@ -3663,6 +3758,8 @@ function AgentSessionTimeline({
                       locale={locale}
                       expandedStepIds={expandedStepIds}
                       onToggleStep={onToggleStep}
+                      evaluationBusy={evaluationBusy}
+                      onHumanEvaluate={onHumanEvaluate}
                     />
                   ) : null}
                 </article>
@@ -3956,6 +4053,7 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
   const [agentFollowUpDraft, setAgentFollowUpDraft] = useState("");
   const [agentFollowUpLines, setAgentFollowUpLines] = useState<AgentFollowUpLine[]>([]);
   const [agentFollowUpBusy, setAgentFollowUpBusy] = useState<"chat" | "retry" | null>(null);
+  const [agentEvaluationBusy, setAgentEvaluationBusy] = useState(false);
   const [agentLeftOpen, setAgentLeftOpen] = useState(true);
   const [agentRightOpen, setAgentRightOpen] = useState(true);
   const [agentLeftWidth, setAgentLeftWidth] = useState(DEFAULT_AGENT_LEFT_DRAWER_WIDTH);
@@ -4016,6 +4114,12 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
     queryKey: ["admin-agent-runs", currentUser?.id],
     queryFn: () => api.adminAgentRuns({ pageSize: 20 }),
     enabled: canReadProblemDrafts,
+  });
+  const agentEvaluationMetricsQuery = useQuery({
+    queryKey: ["admin-agent-evaluation-metrics", currentUser?.id],
+    queryFn: () => api.adminAgentEvaluationMetrics(),
+    enabled: canReadProblemDrafts,
+    staleTime: 15_000,
   });
   const testcasesQuery = useQuery({
     queryKey: ["admin-problem-testcases", selectedProblemId],
@@ -4674,6 +4778,54 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
     }
   }
 
+  async function evaluateSelectedAgentRun(
+    decision: "agree" | "override_pass" | "override_repair" | "reject",
+  ) {
+    const run = visibleAgentRuns.find((item) => item.id === selectedAgentRunId) ?? null;
+    if (!run) return;
+    const quality = latestAgentQualityGate(run);
+    const autoScore = Number(quality?.score ?? 0);
+    const score = decision === "agree"
+      ? autoScore
+      : decision === "override_pass"
+        ? Math.max(autoScore, 85)
+        : decision === "override_repair"
+          ? Math.min(autoScore || 60, 79)
+          : Math.min(autoScore || 30, 49);
+    const comments = decision === "agree"
+      ? null
+      : window.prompt(localeText(locale, {
+          zh: "可选：说明人工判断依据，便于校准自动评估。",
+          en: "Optional: explain the human decision to calibrate automated evaluation.",
+        }));
+    setAgentEvaluationBusy(true);
+    try {
+      const step = await api.adminCreateAgentHumanEvaluation(run.id, {
+        score,
+        decision,
+        comments: comments?.trim() || null,
+        dimension_scores: quality?.dimensions as Record<string, number> | undefined,
+      });
+      updateCachedAgentStep(step);
+      await Promise.all([
+        agentEvaluationMetricsQuery.refetch(),
+        agentSessionsQuery.refetch(),
+        selectedAgentSessionQuery.refetch(),
+      ]);
+      setAgentMessage(localeText(locale, {
+        zh: "人工评估已记录，将用于校准自动评分。",
+        en: "Human evaluation recorded for automated-score calibration.",
+      }));
+    } catch (error) {
+      setAgentMessage(error instanceof Error ? error.message : localeText(locale, {
+        zh: "保存人工评估失败。",
+        en: "Failed to save human evaluation.",
+      }));
+    } finally {
+      setAgentEvaluationBusy(false);
+    }
+  }
+
   async function createAgentDraft() {
     if (!agentTopic.trim()) {
       setAgentMessage(localeText(locale, { zh: "请先填写主题。", en: "Enter a topic first." }));
@@ -4993,6 +5145,7 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
   const visibleAgentSessions = mergeAgentSessions(queriedAgentSessions, selectedAgentSession);
   const visibleAgentRuns = selectedAgentSession ? agentSessionRuns(selectedAgentSession) : agentRuns;
   const selectedAgentRun = visibleAgentRuns.find((run) => run.id === selectedAgentRunId) ?? null;
+  const agentEvaluationMetrics = agentEvaluationMetricsQuery.data;
   const agentRunsEmptyMessage = visibleAgentSessions.length
     ? localeText(locale, { zh: "请选择左侧的出题会话。", en: "Select an authoring session on the left." })
     : localeText(locale, {
@@ -5280,6 +5433,41 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
               {agentTab === "import" && importRawMaterial.trim().length < 20 ? <p className="muted model-unavailable-note">{text.rawMaterialRequired}</p> : null}
               {agentModelUnavailableReason ? <p className="muted model-unavailable-note">{agentModelUnavailableReason}</p> : null}
               {agentMessage ? <p className="muted">{agentMessage}</p> : null}
+              {agentEvaluationMetrics ? (
+                <section className="agent-metrics-panel">
+                  <div>
+                    <strong>{localeText(locale, { zh: "Agent 质量概览", en: "Agent quality overview" })}</strong>
+                    <span className="muted">
+                      {agentEvaluationMetrics.evaluated_runs}/{agentEvaluationMetrics.total_runs}
+                      {" "}{localeText(locale, { zh: "次运行已评估", en: "runs evaluated" })}
+                    </span>
+                  </div>
+                  <span>
+                    <small>{localeText(locale, { zh: "平均分", en: "Average score" })}</small>
+                    <strong>{agentEvaluationMetrics.average_quality_score ?? "-"}</strong>
+                  </span>
+                  <span>
+                    <small>{localeText(locale, { zh: "通过率", en: "Pass rate" })}</small>
+                    <strong>{Math.round(agentEvaluationMetrics.quality_pass_rate * 100)}%</strong>
+                  </span>
+                  <span>
+                    <small>{localeText(locale, { zh: "首次通过", en: "First-pass" })}</small>
+                    <strong>{Math.round(agentEvaluationMetrics.first_pass_rate * 100)}%</strong>
+                  </span>
+                  <span>
+                    <small>{localeText(locale, { zh: "平均修复轮次", en: "Avg repairs" })}</small>
+                    <strong>{agentEvaluationMetrics.average_repair_rounds}</strong>
+                  </span>
+                  <span>
+                    <small>{localeText(locale, { zh: "人工校准", en: "Human reviews" })}</small>
+                    <strong>{agentEvaluationMetrics.human_evaluation_count}</strong>
+                  </span>
+                  <span>
+                    <small>{localeText(locale, { zh: "累计 tokens", en: "Total tokens" })}</small>
+                    <strong>{agentEvaluationMetrics.token_usage.total_tokens ?? "-"}</strong>
+                  </span>
+                </section>
+              ) : null}
             </>
           ) : null}
           <div
@@ -5365,6 +5553,8 @@ function AdminPage({ locale, currentUser, onBack }: { locale: Locale; currentUse
               onFollowUpDraftChange={setAgentFollowUpDraft}
               onFollowUpSubmit={sendAgentFollowUp}
               onRetryRun={retrySelectedAgentRun}
+              evaluationBusy={agentEvaluationBusy}
+              onHumanEvaluate={evaluateSelectedAgentRun}
             />
             <div className="agent-drawer-edge agent-right-edge">
               <div

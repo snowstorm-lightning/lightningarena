@@ -1509,6 +1509,100 @@ p {
   gap: 10px;
 }
 
+.agent-metrics-panel {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.5fr) repeat(6, minmax(86px, 1fr));
+  gap: 8px;
+  align-items: stretch;
+  border: 1px solid #2f6b58;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(22, 101, 52, 0.16), rgba(15, 23, 42, 0.55));
+  padding: 10px;
+}
+
+.agent-metrics-panel > div,
+.agent-metrics-panel > span {
+  display: grid;
+  gap: 3px;
+  align-content: center;
+  min-width: 0;
+}
+
+.agent-metrics-panel > span {
+  border-left: 1px solid rgba(148, 163, 184, 0.22);
+  padding-left: 10px;
+}
+
+.agent-metrics-panel small {
+  color: #9aa4b2;
+}
+
+.agent-quality-card {
+  display: grid;
+  gap: 10px;
+  border: 1px solid #92400e;
+  border-radius: 8px;
+  background: rgba(146, 64, 14, 0.12);
+  padding: 10px;
+}
+
+.agent-quality-card.passed {
+  border-color: #15803d;
+  background: rgba(21, 128, 61, 0.12);
+}
+
+.agent-quality-head,
+.agent-quality-head > span:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.agent-quality-head > span:first-child {
+  align-items: flex-start;
+  flex-direction: column;
+}
+
+.agent-quality-score {
+  font-size: 28px;
+  font-weight: 900;
+}
+
+.agent-quality-dimensions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  gap: 6px;
+}
+
+.agent-quality-dimensions > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 6px;
+  padding: 5px 7px;
+}
+
+.agent-quality-issues {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.agent-quality-issues li {
+  display: grid;
+  gap: 2px;
+}
+
+.agent-quality-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
 .agent-session-panel {
   min-height: 520px;
 }
@@ -3224,6 +3318,32 @@ p {
 
 .copilot-panel {
   align-content: start;
+}
+
+.ai-evaluation-chip {
+  display: grid;
+  gap: 3px;
+  border: 1px solid #92400e;
+  border-radius: 8px;
+  background: rgba(146, 64, 14, 0.12);
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.ai-evaluation-chip.passed {
+  border-color: #15803d;
+  background: rgba(21, 128, 61, 0.12);
+}
+
+.ai-chat-evaluation {
+  justify-self: start;
+  border-radius: 999px;
+  padding: 2px 7px;
+  background: rgba(146, 64, 14, 0.18);
+}
+
+.ai-chat-evaluation.passed {
+  background: rgba(21, 128, 61, 0.18);
 }
 
 .panel-heading {
@@ -5945,6 +6065,17 @@ p {
   background: #ffffff;
 }
 
+[data-theme="light"] .agent-metrics-panel,
+[data-theme="light"] .agent-quality-card {
+  border-color: var(--admin-line);
+  background: #f8fafc;
+}
+
+[data-theme="light"] .agent-quality-card.passed {
+  border-color: #6ee7b7;
+  background: #ecfdf5;
+}
+
 [data-theme="light"] .admin-user-row.active {
   border-color: #10b981;
   background: #ecfdf5;
@@ -6319,6 +6450,14 @@ p {
 
   .agent-workspace {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .agent-metrics-panel {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .agent-metrics-panel > div {
+    grid-column: 1 / -1;
   }
 
   .agent-workspace.agent-is-resizing {

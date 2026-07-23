@@ -223,12 +223,12 @@ jobs:
             export FASTOJ_IMAGE_TAG='${IMAGE_TAG}'
             export FASTOJ_JUDGE_IMAGE_TAG='${JUDGE_IMAGE_TAG}'
             judge_image=\"${REGISTRY}/${IMAGE_NAMESPACE}/fastoj-judge:${JUDGE_IMAGE_TAG}\"
-            docker compose -f docker-compose.yml pull api worker
+            docker compose -f docker-compose.yml pull api worker agent-worker
             if [ '${JUDGE_BUILT}' = 'true' ] || ! docker image inspect \"\${judge_image}\" >/dev/null 2>&1; then
               docker compose -f docker-compose.yml pull judge-runtime
-              docker compose -f docker-compose.yml up -d --remove-orphans judge-runtime api worker
+              docker compose -f docker-compose.yml up -d --remove-orphans judge-runtime api worker agent-worker
             else
-              docker compose -f docker-compose.yml up -d --remove-orphans api worker
+              docker compose -f docker-compose.yml up -d --remove-orphans api worker agent-worker
             fi
             docker image prune -f
             docker compose -f docker-compose.yml ps

@@ -1,5 +1,19 @@
 # Codex Progress
 
+## 2026-07-23 Multi-Agent Authoring And Self-Evaluation
+
+- [x] Replaced the production single-author flow with a bounded, traceable workflow: requirements planner, author/repairer, deterministic validator, parallel testcase and solution critics, independent quality evaluator, and hybrid quality gate.
+- [x] Added weighted quality dimensions, deterministic score bounds, `major`/`blocking` vetoes, separate quality-repair budgets, sanitized critic contexts, and manual-edit revalidation so a high model score or later admin edit cannot bypass hard evidence.
+- [x] Added Python solution mutation testing. Generated mutants stop on their first detected failure, and reports retain mutant IDs/counts only rather than hidden testcase values.
+- [x] Added learner-response evaluation for hints, explanations, reviews, and chat. Unsafe or low-quality responses are replaced server-side; deterministic fallback detects hidden-value claims and long complete programs with or without Markdown fences.
+- [x] Added Redis Streams `agent-worker` execution with consumer groups, heartbeat-aware pending recovery, retries, dead-letter delivery, terminal run failure recording, and an API BackgroundTask fallback for temporary Redis outages.
+- [x] Added admin evaluation metrics and run-level quality cards, including pass/first-pass rates, repair rounds, duration, dimensions, issues, role calls, token use, human reviews, explicit overrides, and human/automatic agreement.
+- [x] Added the six-case versioned quality-gate benchmark, PostgreSQL evaluation-report CLI, queue recovery tests, multi-role workflow tests, manual revalidation tests, learner safety tests, and frontend response-schema/quality-display coverage.
+- [x] Reused the existing `AgentRun`/`AgentStep` JSON trace model, so no Alembic migration is required. Added `agent-worker` to local/production Compose and deployment automation, with matching queue configuration passed to API and worker.
+- [x] Updated README, README.zh-CN, deployment/acceptance docs, architecture/AI/operations guides, and the new teaching chapter `docs/project-guide/09-multi-agent-and-evaluation.md`.
+- [x] Verification passed: `uv run ruff check .`; `uv run pytest` (312 passed, 4 existing FastAPI lifecycle deprecation warnings); quality benchmark (6/6); local and production Compose config validation; `cd frontend && npm run build`; `cd frontend && npm test -- --run` (14 files / 77 tests); and `cd frontend && npm run lint` (clean).
+- [x] Runtime verification passed for the rebuilt API and new Agent Worker: API health returned `healthy`, Redis contained the worker heartbeat, and Compose started both services. The combined `--build` command also attempted to refresh the unchanged judge image and hit a Debian mirror 502 for one `gcc` package; the existing healthy judge runtime was reused, while the API and Agent Worker images built successfully.
+
 ## 2026-07-23 Production First-Load Optimization
 
 - [x] Kept Monaco and other heavy workbench surfaces lazy-loaded, but added an idempotent `preloadWorkbenchModules` path for Monaco, the run-result panel, and AI copilot.

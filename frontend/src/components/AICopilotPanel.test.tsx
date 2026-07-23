@@ -38,6 +38,17 @@ test("keeps public case diff out of the AI copilot", () => {
     complexity_comment: "Constant time because the algorithm is incomplete.",
     next_action: "Fix the return value and rerun.",
     full_solution_revealed: false,
+    evaluation: {
+      score: 92,
+      passed: true,
+      grounded: true,
+      hidden_data_safe: true,
+      full_solution_safe: true,
+      locale_match: true,
+      actionable: true,
+      issues: [],
+      evaluator: "independent",
+    },
   };
 
   render(
@@ -58,4 +69,5 @@ test("keeps public case diff out of the AI copilot", () => {
 
   expect(screen.queryByText("Public Case Comparison")).not.toBeInTheDocument();
   expect(screen.getByText("Suspicious Regions")).toBeInTheDocument();
+  expect(screen.getByText("Answer evaluation: 92")).toBeInTheDocument();
 });

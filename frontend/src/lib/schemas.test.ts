@@ -23,6 +23,17 @@ describe("AI response schemas", () => {
         complexity_comment: "Linear.",
         next_action: "Run public cases.",
         full_solution_revealed: false,
+        evaluation: {
+          score: 91,
+          passed: true,
+          grounded: true,
+          hidden_data_safe: true,
+          full_solution_safe: true,
+          locale_match: true,
+          actionable: true,
+          issues: [],
+          evaluator: "independent",
+        },
       }),
     ).not.toThrow();
 

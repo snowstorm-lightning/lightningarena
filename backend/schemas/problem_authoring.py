@@ -358,6 +358,38 @@ class AgentRunRetryRequest(BaseModel):
     model_profile: AIModelProfile | None = None
 
 
+class AgentHumanEvaluationRequest(BaseModel):
+    score: int = Field(ge=0, le=100)
+    decision: Literal["agree", "override_pass", "override_repair", "reject"]
+    comments: str | None = Field(default=None, max_length=2000)
+    dimension_scores: dict[str, int] = Field(default_factory=dict)
+
+    @field_validator("dimension_scores")
+    @classmethod
+    def clean_dimension_scores(cls, value: dict[str, int]) -> dict[str, int]:
+        return {
+            str(key)[:80]: max(0, min(int(score), 100))
+            for key, score in list(value.items())[:20]
+        }
+
+
+class AgentEvaluationMetricsResponse(BaseModel):
+    total_runs: int
+    evaluated_runs: int
+    quality_pass_rate: float
+    first_pass_rate: float
+    average_quality_score: float | None = None
+    average_repair_rounds: float
+    average_duration_seconds: float | None = None
+    decision_counts: dict[str, int] = Field(default_factory=dict)
+    dimension_averages: dict[str, float] = Field(default_factory=dict)
+    role_step_counts: dict[str, int] = Field(default_factory=dict)
+    token_usage: dict[str, int] = Field(default_factory=dict)
+    top_issue_codes: dict[str, int] = Field(default_factory=dict)
+    human_evaluation_count: int = 0
+    human_agreement_rate: float | None = None
+
+
 class ProblemDraftTestCaseUpdate(BaseModel):
     input: str = ""
     output: str = ""

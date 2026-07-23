@@ -72,6 +72,21 @@ class Settings(BaseSettings):
     AI_TIMEOUT_SECONDS: int = 60
     AI_MAX_OUTPUT_TOKENS: int = 1200
     AI_AUTHORING_REPAIR_ATTEMPTS: int = 6
+    AI_MULTI_AGENT_ENABLED: bool = True
+    AI_AGENT_EVALUATOR_PROFILE: str = ""
+    AI_AGENT_QUALITY_THRESHOLD: int = 82
+    AI_AGENT_QUALITY_REPAIR_ATTEMPTS: int = 2
+    AI_AGENT_MUTATION_TESTING_ENABLED: bool = True
+    AI_AGENT_MUTATION_SCORE_THRESHOLD: float = 0.6
+    AI_LEARNER_RESPONSE_EVALUATION_ENABLED: bool = True
+    AI_AGENT_ASYNC: bool = False
+    AI_AGENT_STREAM_NAME: str = "agent:tasks"
+    AI_AGENT_CONSUMER_GROUP: str = "agent-workers"
+    AI_AGENT_DEAD_LETTER_STREAM: str = "agent:dead-letter"
+    AI_AGENT_TASK_MAX_RETRIES: int = 3
+    AI_AGENT_PENDING_IDLE_MS: int = 30000
+    AI_AGENT_WORKER_HEARTBEAT_KEY: str = "agent:worker:heartbeat"
+    AI_AGENT_WORKER_HEARTBEAT_TTL_SECONDS: int = 15
 
     model_config = SettingsConfigDict(
         env_file=".env",

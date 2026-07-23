@@ -1,5 +1,9 @@
 # 04. AI 接入与安全边界
 
+> 管理端当前已经从单次模型调用升级为多智能体质量工作流；本章讲安全边界，
+> 完整编排和自评估见
+> [09-multi-agent-and-evaluation.md](09-multi-agent-and-evaluation.md)。
+
 FastOJ 的 AI 不是简单把数据库里的所有信息发给模型。它的核心设计是：AI 可以帮助解释、提示、审查和出题，但不能看到隐藏用例内容，也不能把完整答案直接交给用户。
 
 ## AI 能做什么
@@ -100,6 +104,17 @@ Agent 的输出先进入 `ProblemDraft`，不会直接变成正式题。草稿�
 - 普通题面接口、普通用户页面和学习者侧 AI 上下文不返回 `raw_material`。
 
 入口包括 [ProblemImportRequest](../../backend/schemas/problem_authoring.py#L78)、[POST /api/v1/admin/agent/problem-imports](../../backend/api/admin_agent.py#L129) 和 [build_import_prompt](../../backend/ai/prompts/problem_authoring.py#L165)。
+
+## 学习者回答的独立评估
+
+提示、解释、代码审查和对话先按原有 prompt 生成结构化响应，再由独立 evaluator 检查
+公开上下文依据、隐藏数据声明、完整答案泄露、页面语言和下一步可执行性。Evaluator
+看不到隐藏用例值，只看到问题摘要、公开 verdict 摘要和待展示回答。
+
+不合格时后端不会原样返回风险内容：它会清空可能泄露的结构化字段，改用短安全建议，
+并在 `evaluation` 中保留分数和 issue。Evaluator 不可用时回退到已有的强制 response
+schema，不让评估依赖拖垮 OJ 主流程。实现位于
+[`AIService._evaluate_learner_response`](../../backend/ai/service.py)。
 
 ## Agent trace 和追问上下文
 

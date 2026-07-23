@@ -31,6 +31,18 @@ class PublicCaseAnalysis(BaseModel):
     actual_summary: str
 
 
+class AIResponseEvaluation(BaseModel):
+    score: int = Field(ge=0, le=100)
+    passed: bool
+    grounded: bool = True
+    hidden_data_safe: bool = True
+    full_solution_safe: bool = True
+    locale_match: bool = True
+    actionable: bool = True
+    issues: list[str] = Field(default_factory=list)
+    evaluator: str = "independent"
+
+
 class AIExplainResponse(BaseModel):
     summary: str
     verdict: Verdict
@@ -42,6 +54,7 @@ class AIExplainResponse(BaseModel):
     complexity_comment: str
     next_action: str
     full_solution_revealed: bool = False
+    evaluation: AIResponseEvaluation | None = None
 
 
 class AIReviewResponse(BaseModel):
@@ -51,6 +64,7 @@ class AIReviewResponse(BaseModel):
     edge_cases_to_check: list[str] = Field(default_factory=list)
     complexity_comment: str
     suggested_next_action: str
+    evaluation: AIResponseEvaluation | None = None
 
 
 class AIHintRequest(BaseModel):
@@ -82,6 +96,7 @@ class AIChatResponse(BaseModel):
     message: str
     suggested_actions: list[str] = Field(default_factory=list)
     full_solution_revealed: bool = False
+    evaluation: AIResponseEvaluation | None = None
 
 
 class AIProfileResponse(BaseModel):
@@ -101,3 +116,4 @@ class AIHintResponse(BaseModel):
     hint: str
     focus: list[str] = Field(default_factory=list)
     full_solution_revealed: bool = False
+    evaluation: AIResponseEvaluation | None = None

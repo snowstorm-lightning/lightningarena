@@ -11,6 +11,10 @@ Agent run 会经过哪些状态、哪些数据能进入模型、哪些数据只�
 - 管理端 API：[backend/api/admin_agent.py:88](../../backend/api/admin_agent.py#L88)
 - 可视化模板与 Agent spec 适配：[frontend/src/lib/algorithmVisualizations.ts:483](../../frontend/src/lib/algorithmVisualizations.ts#L483)
 
+当前出题链路已经升级为多角色编排。本篇继续负责草稿、审批、trace 和可视化基础；
+规划、测试设计、解法审查、混合质量门禁、变异测试和 Agent Worker 的最新设计见
+[09-multi-agent-and-evaluation.md](09-multi-agent-and-evaluation.md)。
+
 ## 设计目标
 
 管理员 Agent 不是一个“模型返回什么就直接发布”的功能。它的设计目标有四个：

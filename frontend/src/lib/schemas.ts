@@ -114,6 +114,18 @@ export const problemDiscussionSchema: z.ZodType<ProblemDiscussion> = z.lazy(() =
   }) as z.ZodType<ProblemDiscussion>,
 );
 
+export const aiResponseEvaluationSchema = z.object({
+  score: z.number().int().min(0).max(100),
+  passed: z.boolean(),
+  grounded: z.boolean(),
+  hidden_data_safe: z.boolean(),
+  full_solution_safe: z.boolean(),
+  locale_match: z.boolean(),
+  actionable: z.boolean(),
+  issues: z.array(z.string()),
+  evaluator: z.string(),
+});
+
 export const aiExplainSchema = z.object({
   summary: z.string(),
   verdict: z.enum([
@@ -147,6 +159,7 @@ export const aiExplainSchema = z.object({
   complexity_comment: z.string(),
   next_action: z.string(),
   full_solution_revealed: z.literal(false),
+  evaluation: aiResponseEvaluationSchema.nullable().optional(),
 });
 
 export const aiReviewSchema = z.object({
@@ -156,6 +169,7 @@ export const aiReviewSchema = z.object({
   edge_cases_to_check: z.array(z.string()),
   complexity_comment: z.string(),
   suggested_next_action: z.string(),
+  evaluation: aiResponseEvaluationSchema.nullable().optional(),
 });
 
 export const aiHintSchema = z.object({
@@ -163,12 +177,14 @@ export const aiHintSchema = z.object({
   hint: z.string(),
   focus: z.array(z.string()),
   full_solution_revealed: z.literal(false),
+  evaluation: aiResponseEvaluationSchema.nullable().optional(),
 });
 
 export const aiChatSchema = z.object({
   message: z.string(),
   suggested_actions: z.array(z.string()),
   full_solution_revealed: z.literal(false),
+  evaluation: aiResponseEvaluationSchema.nullable().optional(),
 });
 
 export type ProblemListItem = z.infer<typeof problemListItemSchema>;
@@ -178,3 +194,4 @@ export type AIExplain = z.infer<typeof aiExplainSchema>;
 export type AIReview = z.infer<typeof aiReviewSchema>;
 export type AIHint = z.infer<typeof aiHintSchema>;
 export type AIChat = z.infer<typeof aiChatSchema>;
+export type AIResponseEvaluation = z.infer<typeof aiResponseEvaluationSchema>;

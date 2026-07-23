@@ -14,7 +14,10 @@ FastOJ 用 FastAPI 提供 API，PostgreSQL 保存题目和提交，Redis Streams
 
 ![FastOJ 总体运行架构](assets/architecture.svg)
 
-读图时注意：API 到 PostgreSQL 是常规业务数据读写；API 到 Redis 是判题任务调度、worker heartbeat 检查和状态 relay；AI provider 调用由 API 里的 `AIService` 发起，Worker 不直接调用 AI。Worker 会直接访问 PostgreSQL 写入判题结果。
+读图时注意：API 到 PostgreSQL 是常规业务数据读写；API 到 Redis 是判题与 Agent
+任务调度、worker heartbeat 检查和状态 relay；学习者 AI provider 调用由 API 里的
+`AIService` 发起，长时间的管理端多智能体调用由 Agent Worker 发起。Judge Worker
+不调用 AI，它只访问 PostgreSQL 和 Docker 写入判题结果。
 
 ## 组件职责速览
 
@@ -23,8 +26,9 @@ FastOJ 用 FastAPI 提供 API，PostgreSQL 保存题目和提交，Redis Streams
 | React 前端 | 页面状态、代码编辑、Run/Submit 操作、WebSocket/polling 展示结果 | 判题安全、管理员权限最终判断 |
 | FastAPI API | 鉴权、业务入口、数据读写、提交入队、AI prompt 安全上下文 | 长时间执行用户代码 |
 | PostgreSQL | 持久保存用户、题目、用例、提交、结果、草稿 | 任务调度和实时推送 |
-| Redis | judge stream、dead-letter stream、worker heartbeat、状态 pub/sub | 作为业务事实来源长期保存结果 |
-| Worker | 消费判题任务、监督 judge child、写判题结果、发布进度 | 调用 AI 或服务普通 HTTP 请求 |
+| Redis | judge/agent stream、dead-letter stream、worker heartbeat、状态 pub/sub | 作为业务事实来源长期保存结果 |
+| Judge Worker | 消费判题任务、监督 judge child、写判题结果、发布进度 | 调用 AI 或服务普通 HTTP 请求 |
+| Agent Worker | 消费管理端 Agent 工作流，调用模型、验证器和 Docker 沙箱 | 直接发布草稿或绕过人工审批 |
 | Docker sandbox | 在受限容器里运行不可信代码 | 决定业务权限或题目可见性 |
 | AI provider | 生成解释、提示、审查和管理员草稿 | 直接读取数据库或隐藏用例 |
 
@@ -36,7 +40,7 @@ FastOJ 用 FastAPI 提供 API，PostgreSQL 保存题目和提交，Redis Streams
 
 - `backend/api/`：HTTP 和 WebSocket 路由，只做鉴权、参数接收、状态码和响应模型。
 - `backend/services/`：业务逻辑，比如提交、题目、队列、Function mode 包装、出题/导入 Agent。
-- `backend/worker/`：异步判题进程，消费 Redis Streams 任务。
+- `backend/worker/`：Judge Worker 和 Agent Worker，分别消费 Redis Streams 任务。
 - `backend/sandbox/`：Docker 沙箱和语言运行命令。
 - `backend/models/`：SQLAlchemy 表模型。
 - `backend/schemas/`：Pydantic 请求/响应结构。
@@ -67,6 +71,7 @@ Monaco editor、Shiki 代码高亮、React Flow 图谱、xterm 判题时间线�
 - `redis`：Redis 7，保存 judge stream、dead-letter stream、pub/sub 状态消息。
 - `api`：FastAPI + 静态前端 dist，连接 DB、Redis、Docker socket。
 - `worker`：消费 Redis judge stream，用 parent/child 模式监督单个判题任务，并调用 Docker 沙箱执行代码。
+- `agent-worker`：消费 Redis agent stream，执行规划、作者、两个 critic、评估、修复和草稿持久化。
 - `judge-runtime`：构建 `fastoj-judge:latest` 镜像，提供多语言运行环境。
 
 Compose 里 API 设置 `JUDGE_ASYNC=true`，表示提交优先进入 Redis 异步队列。对应代码配置在 [backend/core/config.py:33](../../backend/core/config.py#L33)，Compose 环境变量在 [docker-compose.yml:46](../../docker-compose.yml#L46)。

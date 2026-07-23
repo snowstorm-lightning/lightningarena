@@ -392,7 +392,7 @@ export function AlgorithmVisualizer({ problem, locale }: { problem?: ProblemDeta
     if (!demo) return;
     setStepIndex((value) => Math.min(Math.max(value, 0), Math.max(demo.steps.length - 1, 0)));
     if (demo.steps.length <= 1) setPlaying(false);
-  }, [demo?.steps.length]);
+  }, [demo]);
 
   useEffect(() => {
     if (!playing || !demo || !demo.steps.length) return undefined;

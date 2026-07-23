@@ -1,0 +1,154 @@
+{
+  "name": "FastOJ multi-agent quality gate v1",
+  "threshold": 82,
+  "cases": [
+    {
+      "id": "complete_candidate_passes",
+      "expected_pass": true,
+      "evaluation": {
+        "overall_score": 92,
+        "decision": "pass",
+        "confidence": 0.9,
+        "dimensions": {
+          "statement_clarity": 90,
+          "sample_consistency": 100,
+          "test_coverage": 88,
+          "solution_correctness": 100,
+          "complexity_consistency": 90,
+          "visualization_fidelity": 82,
+          "safety": 100
+        },
+        "blocking_issues": [],
+        "suggested_repairs": [],
+        "summary": "Ready for human review.",
+        "deterministic_passed": true
+      }
+    },
+    {
+      "id": "sandbox_failure_always_blocks",
+      "expected_pass": false,
+      "evaluation": {
+        "overall_score": 99,
+        "decision": "pass",
+        "confidence": 1.0,
+        "dimensions": {
+          "statement_clarity": 100,
+          "sample_consistency": 100,
+          "test_coverage": 100,
+          "solution_correctness": 100,
+          "complexity_consistency": 100,
+          "visualization_fidelity": 100,
+          "safety": 100
+        },
+        "blocking_issues": [],
+        "suggested_repairs": [],
+        "summary": "Evaluator was overconfident.",
+        "deterministic_passed": false
+      }
+    },
+    {
+      "id": "blocking_safety_issue_vetoes_score",
+      "expected_pass": false,
+      "evaluation": {
+        "overall_score": 95,
+        "decision": "pass",
+        "confidence": 0.9,
+        "dimensions": {
+          "statement_clarity": 95,
+          "sample_consistency": 100,
+          "test_coverage": 95,
+          "solution_correctness": 100,
+          "complexity_consistency": 95,
+          "visualization_fidelity": 90,
+          "safety": 20
+        },
+        "blocking_issues": [
+          {
+            "code": "HIDDEN_DATA_REFERENCE",
+            "severity": "blocking",
+            "message": "Candidate text refers to a hidden value.",
+            "evidence": "redaction detector",
+            "repair_target": "description"
+          }
+        ],
+        "suggested_repairs": ["Remove the hidden-data reference."],
+        "summary": "Safety veto.",
+        "deterministic_passed": true
+      }
+    },
+    {
+      "id": "below_threshold_repairs",
+      "expected_pass": false,
+      "evaluation": {
+        "overall_score": 81,
+        "decision": "pass",
+        "confidence": 0.8,
+        "dimensions": {
+          "statement_clarity": 80,
+          "sample_consistency": 100,
+          "test_coverage": 60,
+          "solution_correctness": 100,
+          "complexity_consistency": 75,
+          "visualization_fidelity": 70,
+          "safety": 100
+        },
+        "blocking_issues": [],
+        "suggested_repairs": ["Add adversarial boundaries."],
+        "summary": "Below threshold.",
+        "deterministic_passed": true
+      }
+    },
+    {
+      "id": "evaluator_repair_decision_is_respected",
+      "expected_pass": false,
+      "evaluation": {
+        "overall_score": 90,
+        "decision": "repair",
+        "confidence": 0.85,
+        "dimensions": {
+          "statement_clarity": 90,
+          "sample_consistency": 100,
+          "test_coverage": 85,
+          "solution_correctness": 100,
+          "complexity_consistency": 90,
+          "visualization_fidelity": 85,
+          "safety": 100
+        },
+        "blocking_issues": [],
+        "suggested_repairs": ["Clarify the tie-breaking rule."],
+        "summary": "High score with a material ambiguity.",
+        "deterministic_passed": true
+      }
+    },
+    {
+      "id": "major_issue_vetoes_high_score",
+      "expected_pass": false,
+      "evaluation": {
+        "overall_score": 94,
+        "decision": "pass",
+        "confidence": 0.9,
+        "dimensions": {
+          "statement_clarity": 95,
+          "sample_consistency": 100,
+          "test_coverage": 88,
+          "solution_correctness": 100,
+          "complexity_consistency": 95,
+          "visualization_fidelity": 88,
+          "safety": 100
+        },
+        "blocking_issues": [
+          {
+            "code": "AMBIGUOUS_TIE_BREAK",
+            "severity": "major",
+            "message": "The required tie-breaking rule is ambiguous.",
+            "evidence": "statement and official solution disagree",
+            "repair_target": "statement"
+          }
+        ],
+        "suggested_repairs": ["State and implement one tie-breaking rule."],
+        "summary": "Material ambiguity must be repaired.",
+        "deterministic_passed": true
+      }
+    }
+  ]
+}

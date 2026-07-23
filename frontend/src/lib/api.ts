@@ -123,6 +123,28 @@ export type AgentRun = {
   finished_at?: string | null;
   steps: AgentStep[];
 };
+export type AgentEvaluationMetrics = {
+  total_runs: number;
+  evaluated_runs: number;
+  quality_pass_rate: number;
+  first_pass_rate: number;
+  average_quality_score?: number | null;
+  average_repair_rounds: number;
+  average_duration_seconds?: number | null;
+  decision_counts: Record<string, number>;
+  dimension_averages: Record<string, number>;
+  role_step_counts: Record<string, number>;
+  token_usage: Record<string, number>;
+  top_issue_codes: Record<string, number>;
+  human_evaluation_count: number;
+  human_agreement_rate?: number | null;
+};
+export type AgentHumanEvaluationPayload = {
+  score: number;
+  decision: "agree" | "override_pass" | "override_repair" | "reject";
+  comments?: string | null;
+  dimension_scores?: Record<string, number>;
+};
 export type AdminAgentActionResponse = {
   message?: string | null;
   run_id?: string | null;
@@ -691,6 +713,15 @@ export const api = {
   },
   async adminAgentSession(sessionId: string): Promise<AgentSession> {
     return request(`/api/v1/admin/agent/sessions/${sessionId}`, { method: "GET" }, (data: any) => data);
+  },
+  async adminAgentEvaluationMetrics(): Promise<AgentEvaluationMetrics> {
+    return request("/api/v1/admin/agent/evaluations/metrics", { method: "GET" }, (data: any) => data);
+  },
+  async adminCreateAgentHumanEvaluation(runId: string, payload: AgentHumanEvaluationPayload): Promise<AgentStep> {
+    return request(`/api/v1/admin/agent/runs/${runId}/evaluations`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }, (data: any) => data);
   },
   async adminAgentFollowUp(runId: string, payload: AdminAgentFollowUpPayload): Promise<AdminAgentActionResponse> {
     return request(`/api/v1/admin/agent/runs/${runId}/follow-ups`, {

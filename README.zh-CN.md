@@ -219,9 +219,20 @@ AI_DEEPSEEK_MODEL=deepseek-v4-flash
 AI_DEEPSEEK_PRO_BASE_URL=https://api.deepseek.com
 AI_DEEPSEEK_PRO_API_KEY=your-provider-key
 AI_DEEPSEEK_PRO_MODEL=deepseek-v4-pro
-AI_DEEPSEEK_PRO_TIMEOUT_SECONDS=120
-AI_DEEPSEEK_PRO_MAX_OUTPUT_TOKENS=4000
-AI_AUTHORING_REPAIR_ATTEMPTS=4
+AI_DEEPSEEK_PRO_TIMEOUT_SECONDS=180
+AI_DEEPSEEK_PRO_MAX_OUTPUT_TOKENS=16000
+AI_AUTHORING_REPAIR_ATTEMPTS=6
+AI_MULTI_AGENT_ENABLED=true
+AI_AGENT_EVALUATOR_PROFILE=
+AI_AGENT_QUALITY_THRESHOLD=82
+AI_AGENT_QUALITY_REPAIR_ATTEMPTS=2
+AI_AGENT_MUTATION_TESTING_ENABLED=true
+AI_AGENT_MUTATION_SCORE_THRESHOLD=0.60
+AI_LEARNER_RESPONSE_EVALUATION_ENABLED=true
+AI_AGENT_ASYNC=true
+AI_AGENT_TASK_MAX_RETRIES=3
+AI_AGENT_PENDING_IDLE_MS=30000
+AI_AGENT_WORKER_HEARTBEAT_TTL_SECONDS=15
 
 AI_QWEN_BASE_URL=http://host.docker.internal:8080/v1
 AI_QWEN_API_KEY=sk-no-key-required
@@ -238,6 +249,26 @@ FastOJ 通过 `GET /api/v1/ai/profiles` 给前端模型选择器提供动态 pro
 健康 profile。管理员出题 Agent 在 Pro 可用时默认选择 DeepSeek Pro，普通用户
 AI 控件仍优先使用 `default`。真正调用 AI 时仍会再次兜底校验，因此模型临时
 离线只会返回正常 503，不会影响 API 启动。
+
+管理端出题现在是持久化的多智能体工作流，而不是一次生成调用。需求规划 Agent
+先约束作者 Agent，测试设计与解法审查 Agent 再独立检查候选草稿；Schema、Docker
+沙箱和变异测试提供硬证据，质量评估 Agent 决定进入定向修复还是交给人工审核。
+任何模型评分都不能覆盖确定性校验失败。Docker 部署通过 Redis Streams 把长任务
+交给独立 `agent-worker`，Worker 重启后可以认领 pending 任务。
+
+学习者侧提示、解释、审查和对话仍保持“一次生成”的响应模型，但生成后会经过独立
+回答评估。声称知道隐藏用例、泄露完整答案、缺乏公开证据、语言不匹配或不可执行的
+回答会被替换成安全建议，Copilot 会展示回答质量分。
+
+Agent 评估命令：
+
+```bash
+# 运行版本化的质量门禁回归集
+uv run python -m backend.scripts.run_agent_quality_benchmark
+
+# 从 PostgreSQL 汇总分数、修复轮次、角色调用和人工一致率
+uv run python -m backend.scripts.agent_evaluation_report --limit 500
+```
 
 ### 本地 Qwen 部署与启动
 
@@ -626,11 +657,14 @@ flowchart LR
   API --> DB[(PostgreSQL)]
   API --> Redis[(Redis Streams)]
   Redis --> Worker[Judge Worker]
+  Redis --> AgentWorker[Agent Worker]
   Worker --> Sandbox[Docker Sandbox]
+  AgentWorker --> Sandbox
+  AgentWorker --> AI[OpenAI-compatible AI Provider]
   Worker --> Bus[Redis Pub/Sub]
   Bus --> API
   API --> Browser
-  API --> AI[OpenAI-compatible AI Provider]
+  API --> AI
 ```
 
 关键链路：
@@ -646,8 +680,9 @@ flowchart LR
   用例内容留在管理员专用接口之后，不进入学习者侧 AI prompt。
 - **运行与提交：** 公开样例运行会作为 run-only 记录保存，但不计入题目提交数或
   通过率统计；只有正式提交更新题目统计。
-- **管理端出题：** 草稿生成、题目导入、校验、修复尝试、官方题解和用例审核都经过
-  服务端角色检查。
+- **管理端出题：** 基于 Redis 的规划、作者、测试审查、解法审查、确定性校验、
+  变异测试、独立评估、定向修复和人工校准都经过服务端角色检查；run/step trace
+  和聚合质量指标可以持续检查。
 
 核心工程栈：
 

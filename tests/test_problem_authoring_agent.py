@@ -1,5 +1,6 @@
 import json
 import uuid
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -31,6 +32,7 @@ from backend.api.admin import (
     upsert_solution,
 )
 from backend.api.admin_agent import (
+    _dispatch_agent_run,
     _execute_agent_run_background,
     create_agent_run_message,
     create_problem_draft,
@@ -64,6 +66,7 @@ from backend.models import (
     TestCaseResult as CaseResultModel,
 )
 from backend.schemas.problem_authoring import (
+    AgentHumanEvaluationRequest,
     AgentRunMessageRequest,
     AgentRunRetryRequest,
     AuthoredOfficialSolution,
@@ -188,6 +191,80 @@ class SequenceProvider(BaseAIProvider):
         self.calls.append((system_prompt, user_prompt))
         index = min(len(self.calls) - 1, len(self.raw_values) - 1)
         return self.raw_values[index]
+
+
+class RoleAwareProvider(BaseAIProvider):
+    def __init__(self):
+        self.roles: list[str] = []
+
+    def complete_json(self, system_prompt: str, user_prompt: str) -> str:
+        if "Requirements Planner" in system_prompt:
+            self.roles.append("requirements_planner")
+            return json.dumps(
+                {
+                    "summary": "Create a robust echo exercise.",
+                    "algorithm_family": "io",
+                    "contract_risks": [],
+                    "boundary_categories": ["empty whitespace", "long input"],
+                    "solution_invariants": ["output equals input"],
+                    "visualization_strategy": "show read then write",
+                    "author_instructions": ["include at least 30 hidden cases"],
+                }
+            )
+        if "adversarial Test Designer" in system_prompt:
+            self.roles.append("test_designer")
+            return json.dumps(
+                {
+                    "score": 95,
+                    "strengths": ["broad cases"],
+                    "issues": [],
+                    "missing_boundary_categories": [],
+                    "suggested_repairs": [],
+                    "confidence": 0.9,
+                }
+            )
+        if "Solution Critic" in system_prompt:
+            self.roles.append("solution_critic")
+            return json.dumps(
+                {
+                    "score": 95,
+                    "strengths": ["solution matches contract"],
+                    "issues": [],
+                    "suggested_repairs": [],
+                    "confidence": 0.9,
+                }
+            )
+        if "Quality Evaluator" in system_prompt:
+            self.roles.append("quality_evaluator")
+            return json.dumps(
+                {
+                    "overall_score": 95,
+                    "decision": "pass",
+                    "confidence": 0.9,
+                    "dimensions": {
+                        "statement_clarity": 95,
+                        "sample_consistency": 100,
+                        "test_coverage": 95,
+                        "solution_correctness": 100,
+                        "complexity_consistency": 95,
+                        "visualization_fidelity": 90,
+                        "safety": 100,
+                    },
+                    "blocking_issues": [],
+                    "suggested_repairs": [],
+                    "summary": "Ready for human review.",
+                }
+            )
+        self.roles.append("author")
+        return authored_payload(public_count=2, hidden_count=30)
+
+
+class MalformedCriticProvider(RoleAwareProvider):
+    def complete_json(self, system_prompt: str, user_prompt: str) -> str:
+        if "adversarial Test Designer" in system_prompt:
+            self.roles.append("test_designer")
+            return '{"score":"invalid","strengths":[{}]}'
+        return super().complete_json(system_prompt, user_prompt)
 
 
 class EchoExecutor:
@@ -898,6 +975,118 @@ def test_create_draft_saves_draft_run_and_steps():
     assert len(db.data[ProblemDraft]) == 1
     assert len(db.data[AgentRun]) == 1
     assert {step.step_type for step in db.data[AgentStep]} >= {"plan", "model_call", "validation", "persistence"}
+
+
+def test_agent_dispatch_uses_durable_queue_when_enabled(monkeypatch):
+    queued: list[tuple[str, str]] = []
+    monkeypatch.setattr(settings, "AI_AGENT_ASYNC", True)
+    monkeypatch.setattr(
+        "backend.api.admin_agent.agent_queue_service.push_task",
+        lambda run_id, user_id: queued.append((run_id, user_id)),
+    )
+    background = BackgroundTasks()
+    run = SimpleNamespace(id="run-1")
+    user = SimpleNamespace(id="user-1")
+
+    _dispatch_agent_run(background, run, user)
+
+    assert queued == [("run-1", "user-1")]
+    assert background.tasks == []
+
+
+def test_human_evaluation_is_persisted_as_trace_step():
+    db = FakeSession()
+    user = admin_user()
+    run = AgentRun(
+        id=uuid.uuid4(),
+        run_type="problem_authoring",
+        status="succeeded",
+        input_json="{}",
+        output_json="{}",
+        model_profile="default",
+        locale="zh",
+        created_by=user.id,
+        finished_at=utc_now(),
+    )
+    db.add(run)
+    db.add(
+        AgentStep(
+            id=uuid.uuid4(),
+            run_id=run.id,
+            step_index=1,
+            step_type="quality_gate",
+            tool_name="hybrid_quality_gate",
+            input_json="{}",
+            output_json=json.dumps({"score": 88, "passed": True}),
+            status="succeeded",
+        )
+    )
+    service = ProblemAuthoringAgentService(db, provider=FakeProvider("{}"))
+
+    step = service.record_human_evaluation(
+        str(run.id),
+        AgentHumanEvaluationRequest(score=90, decision="agree", comments="Looks correct."),
+        user,
+    )
+
+    assert step.step_type == "human_evaluation"
+    assert step.tool_name == "admin_reviewer"
+    assert load_json(step.input_json, {})["automated_quality_score"] == 88
+    assert load_json(step.output_json, {})["decision"] == "agree"
+
+
+def test_multi_agent_authoring_records_independent_roles_and_quality_gate():
+    db = FakeSession()
+    provider = RoleAwareProvider()
+    service = ProblemAuthoringAgentService(
+        db,
+        provider=provider,
+        validator=ProblemDraftValidationAdapter(EchoExecutor()),
+        multi_agent_enabled=True,
+    )
+
+    draft, run = service.create_draft(request_payload(), admin_user())
+
+    assert draft.status == "validated"
+    assert run.status == "succeeded"
+    assert provider.roles == [
+        "requirements_planner",
+        "author",
+        "test_designer",
+        "solution_critic",
+        "quality_evaluator",
+    ]
+    report = load_json(draft.validation_report_json, {})
+    assert report["quality_evaluation"]["decision"] == "pass"
+    assert report["workflow"]["version"] == "multi-agent-v1"
+    assert {step.tool_name for step in db.data[AgentStep]} >= {
+        "requirements_planner",
+        "author_agent",
+        "test_designer",
+        "solution_critic",
+        "quality_evaluator",
+        "hybrid_quality_gate",
+    }
+
+
+def test_malformed_critic_report_uses_neutral_fallback_without_crashing_run():
+    db = FakeSession()
+    service = ProblemAuthoringAgentService(
+        db,
+        provider=MalformedCriticProvider(),
+        validator=ProblemDraftValidationAdapter(EchoExecutor()),
+        multi_agent_enabled=True,
+    )
+
+    draft, run = service.create_draft(request_payload(), admin_user())
+
+    assert draft.status == "validated"
+    assert run.status == "succeeded"
+    test_designer_step = next(
+        step for step in db.data[AgentStep] if step.tool_name == "test_designer"
+    )
+    assert test_designer_step.status == "failed"
+    assert load_json(test_designer_step.output_json, {})["fallback_used"] is True
 
 
 def test_import_draft_saves_source_metadata_and_uses_import_prompt():
@@ -2027,6 +2216,33 @@ def test_update_draft_revalidates_and_records_manual_step():
     assert updated.status == "validated"
     assert len(db.data[AgentRun]) == 2
     assert db.data[AgentStep][-1].step_type == "manual_edit"
+
+
+def test_production_manual_edit_reapplies_agent_quality_gate():
+    db = FakeSession()
+    user = admin_user()
+    initial_service = ProblemAuthoringAgentService(
+        db,
+        provider=FakeProvider(authored_payload(public_count=1, hidden_count=0)),
+        validator=ProblemDraftValidationAdapter(EchoExecutor()),
+    )
+    draft, _ = initial_service.create_draft(request_payload(), user)
+    production_service = ProblemAuthoringAgentService(
+        db,
+        validator=ProblemDraftValidationAdapter(EchoExecutor()),
+    )
+
+    updated = production_service.update_draft(
+        str(draft.id),
+        ProblemDraftUpdate(title="Manual quality check"),
+        user,
+    )
+
+    assert updated.status == "validation_failed"
+    report = load_json(updated.validation_report_json, {})
+    assert report["deterministic_passed"] is True
+    assert report["quality_evaluation"]["decision"] == "repair"
+    assert db.data[AgentStep][-1].tool_name == "deterministic_manual_quality_gate"
 
 
 def test_update_draft_persists_target_languages_and_requires_each_solution():

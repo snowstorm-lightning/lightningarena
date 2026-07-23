@@ -229,9 +229,20 @@ AI_DEEPSEEK_MODEL=deepseek-v4-flash
 AI_DEEPSEEK_PRO_BASE_URL=https://api.deepseek.com
 AI_DEEPSEEK_PRO_API_KEY=your-provider-key
 AI_DEEPSEEK_PRO_MODEL=deepseek-v4-pro
-AI_DEEPSEEK_PRO_TIMEOUT_SECONDS=120
-AI_DEEPSEEK_PRO_MAX_OUTPUT_TOKENS=4000
-AI_AUTHORING_REPAIR_ATTEMPTS=4
+AI_DEEPSEEK_PRO_TIMEOUT_SECONDS=180
+AI_DEEPSEEK_PRO_MAX_OUTPUT_TOKENS=16000
+AI_AUTHORING_REPAIR_ATTEMPTS=6
+AI_MULTI_AGENT_ENABLED=true
+AI_AGENT_EVALUATOR_PROFILE=
+AI_AGENT_QUALITY_THRESHOLD=82
+AI_AGENT_QUALITY_REPAIR_ATTEMPTS=2
+AI_AGENT_MUTATION_TESTING_ENABLED=true
+AI_AGENT_MUTATION_SCORE_THRESHOLD=0.60
+AI_LEARNER_RESPONSE_EVALUATION_ENABLED=true
+AI_AGENT_ASYNC=true
+AI_AGENT_TASK_MAX_RETRIES=3
+AI_AGENT_PENDING_IDLE_MS=30000
+AI_AGENT_WORKER_HEARTBEAT_TTL_SECONDS=15
 
 AI_QWEN_BASE_URL=http://host.docker.internal:8080/v1
 AI_QWEN_API_KEY=sk-no-key-required
@@ -251,6 +262,31 @@ Problem Agent defaults to DeepSeek Pro when available, while normal user AI
 controls continue to prefer `default`. AI calls still validate the provider at
 request time, so a model going offline returns a normal 503 instead of breaking
 API startup.
+
+Admin authoring is a persisted multi-agent workflow rather than a single
+generation call. A requirements planner guides the author, independent testcase
+and solution critics review the candidate, deterministic schema/sandbox/mutation
+checks provide hard evidence, and a quality evaluator either opens a targeted
+repair cycle or marks the draft ready for human review. A model score can never
+override a failed deterministic check. Docker deployments send these long jobs
+through `agent-worker` on Redis Streams; pending tasks can be reclaimed after a
+worker restart.
+
+Learner hints, explanations, reviews, and chat remain latency-conscious single
+generation calls, followed by an independent response evaluator. Answers that
+claim hidden-test knowledge, expose a complete solution, are ungrounded, or fail
+the locale/actionability checks are replaced with safe guidance. The response
+quality score is visible in the Copilot.
+
+Agent evaluation commands:
+
+```bash
+# Versioned, deterministic gate regression dataset
+uv run python -m backend.scripts.run_agent_quality_benchmark
+
+# Aggregated scores, repair rounds, role counts, and human agreement from PostgreSQL
+uv run python -m backend.scripts.agent_evaluation_report --limit 500
+```
 
 ### Local Qwen Deployment
 
@@ -665,11 +701,14 @@ flowchart LR
   API --> DB[(PostgreSQL)]
   API --> Redis[(Redis Streams)]
   Redis --> Worker[Judge Worker]
+  Redis --> AgentWorker[Agent Worker]
   Worker --> Sandbox[Docker Sandbox]
+  AgentWorker --> Sandbox
+  AgentWorker --> AI[OpenAI-compatible AI Provider]
   Worker --> Bus[Redis Pub/Sub]
   Bus --> API
   API --> Browser
-  API --> AI[OpenAI-compatible AI Provider]
+  API --> AI
 ```
 
 Key flows:
@@ -688,8 +727,10 @@ Key flows:
 - **AI assistance:** the API builds prompts from public samples, verdicts, user
   code, and safe summaries. Hidden testcase content remains behind admin-only
   routes and is excluded from learner-side AI prompts.
-- **Admin authoring:** draft generation, imports, validation, repair attempts,
-  official solutions, and testcase review all run behind server-side role checks.
+- **Admin authoring:** Redis-backed planning, authoring, testcase critique,
+  solution critique, deterministic validation, mutation testing, independent
+  evaluation, targeted repair, and human calibration all run behind server-side
+  role checks. Run/step traces and aggregate quality metrics remain inspectable.
 
 Core engineering stack:
 

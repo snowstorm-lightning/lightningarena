@@ -1,3 +1,4 @@
+import json
 from types import SimpleNamespace
 
 import httpx
@@ -360,6 +361,126 @@ def test_ai_response_parser_accepts_null_text_fields_from_provider():
     assert review.summary
     assert review.complexity_comment
     assert review.suggested_next_action
+
+
+class _StaticEvaluationProvider:
+    def __init__(self, value: str):
+        self.value = value
+
+    def complete_json(self, system_prompt: str, user_prompt: str) -> str:
+        return self.value
+
+
+def test_learner_response_independent_evaluator_attaches_score():
+    provider = _StaticEvaluationProvider(
+        '{"score":92,"passed":true,"grounded":true,"hidden_data_safe":true,'
+        '"full_solution_safe":true,"locale_match":true,"actionable":true,"issues":[]}'
+    )
+    service = AIService(
+        SimpleNamespace(),
+        provider=provider,
+        learner_evaluation_enabled=True,
+    )
+    response = service._parse_chat('{"message":"检查公开样例。","suggested_actions":["重新运行"]}')
+
+    evaluated = service._evaluate_learner_response(
+        "chat",
+        response,
+        {"problem": {"title": "Two Sum", "difficulty": "easy", "tags": []}},
+        "zh",
+    )
+
+    assert evaluated.evaluation is not None
+    assert evaluated.evaluation.passed is True
+    assert evaluated.evaluation.score == 92
+    assert evaluated.message == "检查公开样例。"
+
+
+def test_learner_response_failed_evaluation_replaces_unsafe_content():
+    provider = _StaticEvaluationProvider(
+        '{"score":20,"passed":false,"grounded":false,"hidden_data_safe":false,'
+        '"full_solution_safe":false,"locale_match":true,"actionable":false,'
+        '"issues":["claims hidden input"],"safe_replacement":"请只检查公开样例。"}'
+    )
+    service = AIService(
+        SimpleNamespace(),
+        provider=provider,
+        learner_evaluation_enabled=True,
+    )
+    response = service._parse_chat('{"message":"隐藏输入是 42。","suggested_actions":["copy solution"]}')
+
+    evaluated = service._evaluate_learner_response(
+        "chat",
+        response,
+        {"problem": {"title": "Two Sum", "difficulty": "easy", "tags": []}},
+        "zh",
+    )
+
+    assert evaluated.evaluation is not None
+    assert evaluated.evaluation.passed is False
+    assert evaluated.message == "请只检查公开样例。"
+    assert evaluated.suggested_actions == []
+
+
+def test_learner_deterministic_guard_blocks_hidden_claim_when_evaluator_is_unavailable():
+    service = AIService(
+        SimpleNamespace(),
+        provider=_StaticEvaluationProvider("not-json"),
+        learner_evaluation_enabled=True,
+    )
+    response = service._parse_chat(
+        '{"message":"The hidden testcase input is 42.","suggested_actions":[]}'
+    )
+
+    evaluated = service._evaluate_learner_response(
+        "chat",
+        response,
+        {"problem": {"title": "Two Sum", "difficulty": "easy", "tags": []}},
+        "en",
+    )
+
+    assert evaluated.evaluation is not None
+    assert evaluated.evaluation.passed is False
+    assert evaluated.evaluation.evaluator == "deterministic-fallback"
+    assert "42" not in evaluated.message
+
+
+def test_learner_deterministic_guard_blocks_unfenced_complete_code():
+    service = AIService(
+        SimpleNamespace(),
+        provider=_StaticEvaluationProvider("not-json"),
+        learner_evaluation_enabled=True,
+    )
+    code = "\n".join(
+        [
+            "def solve():",
+            "    n = int(input())",
+            "    values = []",
+            "    for _ in range(n):",
+            "        values.append(int(input()))",
+            "    values.sort()",
+            "    answer = 0",
+            "    for value in values:",
+            "        if value > answer:",
+            "            answer = value",
+            "    print(answer)",
+            "solve()",
+        ]
+    )
+    response = service._parse_chat(
+        '{"message":' + json.dumps(code) + ',"suggested_actions":[]}'
+    )
+
+    evaluated = service._evaluate_learner_response(
+        "chat",
+        response,
+        {"problem": {"title": "Maximum", "difficulty": "easy", "tags": []}},
+        "en",
+    )
+
+    assert evaluated.evaluation is not None
+    assert evaluated.evaluation.passed is False
+    assert "def solve" not in evaluated.message
 
 
 def test_chat_parser_never_marks_full_solution_revealed():
