@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 
 from backend.ai.profiles import refresh_ai_profiles_async
 from backend.core.config import settings
@@ -42,6 +43,18 @@ app = FastAPI(
     debug=settings.DEBUG,
 )
 
+ASSET_CACHE_CONTROL = "public, max-age=31536000, immutable"
+HTML_CACHE_CONTROL = "no-cache"
+
+
+def cache_control_for_path(path: str) -> str | None:
+    if path.startswith("/assets/"):
+        return ASSET_CACHE_CONTROL
+    if path in {"/", "/app"}:
+        return HTML_CACHE_CONTROL
+    return None
+
+
 # Mount static files for web UI. Prefer the container path, but also work from a
 # local checkout so `uvicorn backend.main:app` serves the same UI.
 repo_root = Path(__file__).resolve().parents[1]
@@ -64,12 +77,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
 
 # Request logging middleware
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
     logger.debug(f"Request: {request.method} {request.url.path}")
     response = await call_next(request)
+    cache_control = cache_control_for_path(request.url.path)
+    if cache_control and response.status_code < 400:
+        response.headers["Cache-Control"] = cache_control
     logger.debug(f"Response: {request.method} {request.url.path} - {response.status_code}")
     return response
 

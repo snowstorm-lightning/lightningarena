@@ -557,6 +557,9 @@ FastOJ 已包含 GitHub Actions：
 常规“本机 + 一台服务器”流程不需要单独维护 `.env.dev`。
 
 完整步骤见 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)。
+API 镜像提供生产 Vite build 时会启用 gzip、为带 hash 的 `/assets/*` 设置一年
+immutable 缓存，并要求 HTML 入口重新验证。可直接改造的 HTTPS 反向代理示例位于
+[`deploy/nginx/fastoj.conf.example`](deploy/nginx/fastoj.conf.example)。
 
 ## 安全模型
 
@@ -677,6 +680,7 @@ frontend/
     stores/
     main.tsx
 tests/          后端测试
+deploy/         生产反向代理配置示例
 docs/           部署、交接、验收和项目导览文档
 specs/          产品和实现规划文档
 ```
@@ -703,7 +707,8 @@ docker compose up --build -d api worker
 
 ## 已知限制
 
-- Monaco 和 Shiki 目前直接进入前端 bundle，生产 chunk 偏大。
+- Monaco 和部分 Shiki grammar 仍是较大的 lazy chunk。题库会在用户表现出打开
+  题目的意图或浏览器安全空闲时预取首批工作台模块；慢速或省流连接仍严格按需加载。
 - C 函数模式暂时只覆盖较简单的种子签名；矩阵/字符串密集的 AI 题建议先用
   ACM 模式。
 - MLE 分类依赖 Docker runtime 的退出状态。

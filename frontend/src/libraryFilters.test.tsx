@@ -31,7 +31,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-function renderLibraryHarness() {
+function renderLibraryHarness(onPreloadWorkbench = vi.fn()) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -55,6 +55,7 @@ function renderLibraryHarness() {
             currentUser={null}
             onFiltersChange={setFilters}
             onSelect={() => setShowLibrary(false)}
+            onPreloadWorkbench={onPreloadWorkbench}
             onGraph={vi.fn()}
           />
         ) : (
@@ -66,6 +67,18 @@ function renderLibraryHarness() {
 
   return render(<Harness />);
 }
+
+test("preloads workbench modules when a user shows intent to open a problem", async () => {
+  vi.spyOn(api, "problemList").mockResolvedValue(problemResult);
+  const onPreloadWorkbench = vi.fn();
+
+  renderLibraryHarness(onPreloadWorkbench);
+
+  const problemButton = await screen.findByRole("button", { name: /two-sum/i });
+  fireEvent.pointerEnter(problemButton);
+
+  expect(onPreloadWorkbench).toHaveBeenCalledTimes(1);
+});
 
 test("reset library filters survives leaving and returning to the library", async () => {
   vi.spyOn(api, "problemList").mockResolvedValue(problemResult);

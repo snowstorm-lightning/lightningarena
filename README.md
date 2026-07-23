@@ -578,6 +578,10 @@ Use `.env` as the runtime environment filename in both places. Locally, copy
 required for the normal local-plus-server workflow.
 
 Full deployment steps are in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+The API image serves the production Vite build with gzip compression, one-year
+immutable caching for hashed `/assets/*` files, and revalidation for the HTML
+entrypoint. A ready-to-adapt HTTPS reverse-proxy example is included at
+[`deploy/nginx/fastoj.conf.example`](deploy/nginx/fastoj.conf.example).
 
 ## Safety Model
 
@@ -719,6 +723,7 @@ frontend/
     stores/
     main.tsx
 tests/          backend tests
+deploy/         production reverse-proxy examples
 docs/           deployment, handoff, acceptance, and project-guide notes
 specs/          product and implementation planning notes
 ```
@@ -746,8 +751,9 @@ The full manual acceptance checklist lives in
 
 ## Known Limits
 
-- Monaco and Shiki currently ship directly in the frontend bundle, so production
-  chunks are large.
+- Monaco and some Shiki grammars remain large lazy chunks. The problem library
+  preloads the initial workbench modules on user intent or safe browser idle time,
+  while slow/data-saving connections keep strict on-demand loading.
 - C function-mode wrappers cover only simpler seeded signatures today; use ACM
   mode for C on matrix/string-heavy AI tasks until those wrappers are expanded.
 - MLE classification depends on Docker runtime exit behavior.

@@ -205,12 +205,31 @@ Docker 执行入口在 [backend/sandbox/executor.py:92](../../backend/sandbox/ex
 
 不要直接调高 `chunkSizeWarningLimit` 来掩盖新的主入口膨胀；只有确认超限 chunk 都是已懒加载资产时，警告才是可接受的。
 
+### 线上第一次打开工作台慢
+
+先在浏览器 Network 面板区分三种等待：
+
+1. `index-*.js` 或 CSS 慢：检查首屏 bundle、gzip 和服务器到用户的网络距离。
+2. `editor.api2-*.js` 慢：这是 Monaco lazy chunk；确认题目入口的
+   pointer/focus/idle preload 已触发，并检查连接是否处于省流或 2G 模式。
+3. `/api/v1/problems/*` 慢：这是数据接口，不是 chunk 下载；检查 API、数据库查询和
+   反向代理耗时。
+
+生产 API 自身会 gzip 大响应，并给 `/assets/*` 返回一年 immutable 缓存；HTML
+入口返回 `no-cache`。Nginx 示例在
+[`deploy/nginx/fastoj.conf.example`](../../deploy/nginx/fastoj.conf.example)。
+可以用 `curl -I --compressed` 检查 `Content-Encoding`、`Vary` 和
+`Cache-Control`。如果资源文件名带 hash，却每次都返回 `no-cache`，浏览器会重复
+验证；如果 HTML 被设置为 immutable，新部署又可能继续引用已经不存在的旧 chunk。
+
 ## 代码导航
 
 - 配置类：[backend/core/config.py:5](../../backend/core/config.py#L5)
 - Compose 拓扑：[docker-compose.yml:1](../../docker-compose.yml#L1)
 - API health：[backend/main.py:106](../../backend/main.py#L106)
 - API startup tasks：[backend/main.py:112](../../backend/main.py#L112)
+- 静态压缩与缓存策略：[backend/main.py:42](../../backend/main.py#L42)
+- Nginx 生产示例：[deploy/nginx/fastoj.conf.example](../../deploy/nginx/fastoj.conf.example)
 - Queue heartbeat：[backend/services/queue_service.py:44](../../backend/services/queue_service.py#L44)
 - Inline fallback：[backend/services/submission_service.py:225](../../backend/services/submission_service.py#L225)
 - Docker sandbox：[backend/sandbox/executor.py:92](../../backend/sandbox/executor.py#L92)

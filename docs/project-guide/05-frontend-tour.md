@@ -178,12 +178,24 @@ AI 面板组件在 [frontend/src/components/AICopilotPanel.tsx:39](../../fronten
 - `CodeBlock`：题解代码出现时加载，Shiki 使用 `shiki/core`，按实际语言动态加载 grammar 和 `github-dark` theme。
 - `TrainingGraph`、`AlgorithmVisualizer`、`JudgeTimeline`、`AICopilotPanel`、`RunResultPanel`、`SubmissionTrail`、`AuthPage`、`SettingsPage`：按 view 或 tab 渲染时加载。
 
-生产 build 的具体 chunk 大小会随功能变动。当前仍会看到 Vite 大 chunk 警告，主要来自 lazy-loaded Monaco editor API、Shiki 语言包和部分训练图谱资源；判断首屏体验时应结合懒加载边界，而不是只看单个 chunk 的警告。
+懒加载减少首屏下载，却可能把网络等待推迟到第一次打开工作台。FastOJ 因此在题目
+卡片/列表行的 `pointerenter`、键盘 `focus` 和 `pointerdown` 上调用
+`preloadWorkbenchModules`，提前拉取 Monaco、运行结果和 AI 面板。题库数据就绪后还会
+安排一次 browser idle preload；如果 `NetworkInformation` 表示省流模式或 2G
+连接，则跳过 idle preload，保持严格按需加载。预取 Promise 在模块级复用，失败后会
+清空以允许下一次真实渲染重试。
+
+题目详情和题解使用 60 秒 `staleTime`，提交轨迹使用 15 秒，题库列表使用 30 秒；
+这样短时间返回页面时能复用数据，同时提交状态仍能较快更新。仅图谱使用的全量题目
+查询在 `view === "graph"` 时才启用，避免题库首屏重复请求。
+
+生产 build 的具体 chunk 大小会随功能变动。当前仍会看到 Vite 大 chunk 警告，主要来自 lazy-loaded Monaco editor API、Shiki 语言包和部分训练图谱资源；判断首屏体验时应结合懒加载边界、预取时机和压缩后传输体积，而不是只看单个 chunk 的警告。
 
 ## 代码导航
 
 - React App：[frontend/src/main.tsx:5976](../../frontend/src/main.tsx#L5976)
 - lazy component 声明：[frontend/src/main.tsx:146](../../frontend/src/main.tsx#L146)
+- 工作台预取：[frontend/src/main.tsx:180](../../frontend/src/main.tsx#L180)
 - 题库页：[frontend/src/main.tsx:619](../../frontend/src/main.tsx#L619)
 - 工作台：[frontend/src/main.tsx:1558](../../frontend/src/main.tsx#L1558)
 - 提交动作：[frontend/src/main.tsx:1867](../../frontend/src/main.tsx#L1867)

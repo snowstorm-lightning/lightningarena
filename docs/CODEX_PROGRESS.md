@@ -1,5 +1,16 @@
 # Codex Progress
 
+## 2026-07-23 Production First-Load Optimization
+
+- [x] Kept Monaco and other heavy workbench surfaces lazy-loaded, but added an idempotent `preloadWorkbenchModules` path for Monaco, the run-result panel, and AI copilot.
+- [x] Added intent preloading to recommendation/problem buttons through pointer enter, keyboard focus, and pointer down. Added browser-idle preloading after the library has data, while skipping idle downloads on data-saving and 2G connections.
+- [x] Added bounded TanStack Query freshness windows for the library, problem detail, solutions, submission trail, visualizer, and graph data; the graph-only full problem query no longer runs on the library view.
+- [x] Added FastAPI gzip for compressible responses over 1 KiB, one-year immutable caching for hashed `/assets/*`, and revalidation for `/` and `/app`.
+- [x] Added `deploy/nginx/fastoj.conf.example` with HTTPS redirect, gzip, HTTP/2, WebSocket forwarding, immutable asset caching, and non-cached HTML entrypoints.
+- [x] Added frontend intent-preload coverage and backend static cache-policy tests.
+- [x] Updated README, README.zh-CN, deployment documentation, frontend/operations teaching guides, and handoff notes with the loading model, deployment setup, verification commands, and troubleshooting boundaries.
+- [x] Verification passed: `uv run ruff check .`; `uv run pytest` (291 passed, 4 existing FastAPI lifecycle deprecation warnings); `cd frontend && npm run build` (expected Monaco/Shiki large lazy-chunk warnings); `cd frontend && npm test` (14 files / 77 tests); `cd frontend && npm run lint` (2 pre-existing hook warnings, no errors); Nginx example `nginx -t` with temporary ports/certificate. An in-process delivery smoke confirmed HTML `no-cache`, asset one-year immutable caching, gzip, and `Vary: Accept-Encoding`.
+
 ## 2026-06-16 Learning Path Graph And Algorithm Visualizations
 
 - [x] Reworked the React Flow graph from tag-filter cards into a learning-path map with topic levels, prerequisite/advance/combine/contrast edges, mastery metrics, prerequisite and next-step chips, common traps, recommended problem order, practice-filter action, and visualized-exercise shortcut.

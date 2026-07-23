@@ -1,10 +1,20 @@
 # Codex Handoff
 
-Updated: 2026-06-16
+Updated: 2026-07-23
 
 ## Current Goal
 
 Upgrade the current FastAPI + PostgreSQL + Redis + Docker Worker + static frontend FastOJ prototype into an AI-explainable interview training OJ platform. The target includes AI explanation/review/hints, hidden-test isolation, Redis Streams worker flow, WebSocket-first judge status, Docker sandbox hardening, Vite + React + TypeScript frontend, tests, Docker verification, and README updates.
+
+## 2026-07-23 Production First-Load Optimization
+
+- The problem library now preloads the first workbench dependency group—Monaco, run results, and AI copilot—when a user hovers, focuses, or presses a recommendation/problem entry. Once library data is ready, it also schedules an idle preload; `saveData` and 2G connections skip the idle transfer.
+- `preloadWorkbenchModules` shares one module-level Promise, so repeated pointer/focus events do not start duplicate work. A failed preload clears the Promise, allowing the normal lazy render or a later intent event to retry.
+- TanStack Query now reuses library results for 30 seconds, problem/solution/visualizer/graph data for 60 seconds, and submission trails for 15 seconds. The graph's full problem query is disabled until the graph view opens, removing an unrelated first-screen API request.
+- The production API now applies Starlette gzip to compressible responses over 1 KiB. Hashed `/assets/*` responses receive `Cache-Control: public, max-age=31536000, immutable`; `/` and `/app` receive `no-cache`.
+- `deploy/nginx/fastoj.conf.example` documents the production edge: HTTPS redirect, TLS, HTTP/2, gzip, WebSocket upgrade, immutable assets, and revalidated HTML. `docs/DEPLOYMENT.md` includes installation and header-verification commands.
+- Teaching material in `docs/project-guide/05-frontend-tour.md` explains the lazy/preload/cache design, and `06-ops-and-testing.md` shows how to distinguish entry-bundle, Monaco-chunk, and API latency.
+- Verification passed: `uv run ruff check .`; `uv run pytest` (291 passed, 4 existing FastAPI lifecycle deprecation warnings); `cd frontend && npm run build` (expected Monaco/Shiki large lazy-chunk warnings); `cd frontend && npm test` (14 files / 77 tests); `cd frontend && npm run lint` (2 pre-existing hook warnings, no errors); Nginx example `nginx -t` with temporary ports/certificate. An in-process delivery smoke confirmed HTML `no-cache`, immutable asset caching, gzip, and `Vary: Accept-Encoding`.
 
 ## 2026-06-16 Learning Path Graph And Algorithm Visualizations
 

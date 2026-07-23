@@ -142,9 +142,14 @@ function generateTemporaryPassword(): string {
   return `Aa1!${randomPart}`;
 }
 
-const AICopilotPanel = React.lazy(() =>
-  import("./components/AICopilotPanel").then(({ AICopilotPanel }) => ({ default: AICopilotPanel })),
-);
+const loadAICopilotPanel = () =>
+  import("./components/AICopilotPanel").then(({ AICopilotPanel }) => ({ default: AICopilotPanel }));
+const loadCodeEditor = () =>
+  import("./components/CodeEditor").then(({ CodeEditor }) => ({ default: CodeEditor }));
+const loadRunResultPanel = () =>
+  import("./components/RunResultPanel").then(({ RunResultPanel }) => ({ default: RunResultPanel }));
+
+const AICopilotPanel = React.lazy(loadAICopilotPanel);
 const AuthPage = React.lazy(() =>
   import("./components/AuthPages").then(({ AuthPage }) => ({ default: AuthPage })),
 );
@@ -154,15 +159,11 @@ const AlgorithmVisualizer = React.lazy(() =>
 const CodeBlock = React.lazy(() =>
   import("./components/CodeBlock").then(({ CodeBlock }) => ({ default: CodeBlock })),
 );
-const CodeEditor = React.lazy(() =>
-  import("./components/CodeEditor").then(({ CodeEditor }) => ({ default: CodeEditor })),
-);
+const CodeEditor = React.lazy(loadCodeEditor);
 const JudgeTimeline = React.lazy(() =>
   import("./components/JudgeTimeline").then(({ JudgeTimeline }) => ({ default: JudgeTimeline })),
 );
-const RunResultPanel = React.lazy(() =>
-  import("./components/RunResultPanel").then(({ RunResultPanel }) => ({ default: RunResultPanel })),
-);
+const RunResultPanel = React.lazy(loadRunResultPanel);
 const SettingsPage = React.lazy(() =>
   import("./components/AuthPages").then(({ SettingsPage }) => ({ default: SettingsPage })),
 );
@@ -172,6 +173,21 @@ const SubmissionTrail = React.lazy(() =>
 const TrainingGraph = React.lazy(() =>
   import("./components/TrainingGraph").then(({ TrainingGraph }) => ({ default: TrainingGraph })),
 );
+
+let workbenchPreload: Promise<void> | null = null;
+
+export function preloadWorkbenchModules(): Promise<void> {
+  if (!workbenchPreload) {
+    workbenchPreload = Promise.all([
+      loadCodeEditor(),
+      loadRunResultPanel(),
+      loadAICopilotPanel(),
+    ]).then(() => undefined).catch(() => {
+      workbenchPreload = null;
+    });
+  }
+  return workbenchPreload;
+}
 
 type View = "library" | "workbench" | "graph" | "auth" | "settings" | "admin" | "visualizer";
 type DetailTab = "cases" | "hint" | "solution" | "judge" | "trail" | "discussion";
@@ -653,6 +669,7 @@ export function LibraryPage({
   currentUser,
   onFiltersChange,
   onSelect,
+  onPreloadWorkbench,
   onGraph,
 }: {
   selectedId: string | null;
@@ -661,6 +678,7 @@ export function LibraryPage({
   currentUser: CurrentUser | null;
   onFiltersChange: React.Dispatch<React.SetStateAction<LibraryFilterState>>;
   onSelect: (id: string) => void;
+  onPreloadWorkbench: () => void;
   onGraph: () => void;
 }) {
   const text = getUI(locale);
@@ -724,6 +742,7 @@ export function LibraryPage({
         },
       };
     },
+    staleTime: 30_000,
   });
   const problemResult = problemsQuery.data;
   const problems = problemResult?.data ?? [];
@@ -738,6 +757,21 @@ export function LibraryPage({
     : 0;
   const recommendation = problems.find((problem) => problem.ac_rate < 0.45) ?? problems[0];
   const nextDisabled = problemsQuery.isLoading || totalPages <= 0 || page >= totalPages;
+
+  useEffect(() => {
+    if (problemsQuery.isLoading || problems.length === 0) return undefined;
+    const connection = (navigator as Navigator & {
+      connection?: { effectiveType?: string; saveData?: boolean };
+    }).connection;
+    if (connection?.saveData || connection?.effectiveType?.includes("2g")) return undefined;
+
+    if ("requestIdleCallback" in window) {
+      const idleId = window.requestIdleCallback(onPreloadWorkbench, { timeout: 4_000 });
+      return () => window.cancelIdleCallback(idleId);
+    }
+    const timeoutId = globalThis.setTimeout(onPreloadWorkbench, 1_500);
+    return () => globalThis.clearTimeout(timeoutId);
+  }, [onPreloadWorkbench, problems.length, problemsQuery.isLoading]);
 
   function updateFilters(patch: Partial<LibraryFilterState>) {
     onFiltersChange((value) => ({ ...value, ...patch }));
@@ -821,7 +855,15 @@ export function LibraryPage({
           <div className="recommendation">
             <span>{text.recommendation}</span>
             <strong>{localizedProblem(recommendation, locale)?.title ?? localeText(locale, { zh: "暂无题目", en: "No problem" })}</strong>
-            <button disabled={!recommendation} onClick={() => recommendation && onSelect(recommendation.id)}>{text.start}</button>
+            <button
+              disabled={!recommendation}
+              onPointerEnter={onPreloadWorkbench}
+              onFocus={onPreloadWorkbench}
+              onPointerDown={onPreloadWorkbench}
+              onClick={() => recommendation && onSelect(recommendation.id)}
+            >
+              {text.start}
+            </button>
             <button onClick={onGraph}>{text.graph}</button>
           </div>
         </div>
@@ -847,8 +889,8 @@ export function LibraryPage({
           {problemsQuery.isLoading ? <p className="muted">{localeText(locale, { zh: "加载题库中...", en: "Loading problems..." })}</p> : null}
           {problems.map((problem) => (
             layout === "list"
-              ? <ProblemRow key={problem.id} problem={problem} locale={locale} active={problem.id === selectedId} onSelect={() => onSelect(problem.id)} />
-              : <ProblemCard key={problem.id} problem={problem} locale={locale} active={problem.id === selectedId} onSelect={() => onSelect(problem.id)} />
+              ? <ProblemRow key={problem.id} problem={problem} locale={locale} active={problem.id === selectedId} onPreload={onPreloadWorkbench} onSelect={() => onSelect(problem.id)} />
+              : <ProblemCard key={problem.id} problem={problem} locale={locale} active={problem.id === selectedId} onPreload={onPreloadWorkbench} onSelect={() => onSelect(problem.id)} />
           ))}
         </div>
         <div className="pager">
@@ -877,7 +919,7 @@ function ProblemModeBadges({ problem, locale }: { problem: ProblemListItem; loca
   );
 }
 
-function ProblemCard({ problem, locale, active, onSelect }: { problem: ProblemListItem; locale: Locale; active: boolean; onSelect: () => void }) {
+function ProblemCard({ problem, locale, active, onPreload, onSelect }: { problem: ProblemListItem; locale: Locale; active: boolean; onPreload: () => void; onSelect: () => void }) {
   const displayProblem = localizedProblem(problem, locale);
   const text = getUI(locale);
   const titleLayout = measureTrainingText(`${displayProblem.title} ${displayProblem.tags.join(" ")}`, 260, "13px Inter, system-ui, sans-serif", 17);
@@ -885,6 +927,9 @@ function ProblemCard({ problem, locale, active, onSelect }: { problem: ProblemLi
     <button
       className={active ? "problem-card active" : "problem-card"}
       title={localeText(locale, { zh: `打开 ${displayProblem.title}`, en: `Open ${displayProblem.title}` })}
+      onPointerEnter={onPreload}
+      onFocus={onPreload}
+      onPointerDown={onPreload}
       onClick={onSelect}
       style={{ minHeight: Math.max(92, titleLayout.height + 54) }}
     >
@@ -899,13 +944,16 @@ function ProblemCard({ problem, locale, active, onSelect }: { problem: ProblemLi
   );
 }
 
-function ProblemRow({ problem, locale, active, onSelect }: { problem: ProblemListItem; locale: Locale; active: boolean; onSelect: () => void }) {
+function ProblemRow({ problem, locale, active, onPreload, onSelect }: { problem: ProblemListItem; locale: Locale; active: boolean; onPreload: () => void; onSelect: () => void }) {
   const displayProblem = localizedProblem(problem, locale);
   const text = getUI(locale);
   return (
     <button
       className={active ? "problem-row active" : "problem-row"}
       title={`${text.openProblem}: ${displayProblem.title}`}
+      onPointerEnter={onPreload}
+      onFocus={onPreload}
+      onPointerDown={onPreload}
       onClick={onSelect}
     >
       <span className="problem-row-title">
@@ -1608,9 +1656,9 @@ function Workspace({
   const socketRef = useRef<WebSocket | null>(null);
   const codingPanelRef = useRef<HTMLElement | null>(null);
 
-  const problemQuery = useQuery({ queryKey: ["problem", problemId, locale, judgeMode], queryFn: () => api.problem(problemId ?? "", locale, judgeMode), enabled: Boolean(problemId) });
-  const trailQuery = useQuery({ queryKey: ["submissions", problemId, submission?.id], queryFn: () => api.submissions(problemId ?? ""), enabled: Boolean(problemId && authenticated) });
-  const solutionsQuery = useQuery({ queryKey: ["solutions", problemId, language, locale], queryFn: () => api.solutions(problemId ?? "", language, locale), enabled: Boolean(problemId) });
+  const problemQuery = useQuery({ queryKey: ["problem", problemId, locale, judgeMode], queryFn: () => api.problem(problemId ?? "", locale, judgeMode), enabled: Boolean(problemId), staleTime: 60_000 });
+  const trailQuery = useQuery({ queryKey: ["submissions", problemId, submission?.id], queryFn: () => api.submissions(problemId ?? ""), enabled: Boolean(problemId && authenticated), staleTime: 15_000 });
+  const solutionsQuery = useQuery({ queryKey: ["solutions", problemId, language, locale], queryFn: () => api.solutions(problemId ?? "", language, locale), enabled: Boolean(problemId), staleTime: 60_000 });
   const aiProfilesQuery = useQuery({
     queryKey: ["ai-profiles", currentUser?.id],
     queryFn: () => api.aiProfiles(),
@@ -2520,6 +2568,7 @@ function VisualizerPage({
     queryKey: ["problem", "visualizer", problemId, locale],
     queryFn: () => api.problem(problemId ?? "", locale),
     enabled: Boolean(problemId),
+    staleTime: 60_000,
   });
   const problem = problemQuery.data;
   const displayProblem = localizedProblem(problem, locale);
@@ -5984,8 +6033,16 @@ export function App() {
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [libraryFilters, setLibraryFilters] = useState<LibraryFilterState>(() => defaultLibraryFilters());
   const [workbenchInitialTab, setWorkbenchInitialTab] = useState<DetailTab>("cases");
-  const problemsQuery = useQuery({ queryKey: ["problems", "graph"], queryFn: () => api.problems({}) });
+  const problemsQuery = useQuery({
+    queryKey: ["problems", "graph"],
+    queryFn: () => api.problems({}),
+    enabled: view === "graph",
+    staleTime: 60_000,
+  });
   const problems = useMemo(() => problemsQuery.data ?? [], [problemsQuery.data]);
+  const preloadWorkbench = useCallback(() => {
+    void preloadWorkbenchModules();
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = htmlLangForLocale(locale);
@@ -6091,6 +6148,7 @@ export function App() {
           currentUser={currentUser}
           onFiltersChange={setLibraryFilters}
           onSelect={openProblem}
+          onPreloadWorkbench={preloadWorkbench}
           onGraph={() => setView("graph")}
         />
       ) : null}

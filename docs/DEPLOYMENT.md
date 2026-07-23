@@ -160,6 +160,35 @@ docker compose exec api uv run python -m backend.scripts.create_admin --username
 - 在服务器上用 Nginx 或 Caddy 做 HTTPS 反向代理。
 - 服务器防火墙或安全组只开放 `80`、`443` 和 SSH 端口。
 
+API 镜像内置生产前端，并在应用层完成两项基础优化：
+
+- 大于 1 KiB 的可压缩响应使用 gzip。
+- Vite 带内容 hash 的 `/assets/*` 使用
+  `Cache-Control: public, max-age=31536000, immutable`；`/` 和 `/app`
+  使用 `Cache-Control: no-cache`，确保新版本 HTML 不会继续引用旧 chunk。
+
+仓库提供了 Nginx HTTPS 示例
+[`deploy/nginx/fastoj.conf.example`](../deploy/nginx/fastoj.conf.example)，其中也包含
+gzip、静态资源缓存、WebSocket upgrade 和 HTTP 到 HTTPS 跳转。替换域名与证书路径
+后可执行：
+
+```bash
+sudo cp deploy/nginx/fastoj.conf.example /etc/nginx/conf.d/fastoj.conf
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+不要给 HTML 设置一年缓存；Vite 的 JS/CSS 文件名带 hash，可以长期 immutable，
+但入口 HTML 必须在每次访问时重新验证。部署后可检查：
+
+```bash
+curl -I --compressed https://fastoj.example.com/
+curl -I --compressed https://fastoj.example.com/assets/实际的-index-hash.js
+```
+
+第一条应看到 `Cache-Control: no-cache`，第二条应看到一年 immutable 缓存；
+压缩资源请求应带 `Content-Encoding: gzip`，响应还应有 `Vary: Accept-Encoding`。
+
 Caddy 示例：
 
 ```text
