@@ -14,7 +14,6 @@
       "Bash(docker-compose ps:*)",
       "Bash(docker-compose up:*)",
       "Bash(psql:*)",
-      "Bash(PGPASSWORD=fastoj_secret psql:*)",
       "Bash(docker port:*)",
       "Bash(netstat:*)",
       "Bash(docker exec:*)",
@@ -70,10 +69,7 @@
       "Bash(gh api:*)",
       "Read(//c/Users/$USER/.docker/**)",
       "Read(//c/Users/LIGHTN~1/.docker/**)",
-      "Bash(python:*)",
-      "Bash(MSYS_NO_PATHCONV=1 docker exec fastoj-api-1 ls /app/)",
-      "Bash(MSYS_NO_PATHCONV=1 docker exec fastoj-postgres psql -U fastoj -d fastoj -c \"SELECT input, output FROM testcases WHERE problem_id = '9efb2f3c-f426-452b-87e1-8c7e8dd19d39';\")",
-      "Bash(MSYS_NO_PATHCONV=1 docker exec fastoj-postgres psql -U fastoj -d fastoj -c \"SELECT tc.input, tc.output, tc.is_hidden FROM testcases tc WHERE tc.problem_id = '9efb2f3c-f426-452b-87e1-8c7e8dd19d39' ORDER BY tc.is_hidden, tc.id;\")"
+      "Bash(python:*)"
     ]
   }
 }

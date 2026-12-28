@@ -21,13 +21,15 @@ permissions:
 
 env:
   REGISTRY: ${{ vars.CONTAINER_REGISTRY || 'ccr.ccs.tencentyun.com' }}
-  JUDGE_IMAGE_TAG: ${{ vars.FASTOJ_JUDGE_IMAGE_TAG || 'py311-node24-torch271' }}
+  JUDGE_IMAGE_TAG: ${{ vars.ARENA_JUDGE_IMAGE_TAG || 'py311-node24-torch271' }}
   DEPLOY_USER: ubuntu
   DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
-  DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/projects/fastoj' }}
+  DEPLOY_PATH: ${{ vars.ARENA_DEPLOY_PATH || '/opt/projects/lightningarena' }}
 
 jobs:
   quality:
+    # New registries, volumes and the server .env must be verified before automatic rollout.
+    if: github.event_name == 'workflow_dispatch' || vars.ARENA_AUTO_DEPLOY == 'true'
     name: Quality gate
     runs-on: ubuntu-latest
 
@@ -111,7 +113,7 @@ jobs:
           GITHUB_EVENT_BEFORE: ${{ github.event.before }}
           REQUESTED_BUILD_JUDGE: ${{ inputs.build_judge || 'false' }}
         run: |
-          image="${REGISTRY}/${{ steps.image.outputs.namespace }}/fastoj-judge:${JUDGE_IMAGE_TAG}"
+          image="${REGISTRY}/${{ steps.image.outputs.namespace }}/lightningarena-judge:${JUDGE_IMAGE_TAG}"
           build_judge="false"
 
           if [ "${REQUESTED_BUILD_JUDGE}" = "true" ]; then
@@ -140,8 +142,8 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ steps.image.outputs.namespace }}/fastoj-api:${{ github.sha }}
-            ${{ env.REGISTRY }}/${{ steps.image.outputs.namespace }}/fastoj-api:latest
+            ${{ env.REGISTRY }}/${{ steps.image.outputs.namespace }}/lightningarena-api:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ steps.image.outputs.namespace }}/lightningarena-api:latest
 
       - name: Build and push worker image
         uses: docker/build-push-action@v6
@@ -151,8 +153,8 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ steps.image.outputs.namespace }}/fastoj-worker:${{ github.sha }}
-            ${{ env.REGISTRY }}/${{ steps.image.outputs.namespace }}/fastoj-worker:latest
+            ${{ env.REGISTRY }}/${{ steps.image.outputs.namespace }}/lightningarena-worker:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ steps.image.outputs.namespace }}/lightningarena-worker:latest
 
       - name: Build and push judge image
         if: steps.judge.outputs.build == 'true'
@@ -163,7 +165,7 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ steps.image.outputs.namespace }}/fastoj-judge:${{ env.JUDGE_IMAGE_TAG }}
+            ${{ env.REGISTRY }}/${{ steps.image.outputs.namespace }}/lightningarena-judge:${{ env.JUDGE_IMAGE_TAG }}
 
   deploy:
     name: Deploy to server
@@ -183,17 +185,17 @@ jobs:
           test -n "${DEPLOY_HOST}"
           test -n "${DEPLOY_SSH_PRIVATE_KEY}"
           install -m 700 -d ~/.ssh
-          printf '%s\n' "${DEPLOY_SSH_PRIVATE_KEY}" > ~/.ssh/fastoj_deploy
-          chmod 600 ~/.ssh/fastoj_deploy
+          printf '%s\n' "${DEPLOY_SSH_PRIVATE_KEY}" > ~/.ssh/lightningarena_deploy
+          chmod 600 ~/.ssh/lightningarena_deploy
           ssh-keyscan -p "${DEPLOY_PORT}" "${DEPLOY_HOST}" >> ~/.ssh/known_hosts
 
       - name: Upload production compose file
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
         run: |
-          ssh -i ~/.ssh/fastoj_deploy -p "${DEPLOY_PORT}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
+          ssh -i ~/.ssh/lightningarena_deploy -p "${DEPLOY_PORT}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
             "sudo mkdir -p '${DEPLOY_PATH}' && sudo chown '${DEPLOY_USER}:${DEPLOY_USER}' '${DEPLOY_PATH}'"
-          scp -i ~/.ssh/fastoj_deploy -P "${DEPLOY_PORT}" docker-compose.prod.yml \
+          scp -i ~/.ssh/lightningarena_deploy -P "${DEPLOY_PORT}" docker-compose.prod.yml \
             "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/docker-compose.yml"
 
       - name: Log in to container registry on server
@@ -204,7 +206,7 @@ jobs:
         run: |
           test -n "${REGISTRY_USERNAME}"
           test -n "${REGISTRY_PASSWORD}"
-          printf '%s' "${REGISTRY_PASSWORD}" | ssh -i ~/.ssh/fastoj_deploy -p "${DEPLOY_PORT}" \
+          printf '%s' "${REGISTRY_PASSWORD}" | ssh -i ~/.ssh/lightningarena_deploy -p "${DEPLOY_PORT}" \
             "${DEPLOY_USER}@${DEPLOY_HOST}" "docker login '${REGISTRY}' -u '${REGISTRY_USERNAME}' --password-stdin"
 
       - name: Pull images and restart services
@@ -214,15 +216,15 @@ jobs:
           IMAGE_TAG: ${{ github.sha }}
           JUDGE_BUILT: ${{ needs.build.outputs.judge_built }}
         run: |
-          ssh -i ~/.ssh/fastoj_deploy -p "${DEPLOY_PORT}" "${DEPLOY_USER}@${DEPLOY_HOST}" "
+          ssh -i ~/.ssh/lightningarena_deploy -p "${DEPLOY_PORT}" "${DEPLOY_USER}@${DEPLOY_HOST}" "
             set -e
             cd '${DEPLOY_PATH}'
             test -f .env || { echo 'Missing ${DEPLOY_PATH}/.env on server' >&2; exit 1; }
-            export FASTOJ_IMAGE_REGISTRY='${REGISTRY}'
-            export FASTOJ_IMAGE_OWNER='${IMAGE_NAMESPACE}'
-            export FASTOJ_IMAGE_TAG='${IMAGE_TAG}'
-            export FASTOJ_JUDGE_IMAGE_TAG='${JUDGE_IMAGE_TAG}'
-            judge_image=\"${REGISTRY}/${IMAGE_NAMESPACE}/fastoj-judge:${JUDGE_IMAGE_TAG}\"
+            export ARENA_IMAGE_REGISTRY='${REGISTRY}'
+            export ARENA_IMAGE_OWNER='${IMAGE_NAMESPACE}'
+            export ARENA_IMAGE_TAG='${IMAGE_TAG}'
+            export ARENA_JUDGE_IMAGE_TAG='${JUDGE_IMAGE_TAG}'
+            judge_image=\"${REGISTRY}/${IMAGE_NAMESPACE}/lightningarena-judge:${JUDGE_IMAGE_TAG}\"
             docker compose -f docker-compose.yml pull api worker agent-worker
             if [ '${JUDGE_BUILT}' = 'true' ] || ! docker image inspect \"\${judge_image}\" >/dev/null 2>&1; then
               docker compose -f docker-compose.yml pull judge-runtime

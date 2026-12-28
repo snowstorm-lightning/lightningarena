@@ -1,5 +1,5 @@
 # Install this file under /etc/nginx/conf.d/ after replacing the server name
-# and TLS certificate paths. It assumes FastOJ listens on 127.0.0.1:8010.
+# and TLS certificate paths. It assumes LightningArena listens on 127.0.0.1:8010.
 
 map $http_upgrade $connection_upgrade {
     default upgrade;
@@ -8,16 +8,16 @@ map $http_upgrade $connection_upgrade {
 
 server {
     listen 80;
-    server_name fastoj.example.com;
+    server_name arena.snowstormlightning.top;
     return 301 https://$host$request_uri;
 }
 
 server {
     listen 443 ssl http2;
-    server_name fastoj.example.com;
+    server_name arena.snowstormlightning.top;
 
-    ssl_certificate /etc/letsencrypt/live/fastoj.example.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/fastoj.example.com/privkey.pem;
+    ssl_certificate /etc/letsencrypt/live/arena.snowstormlightning.top/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/arena.snowstormlightning.top/privkey.pem;
 
     gzip on;
     gzip_comp_level 5;
