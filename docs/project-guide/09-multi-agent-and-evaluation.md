@@ -1,6 +1,6 @@
 # 09. 多智能体编排与自评估
 
-这一章解释 FastOJ 如何把原来的“一个模型生成草稿，再由规则校验”升级成可追踪的
+这一章解释 LightningArena 如何把原来的“一个模型生成草稿，再由规则校验”升级成可追踪的
 多智能体质量工作流，以及为什么这里选择显式状态机，而不是让多个 Agent 自由聊天。
 
 建议先阅读 [08-admin-agent-and-visualization.md](08-admin-agent-and-visualization.md)，
@@ -72,9 +72,9 @@ repairer     persist draft
 2. 相同错误可能被多个同源模型重复认可。
 3. 很难从 trace 中确认是谁修改了哪个合同。
 
-FastOJ 使用有界工作流：角色输入输出有固定 JSON 结构，每次完整修复都重新经过硬校验。
-Schema/沙箱修复受 `AI_AUTHORING_REPAIR_ATTEMPTS` 限制，已通过硬校验后的质量修复另受
-`AI_AGENT_QUALITY_REPAIR_ATTEMPTS` 限制。这样可以估算费用、恢复失败步骤，也能对每个
+LightningArena 使用有界工作流：角色输入输出有固定 JSON 结构，每次完整修复都重新经过硬校验。
+Schema/沙箱修复受 `ARENA_AI_AUTHORING_REPAIR_ATTEMPTS` 限制，已通过硬校验后的质量修复另受
+`ARENA_AI_AGENT_QUALITY_REPAIR_ATTEMPTS` 限制。这样可以估算费用、恢复失败步骤，也能对每个
 角色单独统计效果。
 
 ## 两类证据
@@ -100,7 +100,7 @@ mutation_score = killed mutants / generated mutants
 ```
 
 只有存在安全变异候选时才启用该门禁。默认阈值是 0.60，可通过
-`AI_AGENT_MUTATION_SCORE_THRESHOLD` 调整。测试报告只保存 mutant id 和是否被
+`ARENA_AI_AGENT_MUTATION_SCORE_THRESHOLD` 调整。测试报告只保存 mutant id 和是否被
 杀死，不保存隐藏用例值。
 
 ### 模型评审证据
@@ -131,7 +131,7 @@ Quality Evaluator 读取清洗后的候选摘要、确定性报告和两个 crit
 
 1. 确定性校验通过；
 2. Evaluator 决策是 `pass`；
-3. 总分达到 `AI_AGENT_QUALITY_THRESHOLD`，默认 82；
+3. 总分达到 `ARENA_AI_AGENT_QUALITY_THRESHOLD`，默认 82；
 4. 不存在 `major` 或 `blocking` issue。
 
 `major` 和 `blocking` 都是硬否决项，即使上游返回了不一致的 `pass` 决策，
@@ -155,7 +155,7 @@ Repair Agent 必须返回完整替换 JSON，而不是一段“已修复”的�
 
 确定性校验失败时不会额外调用两个 critic，先由安全的验证摘要驱动修复；候选通过硬校验
 后才进入并行 critic 和独立评估。质量层修复次数由
-`AI_AGENT_QUALITY_REPAIR_ATTEMPTS` 单独限制（默认 2、最大 4），避免把底层 schema/
+`ARENA_AI_AGENT_QUALITY_REPAIR_ATTEMPTS` 单独限制（默认 2、最大 4），避免把底层 schema/
 沙箱重试上限放大成大量昂贵的评审调用。
 
 管理员手工编辑或点击“重新验证”后，系统还会重新执行确定性校验、变异测试和
@@ -164,7 +164,7 @@ Repair Agent 必须返回完整替换 JSON，而不是一段“已修复”的�
 
 ## 持久化队列与恢复
 
-Compose 环境默认设置 `AI_AGENT_ASYNC=true`。API 先保存 `AgentRun`，再把
+Compose 使用异步出题时需设置 `ARENA_AI_AGENT_ASYNC=true`。API 先保存 `AgentRun`，再把
 `run_id/user_id` 写入 `agent:tasks` Redis Stream。独立
 [`backend/worker/agent_worker.py`](../../backend/worker/agent_worker.py) 消费任务。
 
@@ -232,12 +232,12 @@ POST /api/v1/admin/agent/runs/{run_id}/evaluations
 
 版本化门禁数据集位于：
 
-[`docs/evals/multi-agent-quality-v1.json`](../evals/multi-agent-quality-v1.json)
+[`lightningarena/multi-agent-quality-v1.json`](../../lightningarena/multi-agent-quality-v1.json)
 
 运行：
 
 ```bash
-uv run python -m backend.scripts.run_agent_quality_benchmark
+uv run arena benchmark
 ```
 
 它覆盖确定性失败不可被覆盖、安全 blocker、重大问题硬否决、低于阈值和 Evaluator
@@ -246,7 +246,7 @@ uv run python -m backend.scripts.run_agent_quality_benchmark
 从真实 PostgreSQL 历史生成聚合报告：
 
 ```bash
-uv run python -m backend.scripts.agent_evaluation_report --limit 500
+docker compose exec api uv run arena report --limit 500
 ```
 
 重点观察自动分数与人工判断的一致率。如果一致率持续下降，应先校准 rubric 和阈值，
@@ -255,22 +255,22 @@ uv run python -m backend.scripts.agent_evaluation_report --limit 500
 ## 配置
 
 ```bash
-AI_MULTI_AGENT_ENABLED=true
-AI_AGENT_EVALUATOR_PROFILE=
-AI_AGENT_QUALITY_THRESHOLD=82
-AI_AGENT_QUALITY_REPAIR_ATTEMPTS=2
-AI_AGENT_MUTATION_TESTING_ENABLED=true
-AI_AGENT_MUTATION_SCORE_THRESHOLD=0.60
-AI_LEARNER_RESPONSE_EVALUATION_ENABLED=true
-AI_AGENT_ASYNC=true
-AI_AGENT_TASK_MAX_RETRIES=3
-AI_AGENT_PENDING_IDLE_MS=30000
-AI_AGENT_WORKER_HEARTBEAT_TTL_SECONDS=15
+ARENA_AI_MULTI_AGENT_ENABLED=true
+ARENA_AI_AGENT_EVALUATOR_PROFILE=
+ARENA_AI_AGENT_QUALITY_THRESHOLD=82
+ARENA_AI_AGENT_QUALITY_REPAIR_ATTEMPTS=2
+ARENA_AI_AGENT_MUTATION_TESTING_ENABLED=true
+ARENA_AI_AGENT_MUTATION_SCORE_THRESHOLD=0.60
+ARENA_AI_LEARNER_RESPONSE_EVALUATION_ENABLED=true
+ARENA_AI_AGENT_ASYNC=true
+ARENA_AI_AGENT_TASK_MAX_RETRIES=3
+ARENA_AI_AGENT_PENDING_IDLE_MS=30000
+ARENA_AI_AGENT_WORKER_HEARTBEAT_TTL_SECONDS=15
 ```
 
-关闭 `AI_MULTI_AGENT_ENABLED` 会回到兼容的单作者 + 确定性验证路径。关闭变异测试只影响
-测试强度门禁，不影响官方解法的沙箱执行。`AI_AGENT_ASYNC=false` 适合 host-direct
-调试；Compose/生产应保持 true。`AI_AGENT_EVALUATOR_PROFILE` 可指定一个与作者不同
+关闭 `ARENA_AI_MULTI_AGENT_ENABLED` 会回到兼容的单作者 + 确定性验证路径。关闭变异测试只影响
+测试强度门禁，不影响官方解法的沙箱执行。`ARENA_AI_AGENT_ASYNC=false` 适合 host-direct
+调试；Compose/生产应保持 true。`ARENA_AI_AGENT_EVALUATOR_PROFILE` 可指定一个与作者不同
 的已配置 profile，减少同模型自我认可；留空时复用当前出题 profile。
 Stream、consumer group、死信流和 heartbeat key 也可以通过 `.env` 调整；API 与
 `agent-worker` 必须使用相同取值。

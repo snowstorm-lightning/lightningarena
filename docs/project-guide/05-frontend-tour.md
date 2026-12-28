@@ -1,6 +1,6 @@
 # 05. 前端导览
 
-FastOJ 前端是 React + TypeScript + Vite。它不是多页面路由应用，而是在一个 App 里维护当前 view，并根据 view 渲染题库、工作台、图谱、认证、设置和管理后台。
+LightningArena 前端是 React + TypeScript + Vite。它不是多页面路由应用，而是在一个 App 里维护当前 view，并根据 view 渲染题库、工作台、图谱、认证、设置和管理后台。
 
 ## 阅读导航
 
@@ -105,7 +105,7 @@ API client 统一在 [frontend/src/lib/api.ts:524](../../frontend/src/lib/api.ts
 - AI explain/review/hint/chat 状态。
 - 当前题目和提交轨迹 query。
 
-工作台顶部题目头部可以折叠。展开时展示练习台、题名、难度、标签、限制和最近结果；折叠后保留返回、题名、状态和展开按钮，把更多垂直空间留给代码区和运行结果。这个偏好写入 `fastoj.workbenchHeaderCollapsed`，和左右面板宽度、打开状态一样属于本地工作台布局偏好。
+工作台顶部题目头部可以折叠。展开时展示练习台、题名、难度、标签、限制和最近结果；折叠后保留返回、题名、状态和展开按钮，把更多垂直空间留给代码区和运行结果。这个偏好写入 `lightningarena.workbenchHeaderCollapsed`，和左右面板宽度、打开状态一样属于本地工作台布局偏好。
 
 左侧详情 dock 是学习材料区，不只是样例列表。它包含公开用例、官方提示、题解、判题时间线、提交轨迹和讨论。这里的“官方提示”是题目固定内容，接近 LeetCode 的 hint；它不依赖当前代码，也不调用 AI。
 
@@ -167,7 +167,7 @@ AI 面板组件在 [frontend/src/components/AICopilotPanel.tsx:39](../../fronten
 
 前端只是改善用户体验，真正的 Function mode 判题仍由后端包装和 Docker 沙箱执行。
 
-工作台工具栏还提供代码补全开关。它写入 `fastoj.completionEnabled`，并即时更新 Monaco quick suggestions、trigger-character suggestions、parameter hints 和 word-based suggestions；代码模板重置也使用同一套图标风格。
+工作台工具栏还提供代码补全开关。它写入 `lightningarena.completionEnabled`，并即时更新 Monaco quick suggestions、trigger-character suggestions、parameter hints 和 word-based suggestions；代码模板重置也使用同一套图标风格。
 
 ## AdminPage
 
@@ -189,11 +189,11 @@ AI 面板组件在 [frontend/src/components/AICopilotPanel.tsx:39](../../fronten
 
 前端仍然是单入口状态驱动的 SPA，但重组件不会全部同步进入首屏 bundle。lazy component 声明在 [frontend/src/main.tsx:146](../../frontend/src/main.tsx#L146) 附近：
 
-- `CodeEditor`：进入工作台编辑区时加载，Monaco 使用 ESM editor API、显式 `editor.worker` 和 FastOJ 支持语言贡献。
+- `CodeEditor`：进入工作台编辑区时加载，Monaco 使用 ESM editor API、显式 `editor.worker` 和 LightningArena 支持语言贡献。
 - `CodeBlock`：题解代码出现时加载，Shiki 使用 `shiki/core`，按实际语言动态加载 grammar 和 `github-dark` theme。
 - `TrainingGraph`、`AlgorithmVisualizer`、`JudgeTimeline`、`AICopilotPanel`、`RunResultPanel`、`SubmissionTrail`、`AuthPage`、`SettingsPage`：按 view 或 tab 渲染时加载。
 
-懒加载减少首屏下载，却可能把网络等待推迟到第一次打开工作台。FastOJ 因此在题目
+懒加载减少首屏下载，却可能把网络等待推迟到第一次打开工作台。LightningArena 因此在题目
 卡片/列表行的 `pointerenter`、键盘 `focus` 和 `pointerdown` 上调用
 `preloadWorkbenchModules`，提前拉取 Monaco、运行结果和 AI 面板。题库数据就绪后还会
 安排一次 browser idle preload；如果 `NetworkInformation` 表示省流模式或 2G

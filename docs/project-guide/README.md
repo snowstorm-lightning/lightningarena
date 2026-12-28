@@ -1,6 +1,9 @@
-# FastOJ 新人学习指南
+# LightningArena 新人学习指南
 
-欢迎来到 FastOJ。这组文档不是按代码目录写成的百科全书，而是一条可以实际走完的学习路线：先把产品跑起来并完成一次提交，再建立系统地图，然后追核心链路、做第一次小改动，最后进入 AI、多智能体和生产运维等专题。
+LightningArena 面向自主编程智能体的训练与评测。本指南讲解当前可运行的算法练习、
+沙箱评测、AI 辅助和出题流程。仓库级任务以及与 LightningMind、LightningLab 的协作仍在规划中。
+
+欢迎来到 LightningArena。这组文档不是按代码目录写成的百科全书，而是一条可以实际走完的学习路线：先把产品跑起来并完成一次提交，再建立系统地图，然后追核心链路、做第一次小改动，最后进入 AI、多智能体和生产运维等专题。
 
 如果你刚加入项目，请从 [00-first-day.md](00-first-day.md) 开始。不要先逐页通读所有源码，也不需要在第一天理解 Redis 恢复、多智能体评估或所有前端状态。
 
@@ -8,7 +11,7 @@
 
 静态图负责让文档在 GitHub、纯文本阅读和打印时仍然完整；仓库内还提供
 [交互式系统导览](interactive/index.html)，逐个点击节点查看输入、状态变化、设计原因和源码入口。
-它是独立开发者文档，不进入 FastOJ 顶部导航、生产前端 bundle 或 API 路由。
+它是独立开发者文档，不进入 LightningArena 顶部导航、生产前端 bundle 或 API 路由。
 
 最简单的方式是直接用浏览器打开 `docs/project-guide/interactive/index.html`。完整启动说明见
 [交互式导览 README](interactive/README.md)。如果浏览器对 `file://` 源码展示有限制，可以
@@ -30,7 +33,7 @@ Submit、Run、Worker 离线和判题超时场景。源码卡片优先显示仓�
 
 完成基础路线后，你应该能：
 
-- 在本地启动 FastOJ，并完成“打开题库 → Run → Submit”的最小闭环。
+- 在本地启动 LightningArena，并完成“打开题库 → Run → Submit”的最小闭环。
 - 说清 React、FastAPI、PostgreSQL、Redis、Judge Worker 和 Docker 各自负责什么。
 - 从一个前端按钮追到 API、数据库、队列、沙箱和最终页面状态。
 - 知道 Function mode、ACM mode、公开用例和隐藏用例的边界。
@@ -56,7 +59,7 @@ AI 出题、多智能体评估和生产部署属于进阶目标，不是新人�
 
 读 [00-first-day.md](00-first-day.md)，完成下面三个动作：
 
-1. 启动或访问 FastOJ。
+1. 启动或访问 LightningArena。
 2. 打开一道题，分别执行一次 Run 和 Submit。
 3. 用浏览器或 `curl` 确认 health API 可用。
 
@@ -181,7 +184,7 @@ rg -n "class SubmissionService|def push_task|def execute" backend
 
 ## 术语速查
 
-| 术语 | 在 FastOJ 中的含义 |
+| 术语 | 在 LightningArena 中的含义 |
 | --- | --- |
 | OJ | Online Judge，在线评测系统。 |
 | Run | 只运行公开样例或用户自定义公开输入。 |

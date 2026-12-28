@@ -1,5 +1,15 @@
 # Codex Progress
 
+## 2026-12-28 LightningArena rename
+
+- [x] Aligned Python packaging, CLI, API metadata, prompts, frontend, lockfiles, sandbox labels, test harnesses, Compose, reverse proxy and CI/CD with the new names.
+- [x] Preserved the existing backend imports, database schema and Redis queue identifiers. Added regression checks for configuration precedence, fail-closed judging and same-origin storage migration.
+- [x] Recorded existing-volume reuse, backup, restore, verification and rollback in [MIGRATION.md](MIGRATION.md). Automatic production publishing requires explicit opt-in.
+- [x] Verified the lockfile, wheel and CLI, 6 benchmark cases, Ruff, 323 Python tests, the frontend build, 81 frontend tests, ESLint and Compose rendering for fresh and external volumes. Browser checks used the built frontend with public seed data and simulated API responses.
+- [ ] Verify the actual Docker volumes and live sandbox when the Docker engine is available. Server rollout and DNS changes remain separate operations.
+
+Older entries use the current names for readability. Original records remain in Git history.
+
 ## 2026-07-23 Interactive System Guide And Diagram Clarity
 
 - [x] Added the repository-local `docs/project-guide/interactive/index.html` teaching surface with four topics: system map, ten-step judge walkthrough, corrected data relationships, and the current multi-agent quality workflow.
@@ -40,7 +50,7 @@
 - [x] Added intent preloading to recommendation/problem buttons through pointer enter, keyboard focus, and pointer down. Added browser-idle preloading after the library has data, while skipping idle downloads on data-saving and 2G connections.
 - [x] Added bounded TanStack Query freshness windows for the library, problem detail, solutions, submission trail, visualizer, and graph data; the graph-only full problem query no longer runs on the library view.
 - [x] Added FastAPI gzip for compressible responses over 1 KiB, one-year immutable caching for hashed `/assets/*`, and revalidation for `/` and `/app`.
-- [x] Added `deploy/nginx/fastoj.conf.example` with HTTPS redirect, gzip, HTTP/2, WebSocket forwarding, immutable asset caching, and non-cached HTML entrypoints.
+- [x] Added `deploy/nginx/lightningarena.conf.example` with HTTPS redirect, gzip, HTTP/2, WebSocket forwarding, immutable asset caching, and non-cached HTML entrypoints.
 - [x] Added frontend intent-preload coverage and backend static cache-policy tests.
 - [x] Updated README, README.zh-CN, deployment documentation, frontend/operations teaching guides, and handoff notes with the loading model, deployment setup, verification commands, and troubleshooting boundaries.
 - [x] Verification passed: `uv run ruff check .`; `uv run pytest` (291 passed, 4 existing FastAPI lifecycle deprecation warnings); `cd frontend && npm run build` (expected Monaco/Shiki large lazy-chunk warnings); `cd frontend && npm test` (14 files / 77 tests); `cd frontend && npm run lint` (2 pre-existing hook warnings, no errors); Nginx example `nginx -t` with temporary ports/certificate. An in-process delivery smoke confirmed HTML `no-cache`, asset one-year immutable caching, gzip, and `Vary: Accept-Encoding`.
@@ -86,7 +96,7 @@
 ## 2026-06-11 Library Default, Auth Refresh, And Dev Proxy
 
 - [x] Changed the problem library default layout to list view and added a one-time localStorage default-version marker so browsers that had only inherited the old card default migrate to list.
-- [x] Added frontend refresh-token persistence with `fastoj.refresh` while keeping the existing `fastoj.jwt` access-token key; authenticated API requests now refresh once and retry after a 401.
+- [x] Added frontend refresh-token persistence with `lightningarena.refresh` while keeping the existing `lightningarena.jwt` access-token key; authenticated API requests now refresh once and retry after a 401.
 - [x] Extended default login duration to a 12-hour access token and a 30-day refresh token, and changed auth responses to derive `expires_in` from `ACCESS_TOKEN_EXPIRE_MINUTES`.
 - [x] Kept expired-session cleanup consistent across workbench submissions, discussions, account bootstrap, logout, and auth-required transitions by clearing both stored tokens.
 - [x] Added tracked Vite proxy config for `/api` and `/ws`, and patched the local ignored Vite JS config so the current dev server can load problems through `http://localhost:5175/`.
@@ -103,7 +113,7 @@
 
 ## 2026-06-09 README Refresh
 
-- [x] Reworked README and README.zh-CN opening sections to present FastOJ as a full-stack AI-assisted OJ with real judge, AI safety, admin operations, and deployable architecture.
+- [x] Reworked README and README.zh-CN opening sections to present LightningArena as a full-stack AI-assisted OJ with real judge, AI safety, admin operations, and deployable architecture.
 - [x] Added a prominent technology-stack table covering backend, queue/data, judge runtime, frontend, rich UI, AI providers, tooling, CI/CD, and container registry usage.
 - [x] Expanded the architecture section with concrete run/submit, realtime feedback, function-mode, AI-safety, and admin-authoring flows.
 - [x] Refreshed the project layout summary with `backend/scripts`, richer docs coverage, and `specs`.
@@ -120,7 +130,7 @@
 
 - [x] Switched the deploy workflow from GHCR to the configured registry defaults, using generic `REGISTRY_USERNAME`/`REGISTRY_PASSWORD`, optional `CONTAINER_REGISTRY`, and optional `REGISTRY_NAMESPACE`.
 - [x] Generalized deploy secrets and variables to `DEPLOY_*` and `REGISTRY_*` names.
-- [x] Kept API and worker images on per-commit tags while splitting judge runtime onto stable `FASTOJ_JUDGE_IMAGE_TAG=py311-node24-torch271`.
+- [x] Kept API and worker images on per-commit tags while splitting judge runtime onto stable `ARENA_JUDGE_IMAGE_TAG=py311-node24-torch271`.
 - [x] Changed judge image publishing so the stable judge runtime is built only when the registry tag is missing, `Dockerfile.judge` changes, or the manual `build_judge` workflow input is selected.
 - [x] Changed server deployment to pull only `api` and `worker` during normal deploys; `judge-runtime` is pulled and restarted only when the workflow built judge or the server lacks the stable image.
 - [x] Updated production Compose, `.env.prod.example`, deployment docs, and README deployment summaries for the registry-backed deploy flow.
@@ -146,7 +156,7 @@
 - [x] Added an admin-only `deepseek-pro` AI profile using the OpenAI-compatible model id `deepseek-v4-pro`.
 - [x] Kept regular user AI controls on the existing `default`/Flash path: `deepseek-pro` is hidden from normal `/ai/profiles` responses and rejected server-side for non-admin AI actions.
 - [x] Changed the admin Problem Agent default model selection to prefer `deepseek-pro` when available, while still allowing admins to choose Auto, DeepSeek Flash, or Qwen from the page.
-- [x] Added Pro-specific configuration knobs: `AI_DEEPSEEK_PRO_*`, `AI_DEEPSEEK_PRO_MAX_OUTPUT_TOKENS`, `AI_DEEPSEEK_PRO_TIMEOUT_SECONDS`, and `AI_AUTHORING_REPAIR_ATTEMPTS`.
+- [x] Added Pro-specific configuration knobs: `ARENA_AI_DEEPSEEK_PRO_*`, `ARENA_AI_DEEPSEEK_PRO_MAX_OUTPUT_TOKENS`, `ARENA_AI_DEEPSEEK_PRO_TIMEOUT_SECONDS`, and `ARENA_AI_AUTHORING_REPAIR_ATTEMPTS`.
 - [x] Increased authoring repair budget from 2 to configurable 4 repair attempts by default, with a hard cap of 8 to avoid unbounded model calls.
 - [x] Historical failure analysis: recent import failures were model/schema failures (`AI provider returned JSON without a problem draft object`) after short or empty model returns, not sandbox/testcase failures. The current raw import size is far below 1M context, so Pro model quality and higher output budget are more relevant than context alone.
 - [x] Verification passed: `uv run ruff check .`; `uv run pytest` (200 passed, existing FastAPI `regex` warnings); `cd frontend && npm test` (10 files / 38 tests); `cd frontend && npm run build` (existing large chunk warnings); `docker compose up --build -d api`; health check at `http://127.0.0.1:8010/api/v1/health`.
@@ -228,7 +238,7 @@
 ## 2026-06-02 Frontend Chunk Optimization
 
 - [x] Converted heavyweight frontend modules to `React.lazy` with localized `Suspense` fallbacks: Monaco editor, run result panel, AI copilot panel, judge timeline, submission trail, solution code block, training graph, auth page, and settings page.
-- [x] Changed Monaco from the package root import to the ESM editor API with explicit editor worker wiring and only FastOJ language contributions (`python`, `c/cpp`, `java`, `javascript`, `typescript`, `go`).
+- [x] Changed Monaco from the package root import to the ESM editor API with explicit editor worker wiring and only LightningArena language contributions (`python`, `c/cpp`, `java`, `javascript`, `typescript`, `go`).
 - [x] Changed Shiki code highlighting from the full default bundle to `shiki/core` with cached per-language highlighters and dynamic loading for the supported solution languages plus the `github-dark` theme.
 - [x] Split auth/settings UI into a lazy-loaded component module without adding routing or new dependencies.
 - [x] `cd frontend && npm run build` passed; the main `index-*.js` chunk dropped from about 1.25 MB to 499.81 kB. Vite still warns because lazy-loaded Monaco `editor.api2` and the Shiki C++ grammar chunk exceed 500 kB.
@@ -247,7 +257,7 @@
 
 ## 2026-06-02 Production Judge Dispatch Hardening
 
-- [x] Added an explicit judge inline fallback policy: fallback follows `DEBUG` by default, can be overridden by `JUDGE_INLINE_FALLBACK`, and is disabled in local/production Docker Compose.
+- [x] Added an explicit judge inline fallback policy: fallback follows `ARENA_DEBUG` by default, can be overridden by `ARENA_JUDGE_INLINE_FALLBACK`, and is disabled in local/production Docker Compose.
 - [x] Changed production judge dispatch so missing Redis/Worker availability returns `503 Judge service unavailable` instead of running user submissions inline in the API process.
 - [x] Split queue enqueue success from status publishing so a post-`XADD` pub/sub failure cannot trigger duplicate inline judging.
 - [x] Added background worker heartbeat refresh, pending-message claim processing, live-owner reclaim protection, and non-terminal retry handling before final dead-letter errors.
@@ -259,7 +269,7 @@
 - [x] Added GitHub Actions CI for backend lint/tests and frontend build/tests on PRs and `master` pushes.
 - [x] Added a self-contained deploy workflow that runs the same quality gate, builds API/worker/judge images on GitHub Actions, pushes them to GHCR, SSHes as `ubuntu`, uploads the production Compose file, pulls images, and restarts services on the server.
 - [x] Added `docker-compose.prod.yml` for server-side image-based deployment without source bind mounts.
-- [x] Kept `.env` as the only runtime environment filename for both local and server use; added `.env.prod.example` for `/opt/projects/fastoj/.env` and documented that `.env.dev` is optional and unnecessary for the normal local-plus-server flow.
+- [x] Kept `.env` as the only runtime environment filename for both local and server use; added `.env.prod.example` for `/opt/projects/lightningarena/.env` and documented that `.env.dev` is optional and unnecessary for the normal local-plus-server flow.
 - [x] Updated local Compose to expose PostgreSQL, Redis, and API ports through `.env` variables while retaining loopback defaults.
 - [x] Added Chinese deployment documentation in `docs/DEPLOYMENT.md` and linked it from both READMEs.
 - [x] Docker Compose config validation passed for local `.env.example` and production `.env.prod.example`; production Compose was tightened to avoid passing unrelated `.env` keys into containers.
@@ -338,7 +348,7 @@
 ## 2026-05-26 Linux/WSL Deployment Pass
 
 - [x] Verified current WSL toolchain: Docker Desktop Linux engine 29.2.1, Docker Compose v5.1.0, `uv 0.10.10`, Node v24.13.1, and npm 11.14.1.
-- [x] Made Compose Linux-friendly by allowing `.env` overrides for PostgreSQL credentials and `SECRET_KEY`, and by mapping `host.docker.internal` to Docker `host-gateway` for native Linux local-AI access.
+- [x] Made Compose Linux-friendly by allowing `.env` overrides for PostgreSQL credentials and `ARENA_SECRET_KEY`, and by mapping `host.docker.internal` to Docker `host-gateway` for native Linux local-AI access.
 - [x] Updated `.env.example` for host-direct backend development against the Compose-published PostgreSQL port `5433`, Redis on `6379`, safe local secrets, and JSON syntax for list env vars.
 - [x] Removed the obsolete `Dockerfile.dev` build-time `.env` copy and made it launch through `uv run`.
 - [x] Aligned Python runner commands with Linux expectations by using `python3` on non-Windows hosts and in Docker judge execution paths.
@@ -349,7 +359,7 @@
 ## 2026-05-18 Hot 100 Seed Catalog Expansion
 
 - [x] Expanded the bundled seed catalog to 106 problems: all 100 canonical Hot 100 practice problems plus the existing 6 AI/ML algorithm exercises.
-- [x] Added `backend/scripts/hot100_data.py` with original FastOJ statements, deterministic ACM input/output conventions for linked-list/tree/design/multi-answer tasks, and at least 3 base cases per new problem.
+- [x] Added `backend/scripts/hot100_data.py` with original LightningArena statements, deterministic ACM input/output conventions for linked-list/tree/design/multi-answer tasks, and at least 3 base cases per new problem.
 - [x] Kept existing function-mode classics and migrated the legacy `longest-substring-without-repeating` seed slug to canonical `longest-substring-without-repeating-characters` with backend/frontend compatibility aliases.
 - [x] Added seed catalog regression tests for Hot 100 coverage, uniqueness, and canonical slug use.
 - [x] Docker seed verification passed: `docker compose exec -T api uv run python -m backend.scripts.seed_data` created 91 missing problems and normalized 15 existing problems; database count verified at 106 problems and 1060 testcase rows.
@@ -575,7 +585,7 @@
 - [x] Real Docker-backed public run for Two Sum C++ function mode passed with `result=ac`.
 - [x] `docker compose up --build -d api` passed; API container rebuilt with the latest frontend bundle.
 - [x] Local Qwen service deployed with `llama-server` b9060 outside the repo under a user-level `%USERPROFILE%\Models\qwen` directory; `/v1/models` and `/v1/chat/completions` passed smoke tests on `http://127.0.0.1:8080/v1`; reusable start/stop scripts were created in that external directory.
-- [x] FastOJ Docker API verified `qwen-local` end to end: registered/logged in a temporary user, selected a public problem, and received an AI hint through `host.docker.internal:8080/v1` without printing AI response text.
+- [x] LightningArena Docker API verified `qwen-local` end to end: registered/logged in a temporary user, selected a public problem, and received an AI hint through `host.docker.internal:8080/v1` without printing AI response text.
 - [x] Real Docker-backed public run no longer fails for Two Sum function mode.
 - [x] Final Docker health check passed after Docker Desktop restart on 2026-05-14.
 - [x] Worker-in-container Docker SDK access verified with requests 2.31.0 and Docker ping returning `True`.

@@ -1,4 +1,4 @@
-# FastOJ Dependency Audit
+# LightningArena Dependency Audit
 
 Date: 2026-05-12
 

@@ -1,4 +1,4 @@
-# Data Model: FastOJ 核心数据模型
+# Data Model: LightningArena 核心数据模型
 
 **Created**: 2026-03-16
 **Feature**: 面向面试者的 OJ 平台

@@ -1,4 +1,4 @@
-# API Contracts: FastOJ 后端接口定义
+# API Contracts: LightningArena 后端接口定义
 
 **Created**: 2026-03-16
 **Feature**: 面向面试者的 OJ 平台

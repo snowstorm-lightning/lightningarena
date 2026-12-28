@@ -1,6 +1,19 @@
-# fastoj Development Guidelines
+# LightningArena Development Guidelines
 
-Last updated: 2026-06-16
+Last updated 2026-12-28
+
+## Product and naming
+
+LightningArena is the Lightning platform for training and evaluating autonomous coding agents.
+The current release supports algorithm practice, sandbox judging, AI assistance, problem authoring
+and quality evaluation. Autonomous agent training on algorithm tasks, repository-level software
+engineering tasks and integrations with LightningMind (model training) and LightningLab
+(autonomous research) are planned.
+
+- Use `LightningArena` for the product, `lightningarena` for the Python package and default database, `arena` for the CLI and `lightningarena-web` for the frontend package.
+- Prefix application settings with `ARENA_` and images with `lightningarena-`. Only `ARENA_PUBLIC_` settings may reach the frontend. The target domain is `arena.snowstormlightning.top`.
+- Keep existing `backend` module paths working. The CLI wraps existing management commands.
+- Before starting an upgraded checkout, follow [the migration guide](docs/MIGRATION.md) to identify and back up the actual PostgreSQL and Redis volumes. Keep production rollout and DNS changes separate from repository changes.
 
 ## Current Stack
 
@@ -13,6 +26,7 @@ Last updated: 2026-06-16
 ## Project Layout
 
 ```text
+lightningarena/  # Python package, arena CLI and quality benchmark dataset
 backend/
 ├── ai/           # AI provider configuration, prompts, response schemas
 ├── api/          # FastAPI route modules
@@ -39,8 +53,8 @@ Run these before handing off substantial changes:
 ```bash
 uv run ruff check .
 uv run pytest
-cd frontend && npm run build
-cd frontend && npm test
+(cd frontend && npm run build)
+(cd frontend && npm test)
 ```
 
 When Docker behavior changes and a rebuild is genuinely required, also run:
@@ -63,7 +77,7 @@ Do not probe or rely on bare `python` first unless the task is specifically abou
 ## Local Runtime Rules
 
 - PostgreSQL, Redis, API, Worker, and related local runtime services are Docker-managed in this project. For any "start the service" or local runtime request, start/reuse them through Docker Compose; do not start the backend API or worker on the host unless the user explicitly asks for host-direct mode.
-- Do not start or depend on host PostgreSQL/Redis for local FastOJ runtime unless the user explicitly asks for that mode. The normal local database and Redis are the Compose services `postgres` and `redis`.
+- Do not start or depend on host PostgreSQL/Redis for local LightningArena runtime unless the user explicitly asks for that mode. The normal local database and Redis are the Compose services `postgres` and `redis`.
 - Run database migrations against the Docker-managed database from inside the API container, for example `docker compose exec api uv run alembic -c backend/alembic.ini upgrade head`. Do not run host-side Alembic against `localhost:5433` for routine local runtime work.
 - Before starting services, inspect current state with `docker compose ps` and listening ports. Reuse running containers and existing images.
 - For routine startup or UI inspection, use non-building commands such as `docker compose up -d postgres redis api worker` and `cd frontend && npm run dev`; do not run `docker compose up --build`, `docker compose build`, `npm install`, or other dependency/image download commands unless required by a missing environment or explicitly approved by the user.
@@ -74,7 +88,7 @@ Do not probe or rely on bare `python` first unless the task is specifically abou
 
 - Do not leak hidden test cases in UI, logs, docs, or AI prompts.
 - AI prompts may include public samples and aggregate verdict details only; never include hidden case content.
-- Keep public-sample behavior aligned with the current FastOJ product. Remove incompatible legacy public-input assumptions instead of preserving old behavior.
+- Keep public-sample behavior aligned with the current LightningArena product. Remove incompatible legacy public-input assumptions instead of preserving old behavior.
 - Function mode and ACM mode are both first-class. Function mode should provide a clear starter frame; ACM mode should provide stdin/stdout starter code.
 - The UI supports Chinese and English. Avoid mixed-language screens; AI output should follow the active page locale.
 - Admin-only features must be gated by server-side role checks as well as frontend navigation.

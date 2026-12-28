@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1120" height="740" viewBox="0 0 1120 740" role="img" aria-labelledby="title desc">
-  <title id="title">FastOJ 核心数据关系</title>
+  <title id="title">LightningArena 核心数据关系</title>
   <desc id="desc">题目内容域包含 Problem、TestCase 和 Solution；练习运行域包含 User、Submission 和 TestCaseResult；Agent 草稿域包含 AgentRun、AgentStep 和 ProblemDraft。</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
@@ -20,7 +20,7 @@
     </style>
   </defs>
   <rect class="bg" width="1120" height="740"/>
-  <text x="42" y="46" class="title">FastOJ 核心数据关系</text>
+  <text x="42" y="46" class="title">LightningArena 核心数据关系</text>
   <text x="42" y="76" class="subtitle">按生命周期分成三组；箭头表达真正的外键/创建关系，不把 Solution 与用户提交混在一起</text>
 
   <rect x="36" y="104" width="1048" height="184" class="band"/>

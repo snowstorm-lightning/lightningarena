@@ -1,26 +1,29 @@
-# FastOJ
+# LightningArena
 
 [English](README.md) | 简体中文
 
-在线体验：[fastoj.snowstormlightning.top](https://fastoj.snowstormlightning.top)
+目标域名为 `arena.snowstormlightning.top`，生产部署和 DNS 切换待完成。
 
-FastOJ 是一个面向面试训练的全栈 AI 辅助在线评测平台。它把类 LeetCode 的学习
-体验和更接近生产系统的后端组合在一起：FastAPI、PostgreSQL、Redis Streams、
-Docker 沙箱判题、React/Monaco 编程工作台、双语界面、管理后台出题流程，以及
-严格隔离隐藏用例的 AI 反馈。
+LightningArena 是 Lightning 系列的自主编程智能体训练与评测平台。
 
-这个项目既可以直接作为本地可运行的刷题平台，也适合作为系统设计和 AI 产品工程
-样例来研究：判题队列、沙箱执行、异步 Worker、AI Provider 路由、管理后台和
-产品级前端交互都在同一个代码库里。
+**当前已实现**　中英文工作台内置 108 道算法题，支持运行公开样例、提交代码、
+Docker 沙箱判题和 AI 辅助讲解。管理员可以使用多智能体协作出题，并通过确定性
+校验和质量评估审核草稿。
 
-如果你是第一次读这个仓库，请从 [FastOJ 新人学习指南](docs/project-guide/README.md) 和
+**未来规划**　面向算法题和仓库级软件工程任务，训练与评测自主编程智能体。
+计划与负责模型训练的 LightningMind、负责自主研究的 LightningLab 协同工作。
+
+**已有环境升级前**，请先阅读[迁移指南](docs/MIGRATION.md)。Compose 项目改名会改变
+默认卷名。请保留原环境文件，备份 PostgreSQL 和 Redis，再启动新版。
+
+如果你是第一次读这个仓库，请从 [LightningArena 新人学习指南](docs/project-guide/README.md) 和
 [第一天上手](docs/project-guide/00-first-day.md) 开始。路线先带你跑通 Run/Submit，
 再建立系统地图、追一次真实请求并完成第一次低风险改动，之后才按职责进入前端、判题、
 AI 安全、多智能体评估和运维专题。仓库内的
 [交互式系统导览](docs/project-guide/interactive/index.html) 可以直接本地打开，用可点击步骤
 学习系统地图、判题、数据关系和 Agent 质量门禁；它不会进入生产产品或 API 路由。
 
-## 为什么有吸引力
+## 当前功能
 
 - **真实判题链路。** 提交从 FastAPI 进入 Redis Streams，由带 parent/child
   监督的 Judge Worker 消费，最后进入受限 Docker 沙箱执行；生产环境不会用宿主机
@@ -82,27 +85,29 @@ AI 安全、多智能体评估和运维专题。仓库内的
 
 ## 页面展示
 
-下面截图来自本地 `demo_admin` 登录态，连接的是 Docker API 和 Vite 前端。页面支持
-浅色/深色主题，顶部导航可以切换中文和英文，登录后语言偏好会保存到账户。
+以下截图来自本地前端生产构建，展示内置题库的公开内容。账号、统计数据和模型
+可用状态使用模拟 API 响应。
 
 | 题库页 | 编程工作台 |
 | --- | --- |
-| ![FastOJ 题库页，包含筛选器、推荐题、进度统计和题目卡片](docs/screenshots/library-en.png) | ![FastOJ 工作台，包含题面、Monaco 编辑器、运行输入、结果区域和 AI Judge Copilot](docs/screenshots/workbench-en.png) |
+| ![LightningArena 题库页，包含筛选器、推荐题、进度统计和题目卡片](docs/screenshots/library-en.png) | ![LightningArena 工作台，包含题面、Monaco 编辑器、运行输入、结果区域和 AI Judge Copilot](docs/screenshots/workbench-en.png) |
 | 可搜索的练习目录，包含筛选、总量/完成数/本页统计、推荐入口、卡片/列表布局、模式标签和通过率数据。 | 三栏刷题界面，把题面、编辑器、公开样例运行、结果区域、实时判题入口和上下文 AI 助手放在同一个工作流里。 |
 
 | 算法可视化 | 训练图谱 |
 | --- | --- |
-| ![FastOJ 外星字典可视化，包含拓扑排序步骤、状态面板和步进控件](docs/screenshots/visualizer-en.png) | ![FastOJ 知识图谱，包含先修边、知识点卡片、掌握度统计和节点详情](docs/screenshots/graph-en.png) |
+| ![LightningArena 外星字典可视化，包含拓扑排序步骤、状态面板和步进控件](docs/screenshots/visualizer-en.png) | ![LightningArena 知识图谱，包含先修边、知识点卡片、掌握度统计和节点详情](docs/screenshots/graph-en.png) |
 | 题目专属和模板化 walkthrough 会展示输入、不变量、操作、判断依据、状态变化、可视化面板和步进控件。 | 基于 React Flow 的学习路径地图，把先修、进阶、组合关系、掌握度、推荐题和可视化题目入口组织在一起。 |
 
 | 管理后台 Agent | 登录注册 |
 | --- | --- |
-| ![FastOJ 管理后台 Problem Agent，包含模型选择、目标语言、约束、会话、时间线和草稿预览](docs/screenshots/admin-en.png) | ![FastOJ 登录注册页，填入 demo_admin 演示账号](docs/screenshots/auth-en.png) |
+| ![LightningArena 管理后台 Problem Agent，包含模型选择、目标语言、约束、会话、时间线和草稿预览](docs/screenshots/admin-en.png) | ![LightningArena 登录注册页，填入 demo_admin 演示账号](docs/screenshots/auth-en.png) |
 | 管理员可以配置目标语言、约束、出题/导入模式、模型 profile、草稿会话、安全时间线和预览面板，再决定是否发布。 | 独立登录/注册页把账户、提交、草稿、设置和 AI 反馈绑定在同一个身份下。 |
 
 ## 快速启动
 
-Docker Compose 是最快的完整体验路径。
+以下步骤适用于全新安装。Python 包名为 `lightningarena`，命令行为 `arena`，
+前端包名为 `lightningarena-web`。应用环境变量使用 `ARENA_` 前缀，Docker 镜像
+使用 `lightningarena-` 前缀，默认数据库名为 `lightningarena`。
 
 Linux/WSL 前置要求：
 
@@ -113,17 +118,17 @@ Linux/WSL 前置要求：
   `/mnt/c` 下，这样 bind mount 和依赖安装更快，也能保留 Linux 文件语义。
 
 ```bash
-git clone https://github.com/snowstorm-lightning/fastoj.git
-cd fastoj
-cp .env.example .env
-docker compose up -d postgres redis api worker
+git clone https://github.com/snowstorm-lightning/lightningarena.git
+cd lightningarena
+test -f .env || cp .env.example .env
+docker compose up -d postgres redis api worker agent-worker
 ```
 
 Windows PowerShell：
 
 ```powershell
-Copy-Item .env.example .env
-docker compose up -d postgres redis api worker
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+docker compose up -d postgres redis api worker agent-worker
 ```
 
 打开：
@@ -141,28 +146,28 @@ docker compose exec api uv run python -m backend.scripts.seed_data
 从可信 shell 创建第一个管理员：
 
 ```bash
-docker compose exec api uv run python -m backend.scripts.create_admin --username admin --email admin@example.com
+docker compose exec api uv run arena create-admin --username admin --email admin@example.com
 ```
 
-管理员脚本会无回显地提示输入密码。无人值守的本地自动化场景可以在可信执行
-环境里设置 `FASTOJ_ADMIN_PASSWORD`，不要把真实密码写进命令历史。
+管理员脚本会无回显地提示输入密码。用于自动化时，在可信环境设置 `ARENA_ADMIN_PASSWORD`，
+用 `docker compose exec -T -e ARENA_ADMIN_PASSWORD api uv run arena create-admin`
+传递该变量，并附上前例中的用户名和邮箱参数。
 
-README 截图使用了一个本地一次性 `demo_admin` 管理员账号。需要复现类似截图时，
-可以用同一个可信 shell 脚本创建你自己的演示管理员；如果账号已存在，可配合
-`--reset-password` 使用。
+使用 `uv run arena --help` 查看命令。`uv run arena benchmark` 可离线验证出题质量门禁。
+需要访问数据库时，在 API 容器内执行命令，例如 `docker compose exec api uv run arena report`。
 
 ## 本地开发
 
-本地 FastOJ runtime 默认走 Docker。PostgreSQL、Redis、API、Worker 和 judge
+本地 LightningArena runtime 默认走 Docker。PostgreSQL、Redis、API、Worker 和 judge
 runtime 都应该通过 Docker Compose 启动和复用；正常本地开发不要在宿主机直接启动
 API 或 Worker。数据库迁移也从 API 容器内执行，确保连的是 Compose 管理的数据库。
 
 后端/runtime：
 
 ```bash
-cp .env.example .env
+test -f .env || cp .env.example .env
 docker compose ps
-docker compose up -d postgres redis api worker
+docker compose up -d postgres redis api worker agent-worker
 docker compose exec api uv run alembic -c backend/alembic.ini upgrade head
 docker compose ps
 ```
@@ -183,69 +188,69 @@ npm ci
 npm run dev
 ```
 
-Docker Compose 和生产环境使用 `JUDGE_ASYNC=true` 并关闭
-`JUDGE_INLINE_FALLBACK`；Redis 或 Worker 不可用时会返回
+Docker Compose 和生产环境使用 `ARENA_JUDGE_ASYNC=true` 并关闭
+`ARENA_JUDGE_INLINE_FALLBACK`；Redis 或 Worker 不可用时会返回
 `503 Judge service unavailable`，不会把提交判题负载转移到 API 进程。
 
 Worker 默认会把每个队列判题任务放进独立 child process。Parent 负责 Redis
 heartbeat、active-task 标记和 hard timeout；child 如果卡死，parent 会在
-`JUDGE_TASK_HARD_TIMEOUT_SECONDS` 后终止它，并把原 stream message 重试或写入
+`ARENA_JUDGE_TASK_HARD_TIMEOUT_SECONDS` 后终止它，并把原 stream message 重试或写入
 dead-letter。
 
 Vite 开发服务器默认可以调用同源 API。只有当前端和 API 分别跑在不同 origin
-时，才需要设置 `VITE_API_BASE_URL`。
+时，才需要设置 `ARENA_PUBLIC_API_BASE_URL`。
 
 ## AI 配置
 
 AI 默认关闭，所以不配置模型服务或 API Key 也能使用核心 OJ 流程。
 
 ```bash
-AI_PROVIDER=disabled
+ARENA_AI_PROVIDER=disabled
 ```
 
 托管 OpenAI-compatible Provider 示例：
 
 ```bash
-AI_PROVIDER=openai_compatible
-AI_BASE_URL=https://api.deepseek.com
-AI_API_KEY=your-provider-key
-AI_MODEL=deepseek-v4-flash
+ARENA_AI_PROVIDER=openai_compatible
+ARENA_AI_BASE_URL=https://api.deepseek.com
+ARENA_AI_API_KEY=your-provider-key
+ARENA_AI_MODEL=deepseek-v4-flash
 ```
 
 页面内模型选择器使用的命名 profile：
 
 ```bash
-AI_DEEPSEEK_BASE_URL=https://api.deepseek.com
-AI_DEEPSEEK_API_KEY=your-provider-key
-AI_DEEPSEEK_MODEL=deepseek-v4-flash
+ARENA_AI_DEEPSEEK_BASE_URL=https://api.deepseek.com
+ARENA_AI_DEEPSEEK_API_KEY=your-provider-key
+ARENA_AI_DEEPSEEK_MODEL=deepseek-v4-flash
 
-AI_DEEPSEEK_PRO_BASE_URL=https://api.deepseek.com
-AI_DEEPSEEK_PRO_API_KEY=your-provider-key
-AI_DEEPSEEK_PRO_MODEL=deepseek-v4-pro
-AI_DEEPSEEK_PRO_TIMEOUT_SECONDS=180
-AI_DEEPSEEK_PRO_MAX_OUTPUT_TOKENS=16000
-AI_AUTHORING_REPAIR_ATTEMPTS=6
-AI_MULTI_AGENT_ENABLED=true
-AI_AGENT_EVALUATOR_PROFILE=
-AI_AGENT_QUALITY_THRESHOLD=82
-AI_AGENT_QUALITY_REPAIR_ATTEMPTS=2
-AI_AGENT_MUTATION_TESTING_ENABLED=true
-AI_AGENT_MUTATION_SCORE_THRESHOLD=0.60
-AI_LEARNER_RESPONSE_EVALUATION_ENABLED=true
-AI_AGENT_ASYNC=true
-AI_AGENT_TASK_MAX_RETRIES=3
-AI_AGENT_PENDING_IDLE_MS=30000
-AI_AGENT_WORKER_HEARTBEAT_TTL_SECONDS=15
+ARENA_AI_DEEPSEEK_PRO_BASE_URL=https://api.deepseek.com
+ARENA_AI_DEEPSEEK_PRO_API_KEY=your-provider-key
+ARENA_AI_DEEPSEEK_PRO_MODEL=deepseek-v4-pro
+ARENA_AI_DEEPSEEK_PRO_TIMEOUT_SECONDS=180
+ARENA_AI_DEEPSEEK_PRO_MAX_OUTPUT_TOKENS=16000
+ARENA_AI_AUTHORING_REPAIR_ATTEMPTS=6
+ARENA_AI_MULTI_AGENT_ENABLED=true
+ARENA_AI_AGENT_EVALUATOR_PROFILE=
+ARENA_AI_AGENT_QUALITY_THRESHOLD=82
+ARENA_AI_AGENT_QUALITY_REPAIR_ATTEMPTS=2
+ARENA_AI_AGENT_MUTATION_TESTING_ENABLED=true
+ARENA_AI_AGENT_MUTATION_SCORE_THRESHOLD=0.60
+ARENA_AI_LEARNER_RESPONSE_EVALUATION_ENABLED=true
+ARENA_AI_AGENT_ASYNC=true
+ARENA_AI_AGENT_TASK_MAX_RETRIES=3
+ARENA_AI_AGENT_PENDING_IDLE_MS=30000
+ARENA_AI_AGENT_WORKER_HEARTBEAT_TTL_SECONDS=15
 
-AI_QWEN_BASE_URL=http://host.docker.internal:8080/v1
-AI_QWEN_API_KEY=sk-no-key-required
-AI_QWEN_MODEL=qwen2.5-coder-7b-instruct-q4_k_m
+ARENA_AI_QWEN_BASE_URL=http://host.docker.internal:8080/v1
+ARENA_AI_QWEN_API_KEY=sk-no-key-required
+ARENA_AI_QWEN_MODEL=qwen2.5-coder-7b-instruct-q4_k_m
 ```
 
 直接调用 DeepSeek 官方 OpenAI-compatible API 时使用 `deepseek-v4-pro` 或
 `deepseek-v4-flash`。
 
-FastOJ 通过 `GET /api/v1/ai/profiles` 给前端模型选择器提供动态 profile
+LightningArena 通过 `GET /api/v1/ai/profiles` 给前端模型选择器提供动态 profile
 列表。后端启动后会用短超时在后台检查 profile 可用性，并缓存 60 秒；普通用户
 只看到当前可用模型，管理员可以看到不可用模型和安全摘要原因。选择 `default`
 时会自动按“默认配置、DeepSeek Pro、DeepSeek、本地 Qwen”的顺序路由到第一个
@@ -267,21 +272,21 @@ Agent 评估命令：
 
 ```bash
 # 运行版本化的质量门禁回归集
-uv run python -m backend.scripts.run_agent_quality_benchmark
+uv run arena benchmark
 
 # 从 PostgreSQL 汇总分数、修复轮次、角色调用和人工一致率
-uv run python -m backend.scripts.agent_evaluation_report --limit 500
+docker compose exec api uv run arena report --limit 500
 ```
 
 ### 本地 Qwen 部署与启动
 
-FastOJ 通过 llama.cpp 的 OpenAI-compatible `llama-server` 访问本地 Qwen。
+LightningArena 通过 llama.cpp 的 OpenAI-compatible `llama-server` 访问本地 Qwen。
 当前测试过的 profile 使用官方
 [Qwen/Qwen2.5-Coder-7B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF)
 模型、`Q4_K_M` 量化，以及本地模型 id
 `qwen2.5-coder-7b-instruct-q4_k_m`。
 
-FastOJ 仓库不内置模型文件或 `llama-server`。建议把它们放到仓库外，例如
+LightningArena 仓库不内置模型文件或 `llama-server`。建议把它们放到仓库外，例如
 Linux/WSL 下的 `$HOME/Models/qwen`，或 Windows 下的
 `%USERPROFILE%\Models\qwen`，避免把大模型和运行二进制放进 git。
 
@@ -429,8 +434,8 @@ if (-not (Test-Path $server)) {
 `127.0.0.1:8080`；OpenAI-compatible API 地址是
 `http://127.0.0.1:8080/v1`。
 
-如果换用其他 GGUF 文件，需要保持 `--alias`、`AI_MODEL` 和
-`AI_QWEN_MODEL` 一致。
+如果换用其他 GGUF 文件，需要保持 `--alias`、`ARENA_AI_MODEL` 和
+`ARENA_AI_QWEN_MODEL` 一致。
 
 快速替代方式：如果 `llama-server` 已经安装，且不需要固定本地 GGUF 文件路径，
 也可以让 llama.cpp 直接从 Hugging Face 下载并启动：
@@ -457,7 +462,7 @@ llama-server `
   -ngl 999
 ```
 
-启动 FastOJ 前先检查本地模型服务：
+启动 LightningArena 前先检查本地模型服务：
 
 ```bash
 curl --noproxy '*' http://127.0.0.1:8080/v1/models
@@ -523,26 +528,26 @@ Invoke-RestMethod http://127.0.0.1:8080/v1/models
 docker compose up
 ```
 
-如果希望 FastOJ 容器后台运行，先在 Shell 1 启动模型服务，再在 Shell 2 执行：
+如果希望 LightningArena 容器后台运行，先在 Shell 1 启动模型服务，再在 Shell 2 执行：
 
 ```bash
 docker compose up -d
 ```
 
-如果 FastOJ 通过 Docker Compose 运行，容器需要用 `host.docker.internal`
+如果 LightningArena 通过 Docker Compose 运行，容器需要用 `host.docker.internal`
 访问宿主机上的 Qwen 服务，因此 `.env` 中应配置下面的容器侧 URL。Compose
 文件已经把 `host.docker.internal` 映射到 Docker 的 `host-gateway`，可兼容原生
 Linux，同时也兼容 Docker Desktop 和 WSL。
 
 ```bash
-AI_PROVIDER=openai_compatible
-AI_BASE_URL=http://host.docker.internal:8080/v1
-AI_API_KEY=sk-no-key-required
-AI_MODEL=qwen2.5-coder-7b-instruct-q4_k_m
+ARENA_AI_PROVIDER=openai_compatible
+ARENA_AI_BASE_URL=http://host.docker.internal:8080/v1
+ARENA_AI_API_KEY=sk-no-key-required
+ARENA_AI_MODEL=qwen2.5-coder-7b-instruct-q4_k_m
 
-AI_QWEN_BASE_URL=http://host.docker.internal:8080/v1
-AI_QWEN_API_KEY=sk-no-key-required
-AI_QWEN_MODEL=qwen2.5-coder-7b-instruct-q4_k_m
+ARENA_AI_QWEN_BASE_URL=http://host.docker.internal:8080/v1
+ARENA_AI_QWEN_API_KEY=sk-no-key-required
+ARENA_AI_QWEN_MODEL=qwen2.5-coder-7b-instruct-q4_k_m
 ```
 
 修改 `.env` 后重启 API：
@@ -551,7 +556,7 @@ AI_QWEN_MODEL=qwen2.5-coder-7b-instruct-q4_k_m
 docker compose up -d api
 ```
 
-FastOJ 通过 Docker Compose 运行时，访问宿主机模型服务的 URL 继续使用
+LightningArena 通过 Docker Compose 运行时，访问宿主机模型服务的 URL 继续使用
 `host.docker.internal`，这样容器才能连到宿主服务。
 
 前台运行的 `docker compose up` 可以用 `Ctrl+C` 停止。本地 Qwen 服务可以这样
@@ -576,24 +581,23 @@ PowerShell：
 
 ## CI/CD 部署
 
-FastOJ 已包含 GitHub Actions：
+LightningArena 已包含 GitHub Actions：
 
 - `.github/workflows/ci.yml`：在包含代码或配置变更的 PR 和 `master` 推送时运行
   后端 lint/test、前端 build/test；纯文档变更（`*.md`、`docs/**`、`specs/**`）
   会被忽略。
-- `.github/workflows/deploy.yml`：在 GitHub Actions 里构建 API 和 worker
-  镜像，推送到配置的镜像仓库；judge 运行时镜像只在需要时用稳定 tag 构建。随后用
-  `ubuntu` 用户 SSH 到服务器，只拉取 API/worker 镜像并重启容器。纯文档
-  `master` 推送不会触发部署。
+- 手动运行 `.github/workflows/deploy.yml` 会发布镜像并重启生产服务。
+  只有设置仓库变量 `ARENA_AUTO_DEPLOY=true` 后，向 `master` 推送代码才会自动部署。
+  核对服务器配置、镜像仓库和数据迁移结果前，请保持该变量未设置。
 
 本机和服务器都使用 `.env` 作为运行时环境文件名。本机从 `.env.example` 复制出
-`.env`；服务器从 `.env.prod.example` 复制到 `/opt/projects/fastoj/.env` 并填写真实密钥。
+`.env`；服务器从 `.env.prod.example` 复制到 `/opt/projects/lightningarena/.env` 并填写真实密钥。
 常规“本机 + 一台服务器”流程不需要单独维护 `.env.dev`。
 
 完整步骤见 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)。
 API 镜像提供生产 Vite build 时会启用 gzip、为带 hash 的 `/assets/*` 设置一年
 immutable 缓存，并要求 HTML 入口重新验证。可直接改造的 HTTPS 反向代理示例位于
-[`deploy/nginx/fastoj.conf.example`](deploy/nginx/fastoj.conf.example)。
+[`deploy/nginx/lightningarena.conf.example`](deploy/nginx/lightningarena.conf.example)。
 
 ## 安全模型
 
@@ -608,10 +612,10 @@ immutable 缓存，并要求 HTML 入口重新验证。可直接改造的 HTTPS 
 - 登录会话由短期 access JWT 和较长期 refresh JWT 组成。默认 access token
   有效期为 12 小时，refresh token 有效期为 30 天；前端会同时保存两者，并在
   已认证请求返回 401 时自动刷新一次 access token。
-- 生产判题只使用 Docker 沙箱；`FASTOJ_ALLOW_UNSAFE_LOCAL_EXECUTION=true`
+- 生产判题只使用 Docker 沙箱；`ARENA_ALLOW_UNSAFE_LOCAL_EXECUTION=true`
   只允许本地开发使用。
 - 生产提交必须走 Redis Streams Worker。inline judge fallback 只允许
-  `DEBUG=true` 或显式设置 `JUDGE_INLINE_FALLBACK=true` 的本地调试场景。
+  `ARENA_DEBUG=true` 或显式设置 `ARENA_JUDGE_INLINE_FALLBACK=true` 的本地调试场景。
 - Judge Worker 会用 parent/child 模式监督单个判题任务，防止 Docker API 或
   数据库调用卡住时 parent 也失去调度能力；真正的不可信代码隔离仍由 Docker
   sandbox 提供。
@@ -622,14 +626,14 @@ immutable 缓存，并要求 HTML 入口重新验证。可直接改造的 HTTPS 
 - 沙箱容器默认禁用网络，带内存限制、pid 限制、capability drop、
   `no-new-privileges`、非 root 用户、输出截断、超时终止；正常 executor 路径会
   清理容器。如果 worker parent hard-kill 卡住的 judge child，child 可能来不及
-  执行 Docker 清理逻辑，生产运维仍应监控和清理残留的 `fastoj_judge_*` 容器。
+  执行 Docker 清理逻辑，生产运维仍应监控和清理残留的 `lightningarena-judge-*` 容器。
 
 ## 内置题库
 
 种子数据已经扩展到可以支撑持续刷题：
 
 - **Hot 100 面试题：** 覆盖 100 道 canonical Hot 100 题，链表、二叉树、设计题和
-  多答案题都使用 FastOJ 自写题面与确定性用例。
+  多答案题都使用 LightningArena 自写题面与确定性用例。
 - **经典函数题：** Two Sum、Add Two Numbers、Longest Substring Without
   Repeating Characters、Valid Parentheses、Alien Dictionary、Two-Car Parking Lot
   带 starter frame；现在所有 seed 题都有可展示、可执行的 Python 官方题解。
@@ -702,6 +706,7 @@ flowchart LR
 ## 项目结构
 
 ```text
+lightningarena/ Python 包、arena 命令行和评测数据集
 backend/
   ai/           AI provider 配置、prompt、响应 schema
   api/          FastAPI 路由
@@ -730,8 +735,8 @@ specs/          产品和实现规划文档
 ```bash
 uv run ruff check .
 uv run pytest
-cd frontend && npm run build
-cd frontend && npm test
+(cd frontend && npm run build)
+(cd frontend && npm test)
 ```
 
 如果改动涉及 judge、worker、WebSocket/SSE、沙箱或真实提交链路，还需要运行：

@@ -1,6 +1,6 @@
 # 03. 数据模型与题目模式
 
-FastOJ 的数据模型围绕一个问题展开：如何既支持传统 ACM stdin/stdout，又支持 LeetCode 风格的 Function mode，同时还要保存提交、用例结果、官方解法、AI 出题草稿和导入题目草稿。
+LightningArena 的数据模型围绕一个问题展开：如何既支持传统 ACM stdin/stdout，又支持 LeetCode 风格的 Function mode，同时还要保存提交、用例结果、官方解法、AI 出题草稿和导入题目草稿。
 
 ## 阅读导航
 
@@ -14,7 +14,7 @@ FastOJ 的数据模型围绕一个问题展开：如何既支持传统 ACM stdin
 
 ## 核心数据关系
 
-![FastOJ 核心数据模型](assets/data-model.svg)
+![LightningArena 核心数据模型](assets/data-model.svg)
 
 图按题目内容、学习者运行和 Agent 草稿三个生命周期分组。特别注意：`Solution` 属于
 `Problem`，用户提交保存在 `Submission`；两者不是一条关系。交互导览的“数据关系”主题

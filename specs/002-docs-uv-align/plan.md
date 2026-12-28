@@ -1,11 +1,11 @@
 # Implementation Plan: Windows 系统移植分析
 
 **Branch**: `002-docs-uv-align` | **Date**: 2026-03-16 | **Spec**: [link](../002-docs-uv-align/spec.md)
-**Input**: 将 FastOJ 项目从 Linux 移植到 Windows 系统（使用 Linux 容器 + Docker Desktop）
+**Input**: 将 LightningArena 项目从 Linux 移植到 Windows 系统（使用 Linux 容器 + Docker Desktop）
 
 ## Summary
 
-分析 FastOJ 项目从 Linux 迁移到 Windows 开发环境所需修改的代码。项目使用 Python/FastAPI + PostgreSQL + Redis + Docker 技术栈。由于采用 Docker Desktop for Windows 运行 Linux 容器，核心代码无需大幅修改，仅需调整部分配置和脚本。
+分析 LightningArena 项目从 Linux 迁移到 Windows 开发环境所需修改的代码。项目使用 Python/FastAPI + PostgreSQL + Redis + Docker 技术栈。由于采用 Docker Desktop for Windows 运行 Linux 容器，核心代码无需大幅修改，仅需调整部分配置和脚本。
 
 ## Technical Context
 
@@ -93,8 +93,8 @@
 uv sync
 
 # 3. 启动 PostgreSQL 和 Redis (Docker)
-docker run -d --name fastoj-postgres -e POSTGRES_DB=fastoj -e POSTGRES_USER=fastoj -e POSTGRES_PASSWORD=fastoj_secret -p 5432:5432 postgres:14
-docker run -d --name fastoj-redis -p 6379:6379 redis:7-alpine
+docker run -d --name lightningarena-postgres -e POSTGRES_DB=lightningarena -e POSTGRES_USER=lightningarena -e POSTGRES_PASSWORD=lightningarena_secret -p 5432:5432 postgres:14
+docker run -d --name lightningarena-redis -p 6379:6379 redis:7-alpine
 
 # 4. 运行测试
 pytest
@@ -106,7 +106,7 @@ uvicorn backend.main:app --reload
 ## Project Structure
 
 ```text
-fastoj/
+lightningarena/
 ├── backend/
 │   ├── api/           # FastAPI routes
 │   ├── core/          # 配置
@@ -154,7 +154,7 @@ fastoj/
 
 ## 结论
 
-由于采用 **Docker Desktop for Windows + Linux 容器** 方案，FastOJ 项目代码本身无需重大修改。主要工作:
+由于采用 **Docker Desktop for Windows + Linux 容器** 方案，LightningArena 项目代码本身无需重大修改。主要工作:
 
 1. **代码层面**: 无需修改（Python 代码已是跨平台）
 2. **配置层面**: Docker 配置在容器内运行，无影响

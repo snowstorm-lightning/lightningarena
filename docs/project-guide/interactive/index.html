@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>FastOJ 本地交互式系统导览</title>
+  <title>LightningArena 本地交互式系统导览</title>
   <style>
     :root {
       color-scheme: light;
@@ -615,13 +615,13 @@
   <main class="page">
     <header class="hero card">
       <div class="hero-top">
-        <span class="eyebrow">FastOJ · repository-local guide</span>
+        <span class="eyebrow">LightningArena · repository-local guide</span>
         <button id="theme-toggle" class="button" type="button" aria-pressed="false">切换深色模式</button>
       </div>
       <h1>先在本地找到代码，再理解系统</h1>
       <p>逐步查看每个组件接收什么、改变什么、为什么存在。源码入口首先指向当前仓库中的相对路径；GitHub 只是本地文件不可用时的备用方式。</p>
       <div class="notice">
-        这是开发者教学文件，不属于 FastOJ 产品页面，也不会随 API 前端发布。直接双击本文件即可使用；若浏览器不展示源码文件，可从仓库根目录启动临时静态服务器。
+        这是开发者教学文件，不属于 LightningArena 产品页面，也不会随 API 前端发布。直接双击本文件即可使用；若浏览器不展示源码文件，可从仓库根目录启动临时静态服务器。
       </div>
     </header>
 
@@ -692,7 +692,7 @@
     "use strict";
 
     const SOURCE_BASE = "../../../";
-    const GITHUB_BASE = "https://github.com/snowstorm-lightning/fastoj/blob/master/";
+    const GITHUB_BASE = "https://github.com/snowstorm-lightning/lightningarena/blob/master/";
 
     const topics = [
       { id: "architecture", title: "系统地图", subtitle: "先认识组件职责，再追踪跨边界请求。" },
@@ -943,11 +943,11 @@
       document.documentElement.dataset.theme = dark ? "dark" : "light";
       elements.theme.textContent = dark ? "切换浅色模式" : "切换深色模式";
       elements.theme.setAttribute("aria-pressed", String(dark));
-      localStorage.setItem("fastoj-doc-guide-theme", dark ? "dark" : "light");
+      localStorage.setItem("lightningarena-doc-guide-theme", dark ? "dark" : "light");
     });
 
-    if (localStorage.getItem("fastoj-doc-guide-theme") === "dark" ||
-        (!localStorage.getItem("fastoj-doc-guide-theme") && matchMedia("(prefers-color-scheme: dark)").matches)) {
+    if (localStorage.getItem("lightningarena-doc-guide-theme") === "dark" ||
+        (!localStorage.getItem("lightningarena-doc-guide-theme") && matchMedia("(prefers-color-scheme: dark)").matches)) {
       document.documentElement.dataset.theme = "dark";
       elements.theme.textContent = "切换浅色模式";
       elements.theme.setAttribute("aria-pressed", "true");

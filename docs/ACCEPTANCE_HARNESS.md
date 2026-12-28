@@ -1,6 +1,6 @@
-# FastOJ Acceptance Harness
+# LightningArena Acceptance Harness
 
-Updated: 2026-07-23
+Updated 2026-12-28
 
 This document is the repeatable acceptance harness for the current product shape. It intentionally avoids printing or storing hidden testcase input, expected output, actual output, JWTs, `.env` values, or AI provider raw responses.
 
@@ -9,13 +9,20 @@ This document is the repeatable acceptance harness for the current product shape
 Run these before handing off substantial changes:
 
 ```bash
+uv lock --check
+uv run arena --version
+uv run arena benchmark
+docker compose --env-file .env.example -f docker-compose.yml config --quiet
+docker compose --env-file .env.prod.example -f docker-compose.prod.yml config --quiet
 uv run ruff check .
 uv run pytest
-cd frontend && npm run build
-cd frontend && npm test
+(cd frontend && npm run build)
+(cd frontend && npm test)
 ```
 
-When judge, worker, WebSocket, sandbox, or real submission behavior changes, also run:
+Before using existing volumes, follow [MIGRATION.md](MIGRATION.md). For judge,
+worker or sandbox changes that require rebuilding local images, run the following
+in a verified development environment.
 
 ```bash
 docker compose up --build -d api worker agent-worker
@@ -28,7 +35,7 @@ Then check:
 GET http://127.0.0.1:8010/api/v1/health
 ```
 
-Expected result: HTTP 200 with a healthy status.
+Expect HTTP 200 with `{"status":"healthy","app":"LightningArena"}`.
 
 ## Browser Smoke Matrix
 
@@ -57,7 +64,7 @@ Use the in-app browser or an equivalent local browser against `http://127.0.0.1:
 - Open `docs/project-guide/interactive/index.html` directly, or serve the repository root with
   `uv run python -m http.server 8765 --bind 127.0.0.1` and open
   `/docs/project-guide/interactive/`.
-- Verify there is no System Guide entry in the FastOJ product navigation and `/guide/judge-pipeline`
+- Verify there is no System Guide entry in the LightningArena product navigation and `/guide/judge-pipeline`
   is not a dedicated API SPA entrypoint.
 - Switch between System map, Judge walkthrough, Data relationships, and Agent quality.
 - In Judge walkthrough, select Normal Submit, Run comparison, Worker offline, and Judge timeout; verify the explanation changes and the expected step receives focus.

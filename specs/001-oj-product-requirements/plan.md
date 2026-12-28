@@ -245,7 +245,7 @@ backend/
 
 ```bash
 # 开发环境
-cd /home/lightning/projects/fastoj
+cd /home/lightning/projects/lightningarena
 uv sync
 
 # 运行 API

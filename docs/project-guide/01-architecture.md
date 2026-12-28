@@ -1,6 +1,6 @@
 # 01. 项目整体架构
 
-FastOJ 是一个面向面试训练的 AI 辅助在线评测平台。它不是只在浏览器里跑代码的演示项目，而是包含题库、用户、提交、判题队列、Docker 沙箱、实时状态、AI 辅助解释、管理后台、AI 出题/导入草稿和部署流程的一套完整 OJ 系统。
+LightningArena 是 Lightning 系列的自主编程智能体训练与评测平台。当前版本聚焦算法练习与在线判题，包含题库、账号、提交队列、Docker 沙箱、实时判题进度、AI 辅助解释和管理员出题流程。仓库级任务及与 LightningMind、LightningLab 的协作仍在规划中。
 
 ## 阅读导航
 
@@ -13,15 +13,15 @@ FastOJ 是一个面向面试训练的 AI 辅助在线评测平台。它不是只
 
 ## 一句话讲清楚
 
-FastOJ uses a FastAPI backend, PostgreSQL persistence, Redis Streams based judge queue, Docker sandboxed code execution, and a React/Vite frontend to provide a LeetCode-like practice workflow with AI assistance that does not expose hidden tests. Admins can generate original drafts or import pasted external material into rewritten, validated problem drafts before publishing.
+LightningArena uses a FastAPI backend, PostgreSQL persistence, Redis Streams based judge queue, Docker sandboxed code execution, and a React/Vite frontend to provide a LeetCode-like practice workflow with AI assistance that does not expose hidden tests. Admins can generate original drafts or import pasted external material into rewritten, validated problem drafts before publishing.
 
 中文表达：
 
-FastOJ 用 FastAPI 提供 API，PostgreSQL 保存题目和提交，Redis Streams 解耦异步判题，Worker 通过 Docker 沙箱执行用户代码，React 前端提供题库和工作台。AI 可以基于公开样例和聚合判题结果做解释，也可以在管理员流程里生成原创题目或把粘贴的外部材料重写成草稿，但隐藏用例和导入原文都有明确边界。
+LightningArena 用 FastAPI 提供 API，PostgreSQL 保存题目和提交，Redis Streams 解耦异步判题，Worker 通过 Docker 沙箱执行用户代码，React 前端提供题库和工作台。AI 可以基于公开样例和聚合判题结果做解释，也可以在管理员流程里生成原创题目或把粘贴的外部材料重写成草稿，但隐藏用例和导入原文都有明确边界。
 
 ## 运行时组件
 
-![FastOJ 总体运行架构](assets/architecture.svg)
+![LightningArena 总体运行架构](assets/architecture.svg)
 
 这张静态图只保留组件职责和主要边界，避免把普通 API、判题、Agent 和状态回传全部画成
 交叉线。需要单独高亮每个组件并定位本地源码时，打开仓库内
@@ -85,9 +85,9 @@ Monaco editor、Shiki 代码高亮、React Flow 图谱、xterm 判题时间线�
 - `api`：FastAPI + 静态前端 dist，连接 DB、Redis、Docker socket。
 - `worker`：消费 Redis judge stream，用 parent/child 模式监督单个判题任务，并调用 Docker 沙箱执行代码。
 - `agent-worker`：消费 Redis agent stream，执行规划、作者、两个 critic、评估、修复和草稿持久化。
-- `judge-runtime`：构建 `fastoj-judge:latest` 镜像，提供多语言运行环境。
+- `judge-runtime`：构建 `lightningarena-judge:latest` 镜像，提供多语言运行环境。
 
-Compose 里 API 设置 `JUDGE_ASYNC=true`，表示提交优先进入 Redis 异步队列。对应代码配置在 [backend/core/config.py:33](../../backend/core/config.py#L33)，Compose 环境变量在 [docker-compose.yml:46](../../docker-compose.yml#L46)。
+Compose 里 API 设置 `ARENA_JUDGE_ASYNC=true`，表示提交优先进入 Redis 异步队列。对应代码配置在 [backend/core/config.py:33](../../backend/core/config.py#L33)，Compose 环境变量在 [docker-compose.yml:49](../../docker-compose.yml#L49)。
 
 ## 请求如何进入系统
 

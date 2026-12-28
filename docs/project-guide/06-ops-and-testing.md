@@ -17,18 +17,20 @@
 
 ## 本地运行方式
 
+升级旧环境前先按[迁移指南](../MIGRATION.md)核对数据卷和连接配置。
+
 本地运行默认使用 Docker Compose。PostgreSQL、Redis、API、Worker 和 judge runtime
 都由 Compose 管理；常规启动、UI 复查、数据库迁移和排障都不要在宿主机直接启动
 API/Worker，也不要依赖宿主机 PostgreSQL/Redis。
 
 ```bash
-cp .env.example .env
+test -f .env || cp .env.example .env
 docker compose ps
-docker compose up -d postgres redis api worker
+docker compose up -d postgres redis api worker agent-worker
 docker compose exec api uv run alembic -c backend/alembic.ini upgrade head
 ```
 
-服务拓扑来自 [docker-compose.yml:1](../../docker-compose.yml#L1)。API 默认通过 Compose 设置 `JUDGE_ASYNC=true`，并连接 Compose 内的 PostgreSQL 和 Redis，看 [docker-compose.yml:46](../../docker-compose.yml#L46)。常规启动、UI 复查和排障优先复用已有容器和镜像；只有首次环境缺镜像、Dockerfile 变更或明确需要重建时，才使用 `docker compose up --build`。
+服务拓扑来自 [docker-compose.yml:1](../../docker-compose.yml#L1)。API 默认通过 Compose 设置 `ARENA_JUDGE_ASYNC=true`，并连接 Compose 内的 PostgreSQL 和 Redis，看 [docker-compose.yml:49](../../docker-compose.yml#L49)。常规启动、UI 复查和排障优先复用已有容器和镜像；只有首次环境缺镜像、Dockerfile 变更或明确需要重建时，才使用 `docker compose up --build`。
 
 如果只做后端代码开发，宿主机侧仍然可以运行 lint/test，但 runtime 继续使用 Docker
 容器：
@@ -64,12 +66,12 @@ npm run dev
 
 配置类在 [backend/core/config.py:5](../../backend/core/config.py#L5)。它从 `.env` 读取：
 
-- `DATABASE_URL`
-- `REDIS_URL`
+- `ARENA_DATABASE_URL`
+- `ARENA_REDIS_URL`
 - JWT secret 和过期时间
 - Judge Docker 配置
 - Redis Stream 配置
-- Worker child-process watchdog 配置：`JUDGE_CHILD_PROCESS_ENABLED`、`JUDGE_TASK_HARD_TIMEOUT_SECONDS`、`JUDGE_CHILD_TERMINATE_GRACE_SECONDS`、`JUDGE_ACTIVE_TASK_TTL_SECONDS`
+- Worker child-process watchdog 配置：`ARENA_JUDGE_CHILD_PROCESS_ENABLED`、`ARENA_JUDGE_TASK_HARD_TIMEOUT_SECONDS`、`ARENA_JUDGE_CHILD_TERMINATE_GRACE_SECONDS`、`ARENA_JUDGE_ACTIVE_TASK_TTL_SECONDS`
 - AI provider 配置
 
 不要把真实 `.env`、API key、JWT 或生产数据库密码写进文档、日志或截图。
@@ -99,8 +101,8 @@ docker compose exec api uv run alembic -c backend/alembic.ini upgrade head
 ```bash
 uv run ruff check .
 uv run pytest
-cd frontend && npm run build
-cd frontend && npm test
+(cd frontend && npm run build)
+(cd frontend && npm test)
 ```
 
 如果改了 Docker、Worker、WebSocket/SSE、沙箱或真实提交流程，还要跑：
@@ -146,8 +148,8 @@ docker compose ps
 生产部署文档在 [docs/DEPLOYMENT.md](../DEPLOYMENT.md)。当前思路：
 
 1. GitHub Actions 跑 CI。
-2. 构建 API、Worker、Judge 镜像。
-3. 推送到 GHCR。
+2. 手动触发部署或在迁移完成后设置 `ARENA_AUTO_DEPLOY=true`，构建 API、Worker 和所需的 Judge 镜像。
+3. 推送到配置的镜像仓库，默认使用腾讯云容器镜像服务。
 4. SSH 到 Tencent Cloud 服务器。
 5. 上传生产 Compose 文件。
 6. pull 镜像并重启容器。
@@ -166,16 +168,16 @@ docker compose ps
 - Worker 是否能连接 Docker socket。
 - Worker heartbeat 是否存在。相关代码在 [backend/services/queue_service.py:44](../../backend/services/queue_service.py#L44)。
 - Worker active task marker 是否长期不变。可以用 `docker compose exec redis sh -lc 'for key in $(redis-cli --scan --pattern "judge:worker:active-task:*"); do echo "$key"; redis-cli GET "$key"; done'` 查看，里面有 `submission_id`、`message_id`、`last_progress_at` 和 `deadline_at`。
-- 生产环境如果没有 heartbeat 会返回 `503 Judge service unavailable`；只有 `DEBUG=true` 或 `JUDGE_INLINE_FALLBACK=true` 才允许 inline fallback。相关代码在 [backend/services/submission_service.py:265](../../backend/services/submission_service.py#L265) 和 [backend/services/submission_service.py:225](../../backend/services/submission_service.py#L225)。
+- 生产环境如果没有 heartbeat 会返回 `503 Judge service unavailable`；只有 `ARENA_DEBUG=true` 或 `ARENA_JUDGE_INLINE_FALLBACK=true` 才允许 inline fallback。相关代码在 [backend/services/submission_service.py:265](../../backend/services/submission_service.py#L265) 和 [backend/services/submission_service.py:225](../../backend/services/submission_service.py#L225)。
 
 ### 提交一直 judging
 
 优先区分是 child 卡住还是 parent/worker 崩了：
 
-- Child 卡住：parent 仍有 heartbeat，active task marker 会显示当前 submission。超过 `JUDGE_TASK_HARD_TIMEOUT_SECONDS` 后 parent 会 terminate/kill child，按 submission/message 标签清理残留 Docker judge 容器，并把任务 retry 或 dead-letter。
+- Child 卡住：parent 仍有 heartbeat，active task marker 会显示当前 submission。超过 `ARENA_JUDGE_TASK_HARD_TIMEOUT_SECONDS` 后 parent 会 terminate/kill child，按 submission/message 标签清理残留 Docker judge 容器，并把任务 retry 或 dead-letter。
 - Parent 崩溃：heartbeat 会消失，原 stream message 留在 pending；其他 worker 的 `claim_pending` 会在 owner heartbeat 失效后接管。
 - Compose 层：worker 服务配置了 `restart: unless-stopped`；进程崩溃会由 Docker 重启。healthcheck 只验证配置可 import 且 Redis 可 ping，不执行判题，也不会替代业务层 watchdog。
-- 残留容器：正常 Docker executor 路径会在 `finally` 里删除容器；如果 parent hard-kill child，child 可能来不及执行 `finally`。当前 parent 会清理当前 task 标签匹配的 `fastoj_judge_*` 容器，生产上仍建议监控残留容器数量。
+- 残留容器：正常 Docker executor 路径会在 `finally` 里删除容器；如果 parent hard-kill child，child 可能来不及执行 `finally`。当前 parent 会清理当前 task 标签匹配的 `lightningarena-judge-*` 容器，生产上仍建议监控残留容器数量。
 
 ### WebSocket 没有实时进度
 
@@ -193,8 +195,8 @@ docker compose ps
 
 - `judge-runtime` 镜像是否构建成功。
 - API/Worker 容器是否挂载 `/var/run/docker.sock`。
-- `JUDGE_CONTAINER_IMAGE` 是否等于当前 judge image。
-- `FASTOJ_ALLOW_UNSAFE_LOCAL_EXECUTION` 是否保持关闭。生产不要依赖 host subprocess。
+- `ARENA_JUDGE_CONTAINER_IMAGE` 是否等于当前 judge image。
+- `ARENA_ALLOW_UNSAFE_LOCAL_EXECUTION` 是否保持关闭。生产不要依赖 host subprocess。
 
 Docker 执行入口在 [backend/sandbox/executor.py:92](../../backend/sandbox/executor.py#L92)。
 
@@ -219,7 +221,7 @@ docker compose exec redis redis-cli XPENDING agent:tasks agent-workers
 docker compose exec redis redis-cli XLEN agent:dead-letter
 ```
 
-Worker 会用 `XAUTOCLAIM` 恢复超过 `AI_AGENT_PENDING_IDLE_MS` 的 pending 消息，
+Worker 会用 `XAUTOCLAIM` 恢复超过 `ARENA_AI_AGENT_PENDING_IDLE_MS` 的 pending 消息，
 并在多次异常后写入 `agent:dead-letter`。模型返回的普通 schema/质量失败会正常结束
 run，不会作为队列崩溃无限重试。API 写 Redis 失败时会回退到本进程 BackgroundTask，
 但生产仍应修复 Redis/agent-worker，而不是长期依赖回退。
@@ -227,8 +229,8 @@ run，不会作为队列崩溃无限重试。API 写 Redis 失败时会回退到
 质量诊断：
 
 ```bash
-uv run python -m backend.scripts.run_agent_quality_benchmark
-uv run python -m backend.scripts.agent_evaluation_report --limit 500
+uv run arena benchmark
+docker compose exec api uv run arena report --limit 500
 ```
 
 管理端的质量概览来自
@@ -256,7 +258,7 @@ uv run python -m backend.scripts.agent_evaluation_report --limit 500
 
 生产 API 自身会 gzip 大响应，并给 `/assets/*` 返回一年 immutable 缓存；HTML
 入口返回 `no-cache`。Nginx 示例在
-[`deploy/nginx/fastoj.conf.example`](../../deploy/nginx/fastoj.conf.example)。
+[`deploy/nginx/lightningarena.conf.example`](../../deploy/nginx/lightningarena.conf.example)。
 可以用 `curl -I --compressed` 检查 `Content-Encoding`、`Vary` 和
 `Cache-Control`。如果资源文件名带 hash，却每次都返回 `no-cache`，浏览器会重复
 验证；如果 HTML 被设置为 immutable，新部署又可能继续引用已经不存在的旧 chunk。
@@ -268,7 +270,7 @@ uv run python -m backend.scripts.agent_evaluation_report --limit 500
 - API health：[backend/main.py:106](../../backend/main.py#L106)
 - API startup tasks：[backend/main.py:112](../../backend/main.py#L112)
 - 静态压缩与缓存策略：[backend/main.py:42](../../backend/main.py#L42)
-- Nginx 生产示例：[deploy/nginx/fastoj.conf.example](../../deploy/nginx/fastoj.conf.example)
+- Nginx 生产示例：[deploy/nginx/lightningarena.conf.example](../../deploy/nginx/lightningarena.conf.example)
 - Queue heartbeat：[backend/services/queue_service.py:44](../../backend/services/queue_service.py#L44)
 - Agent queue：[backend/services/agent_queue_service.py](../../backend/services/agent_queue_service.py)
 - Agent worker：[backend/worker/agent_worker.py](../../backend/worker/agent_worker.py)

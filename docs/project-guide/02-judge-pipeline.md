@@ -1,6 +1,6 @@
 # 02. 判题链路深度讲解
 
-判题链路是 FastOJ 最核心、最值得在项目讲解中展开的部分。读完这篇后，应能从前端按钮一路讲到 Docker 容器执行，再讲回数据库和 WebSocket。
+判题链路是 LightningArena 最核心、最值得在项目讲解中展开的部分。读完这篇后，应能从前端按钮一路讲到 Docker 容器执行，再讲回数据库和 WebSocket。
 
 第一次读这篇时，先记住五个关键词：`Submission` 是一次判题请求，`TestCaseResult` 是每个用例的结果，Redis Stream message 是异步任务，worker heartbeat 表示是否有判题服务在线，active task marker 用来排障当前卡住的任务。
 
@@ -61,7 +61,7 @@ API 路由分别在 [backend/api/submissions/run.py:14](../../backend/api/submis
 - Function mode 包装：[backend/services/submission_service.py:192](../../backend/services/submission_service.py#L192)
 - 队列或 inline 判题选择：[backend/services/submission_service.py:225](../../backend/services/submission_service.py#L225)
 
-`SubmissionService` 里有一个重要生产边界：inline judge 只在 `DEBUG=true` 或显式 `JUDGE_INLINE_FALLBACK=true` 时允许。`DEBUG=false` 时必须走 Redis Worker；如果没有 live worker heartbeat、Redis 不可用，或入队失败，提交 API 返回 `503 Judge service unavailable`，不会让 FastAPI API 进程承担判题负载。提交前 heartbeat 检查入口看 [backend/services/submission_service.py:265](../../backend/services/submission_service.py#L265)，队列或 inline 策略入口看 [backend/services/submission_service.py:225](../../backend/services/submission_service.py#L225)。
+`SubmissionService` 里有一个重要生产边界：inline judge 只在 `ARENA_DEBUG=true` 或显式 `ARENA_JUDGE_INLINE_FALLBACK=true` 时允许。`ARENA_DEBUG=false` 时必须走 Redis Worker；如果没有 live worker heartbeat、Redis 不可用，或入队失败，提交 API 返回 `503 Judge service unavailable`，不会让 FastAPI API 进程承担判题负载。提交前 heartbeat 检查入口看 [backend/services/submission_service.py:265](../../backend/services/submission_service.py#L265)，队列或 inline 策略入口看 [backend/services/submission_service.py:225](../../backend/services/submission_service.py#L225)。
 
 ## QueueService：Redis Streams 核心
 
@@ -83,7 +83,7 @@ Heartbeat 用来判断是否有活着的判题 Worker：
 - 写入 heartbeat：[backend/services/queue_service.py:44](../../backend/services/queue_service.py#L44)
 - 扫描是否有活 Worker：[backend/services/queue_service.py:58](../../backend/services/queue_service.py#L58)
 
-API 在生产策略下用 heartbeat 做提交前检查：没有 live worker 时直接拒绝提交。开发调试时可以通过 `DEBUG=true` 或 `JUDGE_INLINE_FALLBACK=true` 允许 inline fallback。Worker 进程用后台 heartbeat 线程持续续期，避免长时间判题时 heartbeat 过期造成误判。
+API 在生产策略下用 heartbeat 做提交前检查：没有 live worker 时直接拒绝提交。开发调试时可以通过 `ARENA_DEBUG=true` 或 `ARENA_JUDGE_INLINE_FALLBACK=true` 允许 inline fallback。Worker 进程用后台 heartbeat 线程持续续期，避免长时间判题时 heartbeat 过期造成误判。
 
 ### active task marker
 
@@ -145,7 +145,7 @@ Worker 进程分成 parent 和 judge child 两层：
 
 这种设计的目的不是替代 Docker sandbox，而是避免 parent 卡在 Docker API、`container.exec_run()`、数据库调用或其他阻塞 I/O 时，Redis heartbeat 仍然显示 worker 存活而任务长期留在 judging。
 
-Parent 检测到 child 超过 `JUDGE_TASK_HARD_TIMEOUT_SECONDS` 时，会先 `terminate`，等待 `JUDGE_CHILD_TERMINATE_GRACE_SECONDS`，仍未退出则 `kill`，然后清理当前 task 标签匹配的残留 Docker 容器，并复用 consumer 的 `handle_task_failure` 做 retry/dead-letter 和状态发布。Child 崩溃或 spawn/start 失败但 parent 还活着时也走同一套失败处理。Parent 自己崩溃时 heartbeat 消失，原消息留在 Redis pending，后续由 `claim_pending` 接管。
+Parent 检测到 child 超过 `ARENA_JUDGE_TASK_HARD_TIMEOUT_SECONDS` 时，会先 `terminate`，等待 `ARENA_JUDGE_CHILD_TERMINATE_GRACE_SECONDS`，仍未退出则 `kill`，然后清理当前 task 标签匹配的残留 Docker 容器，并复用 consumer 的 `handle_task_failure` 做 retry/dead-letter 和状态发布。Child 崩溃或 spawn/start 失败但 parent 还活着时也走同一套失败处理。Parent 自己崩溃时 heartbeat 消失，原消息留在 Redis pending，后续由 `claim_pending` 接管。
 
 `JudgeTaskConsumer.process_task` 的职责：
 
@@ -190,7 +190,7 @@ Parent 检测到 child 超过 `JUDGE_TASK_HARD_TIMEOUT_SECONDS` 时，会先 `te
 - 非 root 用户运行：[backend/sandbox/executor.py:192](../../backend/sandbox/executor.py#L192)
 - 输出截断：[backend/sandbox/executor.py:261](../../backend/sandbox/executor.py#L261)
 
-生产约束是 Docker-first。只有显式打开 `FASTOJ_ALLOW_UNSAFE_LOCAL_EXECUTION` 才可能走宿主机 subprocess fallback，默认关闭，配置见 [backend/core/config.py:53](../../backend/core/config.py#L53)。
+生产约束是 Docker-first。只有显式打开 `ARENA_ALLOW_UNSAFE_LOCAL_EXECUTION` 才可能走宿主机 subprocess fallback，默认关闭，配置见 [backend/core/config.py:53](../../backend/core/config.py#L53)。
 
 ## 前端如何接收结果
 

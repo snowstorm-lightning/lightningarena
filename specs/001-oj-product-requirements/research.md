@@ -1,4 +1,4 @@
-# Research Report: FastOJ 技术调研
+# Research Report: LightningArena 技术调研
 
 **Created**: 2026-03-16
 **Feature**: 面向面试者的 OJ 平台

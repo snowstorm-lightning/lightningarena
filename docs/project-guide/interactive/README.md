@@ -1,13 +1,13 @@
 # 本地交互式系统导览
 
-交互式系统导览是仓库内的开发者教学页面，不属于 FastOJ 产品，也不会由生产 API 提供。
+交互式系统导览是仓库内的开发者教学页面，不属于 LightningArena 产品，也不会由生产 API 提供。
 
 ## 启动本地导览服务器
 
-先进入 FastOJ 仓库根目录：
+先进入 LightningArena 仓库根目录：
 
 ```bash
-cd /path/to/fastoj
+cd /path/to/lightningarena
 ```
 
 然后启动仅监听本机的静态文件服务器：
@@ -28,7 +28,7 @@ uv run python -m http.server 8765 --bind 127.0.0.1
 ## 不启动服务器也可以使用
 
 也可以直接用浏览器打开
-[index.html](index.html)。这种方式不需要 FastOJ、PostgreSQL、Redis 或 Docker 正在运行。
+[index.html](index.html)。这种方式不需要 LightningArena、PostgreSQL、Redis 或 Docker 正在运行。
 
 部分浏览器会限制 `file://` 页面打开源码或使用剪贴板。遇到这种情况，使用上面的本地服务器
 方式即可。页面始终会显示仓库相对路径和可复制的 `rg` 命令，因此也可以在终端或编辑器中

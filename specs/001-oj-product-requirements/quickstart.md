@@ -1,4 +1,7 @@
-# Quickstart Guide: FastOJ 开发环境搭建
+# Quickstart Guide: LightningArena 开发环境搭建
+
+> 这份早期规格保留了当时的示例拓扑。当前安装请使用[中文 README](../../README.zh-CN.md)，
+> 已有数据请先阅读[迁移指南](../../docs/MIGRATION.md)。
 
 **Created**: 2026-03-16
 **Feature**: 面向面试者的 OJ 平台
@@ -18,8 +21,8 @@
 ### 2.1 克隆项目
 
 ```bash
-git clone https://github.com/your-repo/fastoj.git
-cd fastoj
+git clone https://github.com/snowstorm-lightning/lightningarena.git
+cd lightningarena
 ```
 
 ### 2.2 启动基础服务 (PostgreSQL + Redis)
@@ -37,9 +40,9 @@ services:
   postgres:
     image: postgres:14
     environment:
-      POSTGRES_DB: fastoj
-      POSTGRES_USER: fastoj
-      POSTGRES_PASSWORD: fastoj_secret
+      POSTGRES_DB: lightningarena
+      POSTGRES_USER: lightningarena
+      POSTGRES_PASSWORD: lightningarena_secret
     ports:
       - "5432:5432"
     volumes:
@@ -64,8 +67,8 @@ volumes:
 cp .env.example .env
 
 # 编辑 .env 文件
-DATABASE_URL=postgresql://fastoj:fastoj_secret@localhost:5432/fastoj
-REDIS_URL=redis://localhost:6379/0
+ARENA_DATABASE_URL=postgresql://lightningarena:lightningarena_secret@localhost:5432/lightningarena
+ARENA_REDIS_URL=redis://localhost:6379/0
 SECRET_KEY=your-secret-key-here
 ```
 
@@ -131,8 +134,8 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - DATABASE_URL=postgresql://fastoj:fastoj_secret@postgres:5432/fastoj
-      - REDIS_URL=redis://redis:6379/0
+      - ARENA_DATABASE_URL=postgresql://lightningarena:lightningarena_secret@postgres:5432/lightningarena
+      - ARENA_REDIS_URL=redis://redis:6379/0
     depends_on:
       - postgres
       - redis
@@ -142,8 +145,8 @@ services:
       context: .
       dockerfile: Dockerfile.worker
     environment:
-      - DATABASE_URL=postgresql://fastoj:fastoj_secret@postgres:5432/fastoj
-      - REDIS_URL=redis://redis:6379/0
+      - ARENA_DATABASE_URL=postgresql://lightningarena:lightningarena_secret@postgres:5432/lightningarena
+      - ARENA_REDIS_URL=redis://redis:6379/0
     depends_on:
       - postgres
       - redis
@@ -179,7 +182,7 @@ curl http://localhost:8000/api/v1/health
 
 ```bash
 cd backend/sandbox
-docker build -t fastoj-judge:latest -f Dockerfile.judge .
+docker build -t lightningarena-judge:latest -f Dockerfile.judge .
 ```
 
 `Dockerfile.judge` 示例:
@@ -211,7 +214,7 @@ CMD ["/bin/bash"]
 # backend/core/config.py
 class Settings(BaseSettings):
     # 判题配置
-    JUDGE_CONTAINER_IMAGE = "fastoj-judge:latest"
+    JUDGE_CONTAINER_IMAGE = "lightningarena-judge:latest"
     JUDGE_TIMEOUT = 30  # 最大判题时间（秒）
     JUDGE_MAX_RETRIES = 3
 
@@ -259,13 +262,13 @@ python -m pytest backend/tests/integration/test_judge.py -v
 ## 6. 常见问题
 
 ### Q: Worker 无法连接到 Redis
-A: 检查 `REDIS_URL` 环境变量配置，确保 Redis 服务正常运行
+A: 检查 `ARENA_REDIS_URL` 环境变量配置，确保 Redis 服务正常运行
 
 ### Q: 判题超时
 A: 检查沙箱容器镜像是否正确构建，增加 `JUDGE_TIMEOUT` 配置
 
 ### Q: 数据库连接失败
-A: 确保 PostgreSQL 服务运行中，检查 `DATABASE_URL` 配置格式
+A: 确保 PostgreSQL 服务运行中，检查 `ARENA_DATABASE_URL` 配置格式
 
 ### Q: 前端无法连接 API
 A: 检查 API 服务端口是否正确暴露，CORS 配置是否正确

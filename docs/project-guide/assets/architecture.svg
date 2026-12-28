@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1120" height="700" viewBox="0 0 1120 700" role="img" aria-labelledby="title desc">
-  <title id="title">FastOJ 分层运行架构</title>
+  <title id="title">LightningArena 分层运行架构</title>
   <desc id="desc">React 通过 FastAPI 访问 PostgreSQL。FastAPI 通过 Redis 调度 Judge Worker 和 Agent Worker；Judge Worker 调用 Docker 沙箱，Agent Worker 调用 AI Provider。</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
@@ -24,7 +24,7 @@
     </style>
   </defs>
   <rect class="bg" width="1120" height="700"/>
-  <text x="44" y="48" class="title">FastOJ 分层运行架构</text>
+  <text x="44" y="48" class="title">LightningArena 分层运行架构</text>
   <text x="44" y="78" class="subtitle">先看组件职责；判题、Agent 和状态回传的细节在交互式系统导览中逐步展开</text>
 
   <rect x="36" y="108" width="220" height="536" class="lane"/>

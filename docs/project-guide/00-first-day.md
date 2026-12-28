@@ -1,6 +1,6 @@
 # 00. 第一天上手：先跑通，再读代码
 
-这是一篇为第一次接触 FastOJ 的开发者准备的动手导览。目标不是一次理解所有实现，而是在
+这是一篇为第一次接触 LightningArena 的开发者准备的动手导览。目标不是一次理解所有实现，而是在
 30–60 分钟内建立正确的第一印象：项目有哪些运行组件、用户如何完成一次判题、代码入口
 在哪里，以及环境出问题时先看什么。
 
@@ -26,15 +26,16 @@
 - Python 3.11+ 和 `uv`，用于宿主机侧 lint 与后端测试。
 - Node.js `20.19+` 或 `22.12+`、npm `10+`，用于前端开发和测试。
 
-只想体验产品时，可以先访问 README 中的在线地址，不必先搭环境。准备参与开发时，再完成
-本地闭环。WSL 用户应把仓库放在 Linux 文件系统，例如 `~/projects`，避免 `/mnt/c` 的
+目标域名尚待切换。已有数据时，启动前先阅读[迁移指南](../MIGRATION.md)。
+WSL 用户应把仓库放在 Linux 文件系统，例如 `~/projects`，避免 `/mnt/c` 的
 文件语义和 I/O 性能问题。
 
 ## 第一步：认识顶层目录
 
-先只看这五处：
+先了解以下入口：
 
 ```text
+lightningarena/        Python 包、arena 命令行和质量评测数据集
 backend/              FastAPI、业务服务、Worker、沙箱和数据模型
 frontend/             React/TypeScript 页面与 API client
 tests/                后端测试
@@ -49,9 +50,9 @@ docker-compose.yml    本地运行拓扑
 在仓库根目录执行：
 
 ```bash
-cp .env.example .env
+test -f .env || cp .env.example .env
 docker compose ps
-docker compose up -d postgres redis api worker
+docker compose up -d postgres redis api worker agent-worker
 docker compose exec api uv run alembic -c backend/alembic.ini upgrade head
 docker compose ps
 ```
@@ -171,7 +172,7 @@ npm run build
 
 在继续之前，确认你能回答：
 
-1. FastOJ 本地页面和 health API 的地址是什么？
+1. LightningArena 本地页面和 health API 的地址是什么？
 2. Run 和 Submit 最明显的产品区别是什么？
 3. 哪四个 Compose 服务构成最小运行闭环？
 4. 一个页面请求如何从 Network 面板定位到后端路由？

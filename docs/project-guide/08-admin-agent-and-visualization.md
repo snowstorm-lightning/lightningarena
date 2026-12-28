@@ -1,6 +1,6 @@
 # 08. 管理员 Agent 与题解可视化
 
-这篇专门讲 FastOJ 的管理员出题/导入 Agent，以及它和题解可视化之间的关系。它比
+这篇专门讲 LightningArena 的管理员出题/导入 Agent，以及它和题解可视化之间的关系。它比
 [04-ai-and-safety.md](04-ai-and-safety.md) 更偏实现设计：为什么要这样分层、一次
 Agent run 会经过哪些状态、哪些数据能进入模型、哪些数据只能留在管理员侧、可视化 JSON
 如何从 Agent 草稿一路到普通用户页面。
@@ -34,7 +34,7 @@ Agent run 会经过哪些状态、哪些数据能进入模型、哪些数据只�
 
 管理员 Agent 不是一个“模型返回什么就直接发布”的功能。它的设计目标有四个：
 
-1. **内容生产效率**：管理员可以原创出题，也可以导入已有材料并改写成 FastOJ 草稿。
+1. **内容生产效率**：管理员可以原创出题，也可以导入已有材料并改写成 LightningArena 草稿。
 2. **发布前质量门槛**：草稿必须经过 schema、用例、官方解法和沙箱校验；失败可以有限次自修复。
 3. **可追踪可返工**：每次运行保存 `AgentRun` 和 `AgentStep`，前端能通过会话、时间线、SSE、追问和重试看清楚发生了什么。
 4. **学习体验一致**：Agent 尽量生成和官方题解匹配的 `visualization`，发布后普通用户在题解底部进入可视化页；如果题目没有 Agent spec，前端再回退到题目定制或通用模板。
@@ -235,7 +235,7 @@ AI 时也使用安全上下文。
 
 ## 题解可视化链路
 
-FastOJ 的可视化有三层来源，优先级从高到低：
+LightningArena 的可视化有三层来源，优先级从高到低：
 
 1. **题目级 Agent spec**：`Problem.visualization_json`。新增原创/导入题如果 Agent 生成了可视化，前端优先展示它。
 2. **seed 题定制 demo**：`DEMO_FACTORIES` 中为特定 slug 写的题目专属演示，入口在 [frontend/src/lib/algorithmVisualizations.ts:985](../../frontend/src/lib/algorithmVisualizations.ts#L985)。
@@ -339,15 +339,15 @@ cd frontend && npm test -- api.test.ts
 ```bash
 uv run ruff check .
 uv run pytest
-cd frontend && npm run build
-cd frontend && npm test
+(cd frontend && npm run build)
+(cd frontend && npm test)
 ```
 
 ## 讲解口径
 
 可以这样总结 Agent：
 
-FastOJ 的管理员 Agent 是一个有审计、有校验、有安全边界的内容生产流水线。模型只负责提出结构化草稿，服务端负责验证合同、运行官方解法、清洗修复上下文、记录步骤、保护隐藏用例和导入原文。管理员通过 session timeline 追踪每次生成、追问失败原因、带 guidance 重试，并且只有 validated draft 能审批成正式题目。题解可视化也是这条流水线的一部分：Agent 可以生成题解匹配的 renderable state spec，发布后前端优先展示它；没有 spec 时再使用题目专属或算法族模板兜底。
+LightningArena 的管理员 Agent 是一个有审计、有校验、有安全边界的内容生产流水线。模型只负责提出结构化草稿，服务端负责验证合同、运行官方解法、清洗修复上下文、记录步骤、保护隐藏用例和导入原文。管理员通过 session timeline 追踪每次生成、追问失败原因、带 guidance 重试，并且只有 validated draft 能审批成正式题目。题解可视化也是这条流水线的一部分：Agent 可以生成题解匹配的 renderable state spec，发布后前端优先展示它；没有 spec 时再使用题目专属或算法族模板兜底。
 
 ## 本章检查点
 

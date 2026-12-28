@@ -1,8 +1,8 @@
-# FastOJ
+# LightningArena
 
 English | [简体中文](README.zh-CN.md)
 
-Live demo: [fastoj.snowstormlightning.top](https://fastoj.snowstormlightning.top)
+The target domain is `arena.snowstormlightning.top`. The rollout and DNS switch are pending.
 
 ![Python 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-API-009688?logo=fastapi&logoColor=white)
@@ -11,19 +11,24 @@ Live demo: [fastoj.snowstormlightning.top](https://fastoj.snowstormlightning.top
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14+-4169E1?logo=postgresql&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-Streams-DC382D?logo=redis&logoColor=white)
 
-FastOJ is a production-shaped AI online judge for interview practice. It pairs a
-LeetCode-style learner experience with the systems work that makes an OJ real:
-FastAPI, PostgreSQL, Redis Streams, Docker sandbox judging, a React/Monaco
-workbench, bilingual UI, admin authoring workflows, and AI feedback that is kept
-outside the hidden-test boundary.
+LightningArena is the Lightning platform for training and evaluating autonomous
+coding agents.
 
-The repository is useful as both a runnable practice product and a compact
-systems case study. You can practice on the bundled 108+ problem catalog, inspect
-how submissions move through queue workers and Docker isolation, and see how AI
-features can be designed without leaking hidden cases.
+**Available today** — Practice 108 algorithm problems in a bilingual workbench,
+run public samples, and submit code to an isolated Docker judge. AI tools provide
+hints and feedback. Administrators can author problems with multiple agents and
+evaluate draft quality against deterministic checks.
+
+**Planned** — Train and evaluate autonomous agents on algorithm problems and
+repository-level software engineering tasks, with LightningMind for model
+training and LightningLab for autonomous research.
+
+**Upgrading an existing installation?** Read the [migration guide](docs/MIGRATION.md)
+before starting Compose. Changing the project name changes the default volume
+names. Keep the original environment file and back up both data stores.
 
 New to the codebase? Start with the
-[FastOJ newcomer guide](docs/project-guide/README.md), then complete the
+[LightningArena newcomer guide](docs/project-guide/README.md), then complete the
 [first-day walkthrough](docs/project-guide/00-first-day.md). The guide now starts
 with a runnable Run/Submit loop, builds a system map, traces one real request,
 walks through a first low-risk contribution, and only then branches into
@@ -33,9 +38,9 @@ The repository-local
 clickable system, judge, data-lifecycle, and Agent-quality walkthroughs without
 adding developer documentation to the production product or API routes.
 
-## Why It Stands Out
+## Current Features
 
-- **A real judge path, not a mock executor.** Submissions are persisted by
+- **Sandbox judging.** Submissions are persisted by
   FastAPI, queued through Redis Streams, consumed by a supervised worker, and run
   inside locked-down Docker sandbox containers.
 - **Two problem modes.** The same platform supports starter-frame function tasks
@@ -44,7 +49,7 @@ adding developer documentation to the production product or API routes.
 - **AI that knows the boundary.** Hints, explanations, reviews, chat, and admin
   Agents use public samples, verdicts, user code, and safe summaries. Hidden
   testcase input, expected output, and actual output stay out of learner prompts.
-- **Visual learning, not only answer text.** Official solutions can link into
+- **Visual learning.** Official solutions can link into
   interactive algorithm visualizations with operations, decisions, state deltas,
   invariants, and renderable panes such as topological queues, bit tables,
   windows, stacks, grids, heaps, DSU rows, and graph frontiers.
@@ -88,28 +93,30 @@ adding developer documentation to the production product or API routes.
 
 ## Page Showcase
 
-Screenshots below were refreshed from a local `demo_admin` session against the
-Docker API and Vite frontend. The UI supports both light and dark themes, and
-Chinese can be toggled from the header.
+These screenshots show the local production frontend build with public seed
+problems and simulated API responses for accounts, statistics and model availability.
 
 | Problem Library | Coding Workbench |
 | --- | --- |
-| ![FastOJ problem library with filters, recommendation, progress metrics, and problem cards](docs/screenshots/library-en.png) | ![FastOJ coding workbench with statement, Monaco editor, run inputs, result panel, and AI judge copilot](docs/screenshots/workbench-en.png) |
+| ![LightningArena problem library with filters, recommendation, progress metrics, and problem cards](docs/screenshots/library-en.png) | ![LightningArena coding workbench with statement, Monaco editor, run inputs, result panel, and AI judge copilot](docs/screenshots/workbench-en.png) |
 | Searchable catalog with filters, totals, completion stats, recommendation entry, card/list layouts, mode badges, and per-problem acceptance metrics. | Three-panel practice surface with statement, editor, public-run input, result area, realtime judging hooks, and a context-aware AI copilot. |
 
 | Algorithm Visualizer | Learning Graph |
 | --- | --- |
-| ![FastOJ algorithm visualizer for Alien Dictionary with topological sort steps, state panes, and controls](docs/screenshots/visualizer-en.png) | ![FastOJ learning graph with prerequisite edges, topic cards, mastery counts, and node details](docs/screenshots/graph-en.png) |
+| ![LightningArena algorithm visualizer for Alien Dictionary with topological sort steps, state panes, and controls](docs/screenshots/visualizer-en.png) | ![LightningArena learning graph with prerequisite edges, topic cards, mastery counts, and node details](docs/screenshots/graph-en.png) |
 | Problem-specific and template-based walkthroughs show inputs, invariants, operations, decisions, deltas, visual state, and step controls. | React Flow learning path maps prerequisites, advanced topics, combined techniques, progress counts, and shortcuts into related practice. |
 
 | Admin Agent Console | Auth Flow |
 | --- | --- |
-| ![FastOJ admin Problem Agent console with model selection, target languages, constraints, sessions, timeline, and draft preview](docs/screenshots/admin-en.png) | ![FastOJ login and registration screen filled with a demo admin account](docs/screenshots/auth-en.png) |
+| ![LightningArena admin Problem Agent console with model selection, target languages, constraints, sessions, timeline, and draft preview](docs/screenshots/admin-en.png) | ![LightningArena login and registration screen filled with a demo admin account](docs/screenshots/auth-en.png) |
 | Admins configure target languages, constraints, authoring/import mode, model profile, draft sessions, sanitized timelines, and preview panels before publishing. | Dedicated login/register surface keeps accounts, submissions, drafts, settings, and AI feedback tied together. |
 
 ## Quick Start
 
-The Docker Compose path is the fastest way to try the full product.
+These instructions are for a fresh installation. The Python package is
+`lightningarena` (CLI `arena`) and the frontend package is `lightningarena-web`.
+Application settings use `ARENA_`. New installs use the `lightningarena` database
+and `lightningarena-` image prefix.
 
 Linux/WSL prerequisites:
 
@@ -121,17 +128,17 @@ Linux/WSL prerequisites:
   fast and preserve Linux file semantics.
 
 ```bash
-git clone https://github.com/snowstorm-lightning/fastoj.git
-cd fastoj
-cp .env.example .env
-docker compose up -d postgres redis api worker
+git clone https://github.com/snowstorm-lightning/lightningarena.git
+cd lightningarena
+test -f .env || cp .env.example .env
+docker compose up -d postgres redis api worker agent-worker
 ```
 
 On Windows PowerShell:
 
 ```powershell
-Copy-Item .env.example .env
-docker compose up -d postgres redis api worker
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+docker compose up -d postgres redis api worker agent-worker
 ```
 
 Open:
@@ -149,21 +156,21 @@ docker compose exec api uv run python -m backend.scripts.seed_data
 Create the first administrator from a trusted shell:
 
 ```bash
-docker compose exec api uv run python -m backend.scripts.create_admin --username admin --email admin@example.com
+docker compose exec api uv run arena create-admin --username admin --email admin@example.com
 ```
 
-The admin script prompts for a password without echoing it. For unattended local
-automation, set `FASTOJ_ADMIN_PASSWORD` in the trusted execution environment
-instead of passing secrets through shell history.
+The admin script prompts for a password without echoing it. For automation,
+set `ARENA_ADMIN_PASSWORD` in a trusted shell and forward it with
+`docker compose exec -T -e ARENA_ADMIN_PASSWORD api uv run arena create-admin`
+and the same username and email options.
 
-The README screenshots were captured with a disposable local account named
-`demo_admin`. To create a similar throwaway admin for local review, use the same
-trusted-shell script with your own password and `--reset-password` if the account
-already exists.
+Run `uv run arena --help` to list commands. The bundled `uv run arena benchmark`
+checks the problem-authoring quality gate offline. Database-backed commands
+such as `docker compose exec api uv run arena report` use the API container's settings.
 
 ## Local Development
 
-Local FastOJ runtime is Docker-first. PostgreSQL, Redis, API, Worker, and judge
+Local LightningArena runtime is Docker-first. PostgreSQL, Redis, API, Worker, and judge
 runtime should be started and reused through Docker Compose; do not run the API
 or Worker directly on the host for normal local development. Run Alembic against
 the Docker-managed database from inside the API container.
@@ -171,9 +178,9 @@ the Docker-managed database from inside the API container.
 Backend/runtime:
 
 ```bash
-cp .env.example .env
+test -f .env || cp .env.example .env
 docker compose ps
-docker compose up -d postgres redis api worker
+docker compose up -d postgres redis api worker agent-worker
 docker compose exec api uv run alembic -c backend/alembic.ini upgrade head
 docker compose ps
 ```
@@ -195,16 +202,16 @@ npm run dev
 ```
 
 The Vite dev server can call the same-origin API by default. Set
-`VITE_API_BASE_URL` only when the API runs on a separate origin.
+`ARENA_PUBLIC_API_BASE_URL` only when the API runs on a separate origin.
 
-Docker Compose and production set `JUDGE_ASYNC=true` with
-`JUDGE_INLINE_FALLBACK=false`, so a missing Redis/worker path returns
+Docker Compose and production set `ARENA_JUDGE_ASYNC=true` with
+`ARENA_JUDGE_INLINE_FALLBACK=false`, so a missing Redis/worker path returns
 `503 Judge service unavailable` instead of moving submission load into the API
 process.
 
 The worker also runs each queued judge task in a child process by default. The
 parent process keeps the Redis heartbeat, records an active-task marker, and
-terminates a stuck child after `JUDGE_TASK_HARD_TIMEOUT_SECONDS` before retrying
+terminates a stuck child after `ARENA_JUDGE_TASK_HARD_TIMEOUT_SECONDS` before retrying
 or dead-lettering the stream message.
 
 ## AI Configuration
@@ -213,52 +220,52 @@ AI is disabled by default, so the core OJ flow works without any model server or
 API key.
 
 ```bash
-AI_PROVIDER=disabled
+ARENA_AI_PROVIDER=disabled
 ```
 
 Hosted OpenAI-compatible provider example:
 
 ```bash
-AI_PROVIDER=openai_compatible
-AI_BASE_URL=https://api.deepseek.com
-AI_API_KEY=your-provider-key
-AI_MODEL=deepseek-v4-flash
+ARENA_AI_PROVIDER=openai_compatible
+ARENA_AI_BASE_URL=https://api.deepseek.com
+ARENA_AI_API_KEY=your-provider-key
+ARENA_AI_MODEL=deepseek-v4-flash
 ```
 
 Named profiles used by the in-page model selector:
 
 ```bash
-AI_DEEPSEEK_BASE_URL=https://api.deepseek.com
-AI_DEEPSEEK_API_KEY=your-provider-key
-AI_DEEPSEEK_MODEL=deepseek-v4-flash
+ARENA_AI_DEEPSEEK_BASE_URL=https://api.deepseek.com
+ARENA_AI_DEEPSEEK_API_KEY=your-provider-key
+ARENA_AI_DEEPSEEK_MODEL=deepseek-v4-flash
 
-AI_DEEPSEEK_PRO_BASE_URL=https://api.deepseek.com
-AI_DEEPSEEK_PRO_API_KEY=your-provider-key
-AI_DEEPSEEK_PRO_MODEL=deepseek-v4-pro
-AI_DEEPSEEK_PRO_TIMEOUT_SECONDS=180
-AI_DEEPSEEK_PRO_MAX_OUTPUT_TOKENS=16000
-AI_AUTHORING_REPAIR_ATTEMPTS=6
-AI_MULTI_AGENT_ENABLED=true
-AI_AGENT_EVALUATOR_PROFILE=
-AI_AGENT_QUALITY_THRESHOLD=82
-AI_AGENT_QUALITY_REPAIR_ATTEMPTS=2
-AI_AGENT_MUTATION_TESTING_ENABLED=true
-AI_AGENT_MUTATION_SCORE_THRESHOLD=0.60
-AI_LEARNER_RESPONSE_EVALUATION_ENABLED=true
-AI_AGENT_ASYNC=true
-AI_AGENT_TASK_MAX_RETRIES=3
-AI_AGENT_PENDING_IDLE_MS=30000
-AI_AGENT_WORKER_HEARTBEAT_TTL_SECONDS=15
+ARENA_AI_DEEPSEEK_PRO_BASE_URL=https://api.deepseek.com
+ARENA_AI_DEEPSEEK_PRO_API_KEY=your-provider-key
+ARENA_AI_DEEPSEEK_PRO_MODEL=deepseek-v4-pro
+ARENA_AI_DEEPSEEK_PRO_TIMEOUT_SECONDS=180
+ARENA_AI_DEEPSEEK_PRO_MAX_OUTPUT_TOKENS=16000
+ARENA_AI_AUTHORING_REPAIR_ATTEMPTS=6
+ARENA_AI_MULTI_AGENT_ENABLED=true
+ARENA_AI_AGENT_EVALUATOR_PROFILE=
+ARENA_AI_AGENT_QUALITY_THRESHOLD=82
+ARENA_AI_AGENT_QUALITY_REPAIR_ATTEMPTS=2
+ARENA_AI_AGENT_MUTATION_TESTING_ENABLED=true
+ARENA_AI_AGENT_MUTATION_SCORE_THRESHOLD=0.60
+ARENA_AI_LEARNER_RESPONSE_EVALUATION_ENABLED=true
+ARENA_AI_AGENT_ASYNC=true
+ARENA_AI_AGENT_TASK_MAX_RETRIES=3
+ARENA_AI_AGENT_PENDING_IDLE_MS=30000
+ARENA_AI_AGENT_WORKER_HEARTBEAT_TTL_SECONDS=15
 
-AI_QWEN_BASE_URL=http://host.docker.internal:8080/v1
-AI_QWEN_API_KEY=sk-no-key-required
-AI_QWEN_MODEL=qwen2.5-coder-7b-instruct-q4_k_m
+ARENA_AI_QWEN_BASE_URL=http://host.docker.internal:8080/v1
+ARENA_AI_QWEN_API_KEY=sk-no-key-required
+ARENA_AI_QWEN_MODEL=qwen2.5-coder-7b-instruct-q4_k_m
 ```
 
 For normal OpenAI-compatible DeepSeek API calls, use `deepseek-v4-pro` or
 `deepseek-v4-flash` directly.
 
-FastOJ exposes `GET /api/v1/ai/profiles` for the frontend model selector. The
+LightningArena exposes `GET /api/v1/ai/profiles` for the frontend model selector. The
 API checks the configured profiles in the background with a short timeout and
 caches availability for 60 seconds. Regular users only see currently available
 profiles; administrators can also see unavailable profiles and a safe failure
@@ -288,21 +295,21 @@ Agent evaluation commands:
 
 ```bash
 # Versioned, deterministic gate regression dataset
-uv run python -m backend.scripts.run_agent_quality_benchmark
+uv run arena benchmark
 
 # Aggregated scores, repair rounds, role counts, and human agreement from PostgreSQL
-uv run python -m backend.scripts.agent_evaluation_report --limit 500
+docker compose exec api uv run arena report --limit 500
 ```
 
 ### Local Qwen Deployment
 
-FastOJ talks to local Qwen through llama.cpp's OpenAI-compatible
+LightningArena talks to local Qwen through llama.cpp's OpenAI-compatible
 `llama-server`. The tested profile uses the official
 [Qwen/Qwen2.5-Coder-7B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF)
 model with the `Q4_K_M` quantization and the local model id
 `qwen2.5-coder-7b-instruct-q4_k_m`.
 
-FastOJ does not ship model files or `llama-server`. Keep them outside the
+LightningArena does not ship model files or `llama-server`. Keep them outside the
 repository, for example under `$HOME/Models/qwen` on Linux/WSL or
 `%USERPROFILE%\Models\qwen` on Windows, so large binaries and model weights never
 enter git.
@@ -451,7 +458,7 @@ if (-not (Test-Path $server)) {
 If the machine has no supported GPU, remove or lower `-ngl`. Keep the server
 listening on `127.0.0.1:8080`; the API path is `http://127.0.0.1:8080/v1`.
 
-If you use another GGUF file, keep `--alias`, `AI_MODEL`, and `AI_QWEN_MODEL`
+If you use another GGUF file, keep `--alias`, `ARENA_AI_MODEL`, and `ARENA_AI_QWEN_MODEL`
 aligned.
 
 Quick alternative: if `llama-server` is already installed and you do not need a
@@ -479,7 +486,7 @@ llama-server `
   -ngl 999
 ```
 
-Smoke-test the local server before starting FastOJ:
+Smoke-test the local server before starting LightningArena:
 
 ```bash
 curl --noproxy '*' http://127.0.0.1:8080/v1/models
@@ -546,28 +553,28 @@ Invoke-RestMethod http://127.0.0.1:8080/v1/models
 docker compose up
 ```
 
-For detached FastOJ containers, run this in Shell 2 after the model server is
+For detached LightningArena containers, run this in Shell 2 after the model server is
 already running:
 
 ```bash
 docker compose up -d
 ```
 
-When FastOJ runs through Docker Compose, containers reach the host Qwen service
+When LightningArena runs through Docker Compose, containers reach the host Qwen service
 through `host.docker.internal`, so `.env` should contain the container-facing
 URL below. The Compose file maps `host.docker.internal` to Docker's
 `host-gateway` for native Linux while remaining compatible with Docker Desktop
 and WSL.
 
 ```bash
-AI_PROVIDER=openai_compatible
-AI_BASE_URL=http://host.docker.internal:8080/v1
-AI_API_KEY=sk-no-key-required
-AI_MODEL=qwen2.5-coder-7b-instruct-q4_k_m
+ARENA_AI_PROVIDER=openai_compatible
+ARENA_AI_BASE_URL=http://host.docker.internal:8080/v1
+ARENA_AI_API_KEY=sk-no-key-required
+ARENA_AI_MODEL=qwen2.5-coder-7b-instruct-q4_k_m
 
-AI_QWEN_BASE_URL=http://host.docker.internal:8080/v1
-AI_QWEN_API_KEY=sk-no-key-required
-AI_QWEN_MODEL=qwen2.5-coder-7b-instruct-q4_k_m
+ARENA_AI_QWEN_BASE_URL=http://host.docker.internal:8080/v1
+ARENA_AI_QWEN_API_KEY=sk-no-key-required
+ARENA_AI_QWEN_MODEL=qwen2.5-coder-7b-instruct-q4_k_m
 ```
 
 Restart the API after changing `.env`:
@@ -576,7 +583,7 @@ Restart the API after changing `.env`:
 docker compose up -d api
 ```
 
-When FastOJ runs through Docker Compose, keep host model URLs configured with
+When LightningArena runs through Docker Compose, keep host model URLs configured with
 `host.docker.internal` so containers can reach the host service.
 
 Stop foreground `docker compose up` with `Ctrl+C`. Stop the local Qwen service
@@ -602,28 +609,27 @@ templates `.env.example` and `.env.prod.example`.
 
 ## CI/CD Deployment
 
-FastOJ includes GitHub Actions for pull-request checks and server deployment:
+LightningArena includes GitHub Actions for pull-request checks and server deployment:
 
 - `.github/workflows/ci.yml` runs backend lint/tests and frontend build/tests
   for pull requests and `master` pushes that include code or configuration
   changes. Documentation-only changes (`*.md`, `docs/**`, `specs/**`) are
   ignored.
-- `.github/workflows/deploy.yml` builds API and worker images in GitHub
-  Actions, pushes them to the configured container registry, builds the stable
-  judge runtime image only when needed, then SSHes to the server as `ubuntu` to
-  pull API/worker images and restart containers. Documentation-only `master`
-  pushes do not trigger deployment.
+- `.github/workflows/deploy.yml` publishes images and restarts production on
+  manual dispatch. Automatic rollout on code pushes to `master` requires the
+  repository variable `ARENA_AUTO_DEPLOY=true`. Leave it unset until the server
+  environment, registry and data migration have been verified.
 
 Use `.env` as the runtime environment filename in both places. Locally, copy
 `.env.example` to `.env`; on the server, copy `.env.prod.example` to
-`/opt/projects/fastoj/.env` and edit real secrets there. A separate `.env.dev` is not
+`/opt/projects/lightningarena/.env` and edit real secrets there. A separate `.env.dev` is not
 required for the normal local-plus-server workflow.
 
 Full deployment steps are in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 The API image serves the production Vite build with gzip compression, one-year
 immutable caching for hashed `/assets/*` files, and revalidation for the HTML
 entrypoint. A ready-to-adapt HTTPS reverse-proxy example is included at
-[`deploy/nginx/fastoj.conf.example`](deploy/nginx/fastoj.conf.example).
+[`deploy/nginx/lightningarena.conf.example`](deploy/nginx/lightningarena.conf.example).
 
 ## Safety Model
 
@@ -643,11 +649,11 @@ entrypoint. A ready-to-adapt HTTPS reverse-proxy example is included at
   frontend stores both and refreshes the access token once when an authenticated
   request returns 401.
 - Production judging uses Docker sandbox execution. The
-  `FASTOJ_ALLOW_UNSAFE_LOCAL_EXECUTION=true` escape hatch is for local
+  `ARENA_ALLOW_UNSAFE_LOCAL_EXECUTION=true` escape hatch is for local
   development only.
 - Production submissions require the Redis Streams worker path. Inline judge
-  fallback is limited to `DEBUG=true` or an explicit
-  `JUDGE_INLINE_FALLBACK=true` local override.
+  fallback is limited to `ARENA_DEBUG=true` or an explicit
+  `ARENA_JUDGE_INLINE_FALLBACK=true` local override.
 - Judge workers supervise each task in a separate child process. This protects
   the worker parent from Docker API or database call hangs, while Docker remains
   the actual sandbox boundary for untrusted user code.
@@ -662,14 +668,14 @@ entrypoint. A ready-to-adapt HTTPS reverse-proxy example is included at
   truncation, timeout kill, and cleanup on the normal executor path. If the
   worker parent hard-kills a stuck judge child, the child may not reach Docker
   cleanup code, so production operations should monitor and clean residual
-  `fastoj_judge_*` containers.
+  `lightningarena-judge-*` containers.
 
 ## Seeded Curriculum
 
 The bundled seed data is now large enough for sustained interview practice:
 
 - **Hot 100 interview track:** all 100 canonical Hot 100 problems, using
-  original FastOJ statements and deterministic cases for linked-list, tree,
+  original LightningArena statements and deterministic cases for linked-list, tree,
   design, and multi-answer tasks.
 - **Function-mode classics:** Two Sum, Add Two Numbers, Longest Substring
   Without Repeating Characters, Valid Parentheses, Alien Dictionary, and
@@ -754,6 +760,7 @@ Core engineering stack:
 ## Project Layout
 
 ```text
+lightningarena/ Python package, arena CLI and benchmark data
 backend/
   ai/           AI provider config, prompts, response schemas
   api/          FastAPI routes
@@ -782,8 +789,8 @@ Run these before handing off substantial changes:
 ```bash
 uv run ruff check .
 uv run pytest
-cd frontend && npm run build
-cd frontend && npm test
+(cd frontend && npm run build)
+(cd frontend && npm test)
 ```
 
 When judge, worker, WebSocket/SSE, sandbox, or real submission behavior changes, also

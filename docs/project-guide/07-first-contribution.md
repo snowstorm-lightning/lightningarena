@@ -82,7 +82,7 @@ rg -n "对应函数名|组件名|API 名" tests frontend/src -g '*test*'
 | 判题状态与执行 | submission/queue/worker/sandbox | 必须扩大可靠性和安全测试 |
 | AI 输入输出 | prompt/schema/service | 必须复查隐藏用例与 secret redaction |
 
-FastOJ 倾向让 route 保持薄，让业务逻辑进入 service。不要为了少改一个文件，把权限或业务
+LightningArena 倾向让 route 保持薄，让业务逻辑进入 service。不要为了少改一个文件，把权限或业务
 规则塞进前端；浏览器不是安全边界。
 
 ## 第四步：先确定测试，再修改
@@ -128,8 +128,8 @@ FastOJ 倾向让 route 保持薄，让业务逻辑进入 service。不要为了�
 ```bash
 uv run ruff check .
 uv run pytest
-cd frontend && npm run build
-cd frontend && npm test
+(cd frontend && npm run build)
+(cd frontend && npm test)
 ```
 
 如果改动涉及真实运行链路，再复用 Compose 环境做最小验收：

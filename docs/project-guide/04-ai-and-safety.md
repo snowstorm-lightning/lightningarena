@@ -4,7 +4,7 @@
 > 完整编排和自评估见
 > [09-multi-agent-and-evaluation.md](09-multi-agent-and-evaluation.md)。
 
-FastOJ 的 AI 不是简单把数据库里的所有信息发给模型。它的核心设计是：AI 可以帮助解释、提示、审查和出题，但不能看到隐藏用例内容，也不能把完整答案直接交给用户。
+LightningArena 的 AI 不是简单把数据库里的所有信息发给模型。它的核心设计是：AI 可以帮助解释、提示、审查和出题，但不能看到隐藏用例内容，也不能把完整答案直接交给用户。
 
 ## 阅读导航
 
@@ -14,7 +14,7 @@ FastOJ 的 AI 不是简单把数据库里的所有信息发给模型。它的核
 - **第二遍再看**：provider profile、trace、修复上下文和可视化 spec。
 
 本章先讲安全合同，再讲实现。阅读时始终问两个问题：“这段数据的使用者是谁？”以及
-“它是否会离开 FastOJ 进入外部模型服务？”
+“它是否会离开 LightningArena 进入外部模型服务？”
 
 ## AI 能做什么
 
@@ -45,7 +45,7 @@ AI API 路由在 [backend/api/ai.py:27](../../backend/api/ai.py#L27)，业务逻
 
 ## Provider profile
 
-FastOJ 使用 OpenAI-compatible provider 抽象，不把某一家模型服务写死在业务里。前端通过 `GET /api/v1/ai/profiles` 获取可用 profile，普通用户只看到可用模型，管理员可以看到不可用原因摘要。
+LightningArena 使用 OpenAI-compatible provider 抽象，不把某一家模型服务写死在业务里。前端通过 `GET /api/v1/ai/profiles` 获取可用 profile，普通用户只看到可用模型，管理员可以看到不可用原因摘要。
 
 入口：
 
@@ -110,10 +110,10 @@ Agent 的输出先进入 `ProblemDraft`，不会直接变成正式题。草稿�
 
 ## 导入题目 Agent 的边界
 
-导入题目 Agent 接收管理员粘贴的大段原始材料和可选来源链接。和原创出题不同，它的 prompt 会先要求模型抽取题意、样例、约束和解法线索，再输出 FastOJ 现有 `AuthoredProblemDraft` JSON schema。关键约束是：
+导入题目 Agent 接收管理员粘贴的大段原始材料和可选来源链接。和原创出题不同，它的 prompt 会先要求模型抽取题意、样例、约束和解法线索，再输出 LightningArena 现有 `AuthoredProblemDraft` JSON schema。关键约束是：
 
 - 题面、样例解释和官方解法必须重写，不能逐句复制外部原文。
-- 导入的代码只能作为思路参考，官方解法要按 FastOJ 当前语言和模式重新整理。
+- 导入的代码只能作为思路参考，官方解法要按 LightningArena 当前语言和模式重新整理。
 - 函数模式、ACM 模式和双模式仍要符合当前平台的输入输出合同。
 - ACM 原文如果已经有规范样例和 Python 官方代码，服务会先尝试通用结构化预解析和沙箱预检；预检结果只进入 Agent trace 和模型上下文，最终题面、样例解释和官方题解仍由模型重写。
 - 原始材料保存到 `ProblemDraft.source_metadata_json`，只在管理员草稿体系内用于追溯。

@@ -1,4 +1,4 @@
-# FastOJ Constitution
+# LightningArena Constitution
 
 <!--
   Sync Impact Report:
