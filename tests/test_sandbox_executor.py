@@ -18,6 +18,22 @@ def test_unavailable_docker_never_runs_on_host_by_default(monkeypatch):
     assert result["status"] == "se"
 
 
+def test_judge_image_error_does_not_trigger_host_execution(monkeypatch):
+    executor = SandboxExecutor()
+    monkeypatch.setattr(settings, "ALLOW_UNSAFE_LOCAL_EXECUTION", False)
+    monkeypatch.setattr(executor, "_use_docker", True)
+
+    class FailedDockerClient:
+        @property
+        def containers(self):
+            raise executor_module.docker.errors.DockerException("image unavailable")
+
+    monkeypatch.setattr(executor, "_docker_client", FailedDockerClient())
+    result = executor.execute("pass", "python", "")
+    assert result["status"] == "se"
+    assert "unsafe local execution is disabled" in result["error_message"]
+
+
 def test_docker_execution_takes_precedence_with_json_line_input(monkeypatch):
     executor = SandboxExecutor()
     monkeypatch.setattr(settings, "ALLOW_UNSAFE_LOCAL_EXECUTION", False)

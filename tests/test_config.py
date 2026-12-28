@@ -74,6 +74,17 @@ class TestSettings:
         monkeypatch.setenv("ARENA_DATABASE_URL", "postgresql://db/lightningarena")
         assert Settings(_env_file=env).DATABASE_URL == "postgresql://db/lightningarena"
 
+    def test_fresh_install_defaults(self, monkeypatch):
+        from backend.core.config import Settings
+
+        for name in ("DATABASE_URL", "JUDGE_CONTAINER_IMAGE", "JUDGE_USE_DOCKER"):
+            monkeypatch.delenv(name, raising=False)
+            monkeypatch.delenv(f"ARENA_{name}", raising=False)
+        settings = Settings(_env_file=None)
+        assert settings.DATABASE_URL.endswith("/lightningarena")
+        assert settings.JUDGE_CONTAINER_IMAGE == "lightningarena-judge:latest"
+        assert settings.JUDGE_USE_DOCKER is True
+
     def test_unsafe_execution_requires_explicit_arena_setting(self, monkeypatch):
         from backend.core.config import Settings
 

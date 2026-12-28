@@ -5,13 +5,13 @@ services:
     image: postgres:14
     container_name: lightningarena-postgres
     environment:
-      POSTGRES_DB: ${ARENA_POSTGRES_DB-${POSTGRES_DB:-lightningarena}}
-      POSTGRES_USER: ${ARENA_POSTGRES_USER-${POSTGRES_USER:-lightningarena}}
-      POSTGRES_PASSWORD: ${ARENA_POSTGRES_PASSWORD-${POSTGRES_PASSWORD:-lightningarena_secret}}
+      POSTGRES_DB: ${ARENA_POSTGRES_DB:-${POSTGRES_DB:-lightningarena}}
+      POSTGRES_USER: ${ARENA_POSTGRES_USER:-${POSTGRES_USER:-lightningarena}}
+      POSTGRES_PASSWORD: ${ARENA_POSTGRES_PASSWORD:-${POSTGRES_PASSWORD:-lightningarena_secret}}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
-      - "${ARENA_POSTGRES_BIND-${POSTGRES_BIND:-127.0.0.1}}:${ARENA_POSTGRES_PORT-${POSTGRES_PORT:-5433}}:5432"
+      - "${ARENA_POSTGRES_BIND:-${POSTGRES_BIND:-127.0.0.1}}:${ARENA_POSTGRES_PORT:-${POSTGRES_PORT:-5433}}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
@@ -26,7 +26,7 @@ services:
     volumes:
       - redis_data:/data
     ports:
-      - "${ARENA_REDIS_BIND-${REDIS_BIND:-127.0.0.1}}:${ARENA_REDIS_PORT-${REDIS_PORT:-6379}}:6379"
+      - "${ARENA_REDIS_BIND:-${REDIS_BIND:-127.0.0.1}}:${ARENA_REDIS_PORT:-${REDIS_PORT:-6379}}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -43,9 +43,9 @@ services:
     ports:
       - "${ARENA_BIND:-127.0.0.1}:${ARENA_PORT:-8010}:8000"
     environment:
-      - ARENA_DATABASE_URL=postgresql://${ARENA_POSTGRES_USER-${POSTGRES_USER:-lightningarena}}:${ARENA_POSTGRES_PASSWORD-${POSTGRES_PASSWORD:-lightningarena_secret}}@postgres:5432/${ARENA_POSTGRES_DB-${POSTGRES_DB:-lightningarena}}
+      - ARENA_DATABASE_URL=postgresql://${ARENA_POSTGRES_USER:-${POSTGRES_USER:-lightningarena}}:${ARENA_POSTGRES_PASSWORD:-${POSTGRES_PASSWORD:-lightningarena_secret}}@postgres:5432/${ARENA_POSTGRES_DB:-${POSTGRES_DB:-lightningarena}}
       - ARENA_REDIS_URL=redis://redis:6379/0
-      - ARENA_SECRET_KEY=${ARENA_SECRET_KEY-${SECRET_KEY:-dev-secret-key-change-in-production}}
+      - ARENA_SECRET_KEY=${ARENA_SECRET_KEY:-${SECRET_KEY:-dev-secret-key-change-in-production}}
       - ARENA_JUDGE_ASYNC=true
       - ARENA_JUDGE_INLINE_FALLBACK=${ARENA_JUDGE_INLINE_FALLBACK-${JUDGE_INLINE_FALLBACK:-false}}
       - ARENA_DEBUG=false
@@ -110,7 +110,7 @@ services:
       dockerfile: Dockerfile.worker
     restart: unless-stopped
     environment:
-      - ARENA_DATABASE_URL=postgresql://${ARENA_POSTGRES_USER-${POSTGRES_USER:-lightningarena}}:${ARENA_POSTGRES_PASSWORD-${POSTGRES_PASSWORD:-lightningarena_secret}}@postgres:5432/${ARENA_POSTGRES_DB-${POSTGRES_DB:-lightningarena}}
+      - ARENA_DATABASE_URL=postgresql://${ARENA_POSTGRES_USER:-${POSTGRES_USER:-lightningarena}}:${ARENA_POSTGRES_PASSWORD:-${POSTGRES_PASSWORD:-lightningarena_secret}}@postgres:5432/${ARENA_POSTGRES_DB:-${POSTGRES_DB:-lightningarena}}
       - ARENA_REDIS_URL=redis://redis:6379/0
       - ARENA_JUDGE_CONTAINER_IMAGE=lightningarena-judge:latest
       - ARENA_JUDGE_USE_DOCKER=true
@@ -145,7 +145,7 @@ services:
     command: ["uv", "run", "python", "-m", "backend.worker.agent_worker"]
     restart: unless-stopped
     environment:
-      - ARENA_DATABASE_URL=postgresql://${ARENA_POSTGRES_USER-${POSTGRES_USER:-lightningarena}}:${ARENA_POSTGRES_PASSWORD-${POSTGRES_PASSWORD:-lightningarena_secret}}@postgres:5432/${ARENA_POSTGRES_DB-${POSTGRES_DB:-lightningarena}}
+      - ARENA_DATABASE_URL=postgresql://${ARENA_POSTGRES_USER:-${POSTGRES_USER:-lightningarena}}:${ARENA_POSTGRES_PASSWORD:-${POSTGRES_PASSWORD:-lightningarena_secret}}@postgres:5432/${ARENA_POSTGRES_DB:-${POSTGRES_DB:-lightningarena}}
       - ARENA_REDIS_URL=redis://redis:6379/0
       - ARENA_AI_PROVIDER=${ARENA_AI_PROVIDER-${AI_PROVIDER:-disabled}}
       - ARENA_AI_BASE_URL=${ARENA_AI_BASE_URL-${AI_BASE_URL:-http://host.docker.internal:8080/v1}}

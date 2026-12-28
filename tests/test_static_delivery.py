@@ -3,7 +3,13 @@ from backend.main import (
     HTML_CACHE_CONTROL,
     app,
     cache_control_for_path,
+    health_check,
 )
+
+
+async def test_api_and_health_report_the_same_product() -> None:
+    assert app.title == "LightningArena"
+    assert await health_check() == {"app": app.title, "status": "healthy"}
 
 
 def test_hashed_frontend_assets_use_long_immutable_cache() -> None:
