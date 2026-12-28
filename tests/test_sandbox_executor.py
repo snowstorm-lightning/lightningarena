@@ -6,9 +6,21 @@ from backend.sandbox import executor as executor_module
 from backend.sandbox.executor import SandboxExecutor, cleanup_judge_containers
 
 
+def test_unavailable_docker_never_runs_on_host_by_default(monkeypatch):
+    monkeypatch.setattr(settings, "ALLOW_UNSAFE_LOCAL_EXECUTION", False)
+    monkeypatch.setattr(SandboxExecutor, "docker_client", property(lambda self: None))
+
+    def reject_host_execution(*args, **kwargs):
+        raise AssertionError("Docker failure must not run user code on the host")
+
+    monkeypatch.setattr(SandboxExecutor, "_execute_in_subprocess_fallback", reject_host_execution)
+    result = SandboxExecutor().execute("pass", "python", "")
+    assert result["status"] == "se"
+
+
 def test_docker_execution_takes_precedence_with_json_line_input(monkeypatch):
     executor = SandboxExecutor()
-    monkeypatch.setattr(settings, "FASTOJ_ALLOW_UNSAFE_LOCAL_EXECUTION", False)
+    monkeypatch.setattr(settings, "ALLOW_UNSAFE_LOCAL_EXECUTION", False)
     monkeypatch.setattr(SandboxExecutor, "docker_client", property(lambda self: object()))
 
     def fake_execute_in_docker(*, code, language, input_data, time_limit, memory_limit):
@@ -73,8 +85,11 @@ def test_docker_execution_copies_code_and_input_by_archive(monkeypatch):
             assert "tmpfs" not in kwargs
             assert kwargs["read_only"] is False
             assert kwargs["network_disabled"] is True
-            assert kwargs["name"].startswith("fastoj_judge_")
-            assert kwargs["labels"]["fastoj.judge"] == "true"
+            assert kwargs["cap_drop"] == ["ALL"]
+            assert "no-new-privileges" in kwargs["security_opt"]
+            assert kwargs["pids_limit"] == 128
+            assert kwargs["name"].startswith("lightningarena-judge-")
+            assert kwargs["labels"]["lightningarena.judge"] == "true"
             return FakeContainer()
 
     class FakeDockerClient:
@@ -115,15 +130,15 @@ def test_docker_execution_labels_task_container(monkeypatch):
         containers = FakeContainers()
 
     monkeypatch.setattr(SandboxExecutor, "docker_client", property(lambda self: FakeDockerClient()))
-    monkeypatch.setenv("FASTOJ_JUDGE_SUBMISSION_ID", "s1")
-    monkeypatch.setenv("FASTOJ_JUDGE_MESSAGE_ID", "1-0")
+    monkeypatch.setenv("ARENA_JUDGE_SUBMISSION_ID", "s1")
+    monkeypatch.setenv("ARENA_JUDGE_MESSAGE_ID", "1-0")
 
     executor.execute(code="print(input())", language="python", input_data="hello")
 
     assert captured["labels"] == {
-        "fastoj.judge": "true",
-        "fastoj.submission_id": "s1",
-        "fastoj.message_id": "1-0",
+        "lightningarena.judge": "true",
+        "lightningarena.submission_id": "s1",
+        "lightningarena.message_id": "1-0",
     }
 
 
@@ -141,9 +156,9 @@ def test_cleanup_judge_containers_removes_only_matching_task(monkeypatch):
             assert all is True
             assert filters == {
                 "label": [
-                    "fastoj.judge=true",
-                    "fastoj.submission_id=s1",
-                    "fastoj.message_id=1-0",
+                    "lightningarena.judge=true",
+                    "lightningarena.submission_id=s1",
+                    "lightningarena.message_id=1-0",
                 ]
             }
             return [FakeContainer()]

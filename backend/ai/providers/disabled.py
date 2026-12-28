@@ -3,4 +3,4 @@ from backend.ai.providers.base import AIProviderUnavailableError, BaseAIProvider
 
 class DisabledAIProvider(BaseAIProvider):
     def complete_json(self, system_prompt: str, user_prompt: str) -> str:
-        raise AIProviderUnavailableError("AI provider is disabled. Set AI_PROVIDER=openai_compatible.")
+        raise AIProviderUnavailableError("AI provider is disabled. Set ARENA_AI_PROVIDER=openai_compatible.")

@@ -22,8 +22,8 @@ logger = logging.getLogger(__name__)
 def _judge_child_entrypoint(task: dict[str, Any], message_id: str) -> None:
     """Run one judge task in an isolated child process."""
     queue_service.disconnect()
-    os.environ["FASTOJ_JUDGE_SUBMISSION_ID"] = str(task.get("submission_id") or "")
-    os.environ["FASTOJ_JUDGE_MESSAGE_ID"] = message_id
+    os.environ["ARENA_JUDGE_SUBMISSION_ID"] = str(task.get("submission_id") or "")
+    os.environ["ARENA_JUDGE_MESSAGE_ID"] = message_id
     JudgeTaskConsumer().process_task(task, message_id)
 
 

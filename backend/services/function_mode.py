@@ -470,7 +470,7 @@ typedef struct { char ***data; int rows; int *cols; } StringMatrix;
 typedef struct { int **data; int **is_null; int rows; int *cols; } NullableIntMatrix;
 typedef struct { double **data; int **is_null; int rows; int *cols; } NullableDoubleMatrix;
 
-static char *fastoj_strdup_range(const char *start, int len) {
+static char *arena_strdup_range(const char *start, int len) {
     char *out = malloc((size_t)len + 1);
     memcpy(out, start, (size_t)len);
     out[len] = '\0';
@@ -495,7 +495,7 @@ char *parse_string_scalar(const char *s) {
         out[out_len] = '\0';
         return out;
     }
-    return fastoj_strdup_range(s, len);
+    return arena_strdup_range(s, len);
 }
 
 int parse_bool_scalar(const char *s) {
@@ -624,7 +624,7 @@ StringVec parse_string_vec(const char *s) {
         } else if (ch == '"') {
             if (in_string) {
                 if (len == cap) { cap *= 2; data = realloc(data, sizeof(char*) * cap); }
-                data[len++] = fastoj_strdup_range(s + start, i - start);
+                data[len++] = arena_strdup_range(s + start, i - start);
                 start = -1;
             } else {
                 start = i + 1;
@@ -645,14 +645,14 @@ char **split_rows(const char *s, int *row_count) {
         } else if (s[i] == ']') {
             if (depth == 2 && start >= 0) {
                 if (len == cap) { cap *= 2; rows = realloc(rows, sizeof(char*) * cap); }
-                rows[len++] = fastoj_strdup_range(s + start, i - start);
+                rows[len++] = arena_strdup_range(s + start, i - start);
                 start = -1;
             }
             if (depth > 0) depth--;
         }
     }
     if (len == 0) {
-        rows[len++] = fastoj_strdup_range(s, (int)strlen(s));
+        rows[len++] = arena_strdup_range(s, (int)strlen(s));
     }
     *row_count = len;
     return rows;
@@ -934,7 +934,7 @@ def _wrap_java(code: str, spec: dict) -> str:
     insertion = f"""
 
 {JAVA_HELPERS}
-    public static void main(String[] _fastojArgs) throws Exception {{
+    public static void main(String[] _arenaArgs) throws Exception {{
         Scanner scanner = new Scanner(System.in).useDelimiter("\\\\A");
         String raw = scanner.hasNext() ? scanner.next().trim() : "";
         List<String> lines = raw.isEmpty() ? Arrays.asList("") : Arrays.asList(raw.split("\\\\R"));
@@ -1599,7 +1599,7 @@ import (
 	"strings"
 )
 
-func fastojArg(raw string, lines []string, index int, total int) string {
+func arenaArg(raw string, lines []string, index int, total int) string {
 	if total == 1 {
 		return raw
 	}
@@ -1609,7 +1609,7 @@ func fastojArg(raw string, lines []string, index int, total int) string {
 	return ""
 }
 
-func fastojString(raw string) string {
+func arenaString(raw string) string {
 	value := strings.TrimSpace(raw)
 	if strings.HasPrefix(value, "\"") {
 		var parsed string
@@ -1620,31 +1620,31 @@ func fastojString(raw string) string {
 	return raw
 }
 
-func fastojJSON(value interface{}) string {
+func arenaJSON(value interface{}) string {
 	data, _ := json.Marshal(value)
 	return string(data)
 }
 
-func fastojFloat(value float64) string {
+func arenaFloat(value float64) string {
 	return fmt.Sprintf("%.4f", value)
 }
 
-func fastojRound(value float64) float64 {
+func arenaRound(value float64) float64 {
 	return math.Round(value*10000) / 10000
 }
 
-func fastojFloatSlice(values []float64) string {
+func arenaFloatSlice(values []float64) string {
 	parts := make([]string, len(values))
 	for i, value := range values {
-		parts[i] = fastojFloat(value)
+		parts[i] = arenaFloat(value)
 	}
 	return "[" + strings.Join(parts, ",") + "]"
 }
 
-func fastojFloatMatrix(values [][]float64) string {
+func arenaFloatMatrix(values [][]float64) string {
 	parts := make([]string, len(values))
 	for i, value := range values {
-		parts[i] = fastojFloatSlice(value)
+		parts[i] = arenaFloatSlice(value)
 	}
 	return "[" + strings.Join(parts, ",") + "]"
 }
@@ -1661,7 +1661,7 @@ if __name__ == "__main__":
     import json
     import sys
 
-    def _fastoj_load_value(raw_value, annotation):
+    def _arena_load_value(raw_value, annotation):
         if annotation == "str":
             try:
                 parsed = json.loads(raw_value)
@@ -1675,7 +1675,7 @@ if __name__ == "__main__":
         except json.JSONDecodeError:
             return raw_value
 
-    def _fastoj_load_args(raw, parameter_specs):
+    def _arena_load_args(raw, parameter_specs):
         lines = [line.strip() for line in raw.splitlines() if line.strip()]
         names = [name for name, _ in parameter_specs if name not in ("self", "cls")]
         annotations = [annotation for name, annotation in parameter_specs if name not in ("self", "cls")]
@@ -1683,7 +1683,7 @@ if __name__ == "__main__":
             return []
         if len(lines) > 1:
             args = [
-                _fastoj_load_value(line, annotations[index] if index < len(annotations) else "")
+                _arena_load_value(line, annotations[index] if index < len(annotations) else "")
                 for index, line in enumerate(lines)
             ]
             if names and len(args) != len(names):
@@ -1691,7 +1691,7 @@ if __name__ == "__main__":
             return args
         if not lines and len(names) == 1:
             return [raw]
-        value = _fastoj_load_value(lines[0], annotations[0] if annotations else "")
+        value = _arena_load_value(lines[0], annotations[0] if annotations else "")
         if isinstance(value, dict) and names:
             if all(name in value for name in names):
                 return [value[name] for name in names]
@@ -1708,7 +1708,7 @@ if __name__ == "__main__":
             raise ValueError("Function-mode testcase input argument count does not match function_signature.")
         return args
 
-    def _fastoj_annotation_without_none(annotation):
+    def _arena_annotation_without_none(annotation):
         annotation = annotation.strip()
         parts = []
         start = 0
@@ -1725,22 +1725,22 @@ if __name__ == "__main__":
         concrete = [part for part in parts if part.lower() not in ("none", "null")]
         return concrete[0] if concrete else "None"
 
-    def _fastoj_list_inner(annotation):
-        annotation = _fastoj_annotation_without_none(annotation.strip())
+    def _arena_list_inner(annotation):
+        annotation = _arena_annotation_without_none(annotation.strip())
         for prefix in ("list[", "List[", "Sequence[", "tuple[", "Tuple["):
             if annotation.startswith(prefix) and annotation.endswith("]"):
                 return annotation[len(prefix):-1].strip()
         return None
 
-    def _fastoj_format_result(value, annotation, nested=False):
-        concrete = _fastoj_annotation_without_none(annotation)
-        inner = _fastoj_list_inner(concrete)
+    def _arena_format_result(value, annotation, nested=False):
+        concrete = _arena_annotation_without_none(annotation)
+        inner = _arena_list_inner(concrete)
         if value is None:
             return "null"
         if inner:
             if not isinstance(value, (list, tuple)):
                 return json.dumps(value, separators=(",", ":"))
-            return "[" + ",".join(_fastoj_format_result(item, inner, True) for item in value) + "]"
+            return "[" + ",".join(_arena_format_result(item, inner, True) for item in value) + "]"
         key = concrete.lower()
         if key == "float":
             return format(float(value), ".4f")
@@ -1757,7 +1757,7 @@ if __name__ == "__main__":
         return str(value)
 
     raw = sys.stdin.read().strip()
-    args = _fastoj_load_args(raw, {parameter_specs})
+    args = _arena_load_args(raw, {parameter_specs})
     func = globals().get("{function_name}")
     if not callable(func) and "Solution" in globals():
         candidate = getattr(Solution(), "{function_name}", None)
@@ -1766,7 +1766,7 @@ if __name__ == "__main__":
     if not callable(func):
         raise NameError("Expected function {function_name}")
     result = func(*args)
-    print(_fastoj_format_result(result, {return_annotation}))
+    print(_arena_format_result(result, {return_annotation}))
 """
 
 
@@ -1934,8 +1934,8 @@ int main() {{
 
 def _js_format_expression(return_type: str, value: str) -> str:
     if _contains_float(return_type):
-        return f"fastojFormatFloatish({value}, {str(_list_inner(return_type) is None).lower()})"
-    return f"fastojFormat({value})"
+        return f"arenaFormatFloatish({value}, {str(_list_inner(return_type) is None).lower()})"
+    return f"arenaFormat({value})"
 
 
 def _wrap_dynamic_js(code: str, function_signature: str, *, typescript: bool = False) -> str:
@@ -1949,7 +1949,7 @@ def _wrap_dynamic_js(code: str, function_signature: str, *, typescript: bool = F
 const fs = require('fs');
 const raw = fs.readFileSync(0, 'utf8').trim();
 
-function fastojLoadValue(rawValue, annotation) {{
+function arenaLoadValue(rawValue, annotation) {{
   if (annotation === 'str') {{
     try {{
       const parsed = JSON.parse(rawValue);
@@ -1960,13 +1960,13 @@ function fastojLoadValue(rawValue, annotation) {{
   try {{ return JSON.parse(rawValue); }} catch {{ return rawValue; }}
 }}
 
-function fastojLoadArgs(rawInput, parameterSpecs) {{
+function arenaLoadArgs(rawInput, parameterSpecs) {{
   const lines = rawInput.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
   const names = parameterSpecs.map(([name]) => name);
   const annotations = parameterSpecs.map(([, annotation]) => annotation);
-  if (lines.length > 1) return lines.map((line, index) => fastojLoadValue(line, annotations[index] || ''));
+  if (lines.length > 1) return lines.map((line, index) => arenaLoadValue(line, annotations[index] || ''));
   if (!lines.length) return names.length === 1 && annotations[0] === 'str' ? [rawInput] : [];
-  const value = fastojLoadValue(lines[0], annotations[0] || '');
+  const value = arenaLoadValue(lines[0], annotations[0] || '');
   if (value && typeof value === 'object' && !Array.isArray(value) && names.length) {{
     if (names.every((name) => Object.prototype.hasOwnProperty.call(value, name))) return names.map((name) => value[name]);
     if (Array.isArray(value.args)) return value.args;
@@ -1976,26 +1976,26 @@ function fastojLoadArgs(rawInput, parameterSpecs) {{
   return names.length === 1 ? [value] : [];
 }}
 
-function fastojRoundFloatish(value) {{
-  if (Array.isArray(value)) return value.map(fastojRoundFloatish);
+function arenaRoundFloatish(value) {{
+  if (Array.isArray(value)) return value.map(arenaRoundFloatish);
   if (typeof value === 'number') return Number(value.toFixed(4));
   return value;
 }}
 
-function fastojFormat(value) {{
+function arenaFormat(value) {{
   if (value === undefined || value === null) return 'null';
   if (typeof value === 'boolean') return String(value);
   if (Array.isArray(value) || typeof value === 'object') return JSON.stringify(value);
   return String(value);
 }}
 
-function fastojFormatFloatish(value, scalar) {{
+function arenaFormatFloatish(value, scalar) {{
   if (value === undefined || value === null) return 'null';
   if (scalar) return Number(value).toFixed(4);
-  return JSON.stringify(fastojRoundFloatish(value));
+  return JSON.stringify(arenaRoundFloatish(value));
 }}
 
-const args = fastojLoadArgs(raw, {specs});
+const args = arenaLoadArgs(raw, {specs});
 const candidates = [
   typeof {snake} !== 'undefined' ? {snake} : null,
   typeof {camel} !== 'undefined' ? {camel} : null,
@@ -2138,7 +2138,7 @@ def _wrap_dynamic_java(code: str, function_signature: str) -> str:
     insertion = f"""
 
 {DYNAMIC_JAVA_HELPERS}
-    public static void main(String[] _fastojArgs) throws Exception {{
+    public static void main(String[] _arenaArgs) throws Exception {{
         Scanner scanner = new Scanner(System.in).useDelimiter("\\\\A");
         String raw = scanner.hasNext() ? scanner.next().trim() : "";
         List<String> lines = raw.isEmpty() ? Arrays.asList("") : Arrays.asList(raw.split("\\\\R"));
@@ -2195,10 +2195,10 @@ def _strip_go_package_and_imports(code: str) -> str:
 
 
 def _go_reader(param: SignatureParam, index: int, total: int) -> str:
-    source = f"fastojArg(raw, lines, {index}, {total})"
+    source = f"arenaArg(raw, lines, {index}, {total})"
     go_type = _go_type(param.annotation)
     if go_type == "string":
-        return f"\t{param.name} := fastojString({source})"
+        return f"\t{param.name} := arenaString({source})"
     return f"\tvar {param.name} {go_type}\n\t_ = json.Unmarshal([]byte({source}), &{param.name})"
 
 
@@ -2208,17 +2208,17 @@ def _go_formatter(annotation: str, value: str) -> str:
     if inner:
         nested = _list_inner(inner)
         if _contains_nullable(inner):
-            return f"fastojJSON({value})"
+            return f"arenaJSON({value})"
         if nested and _annotation_without_none(nested)[0].lower() == "float":
-            return f"fastojFloatMatrix({value})"
+            return f"arenaFloatMatrix({value})"
         if not nested and _annotation_without_none(inner)[0].lower() == "float":
-            return f"fastojFloatSlice({value})"
-        return f"fastojJSON({value})"
+            return f"arenaFloatSlice({value})"
+        return f"arenaJSON({value})"
     key = concrete.lower()
     if nullable:
-        return f"fastojJSON({value})"
+        return f"arenaJSON({value})"
     if key == "float":
-        return f"fastojFloat({value})"
+        return f"arenaFloat({value})"
     if key == "str":
         return value
     return f"fmt.Sprint({value})"
@@ -2546,13 +2546,13 @@ if __name__ == "__main__":
     import sys
     from collections import deque
 
-    def _fastoj_json(line):
+    def _arena_json(line):
         return json.loads(line) if line else None
 
-    def _fastoj_lines(raw):
+    def _arena_lines(raw):
         return [line.strip() for line in raw.splitlines() if line.strip()]
 
-    def _fastoj_build_list(values):
+    def _arena_build_list(values):
         dummy = ListNode()
         tail = dummy
         nodes = []
@@ -2563,7 +2563,7 @@ if __name__ == "__main__":
             tail = node
         return dummy.next, nodes
 
-    def _fastoj_list_values(head):
+    def _arena_list_values(head):
         values = []
         seen = set()
         while head is not None and id(head) not in seen:
@@ -2572,19 +2572,19 @@ if __name__ == "__main__":
             head = head.next
         return values
 
-    def _fastoj_build_cycle(values, pos):
-        head, nodes = _fastoj_build_list(values)
+    def _arena_build_cycle(values, pos):
+        head, nodes = _arena_build_list(values)
         if nodes and 0 <= pos < len(nodes):
             nodes[-1].next = nodes[pos]
         return head, nodes
 
-    def _fastoj_node_index(nodes, target):
+    def _arena_node_index(nodes, target):
         for index, node in enumerate(nodes):
             if node is target:
                 return index
         return -1
 
-    def _fastoj_build_intersection(left_values, right_values):
+    def _arena_build_intersection(left_values, right_values):
         index = 1
         while index <= len(left_values) and index <= len(right_values) and left_values[-index] == right_values[-index]:
             index += 1
@@ -2592,10 +2592,10 @@ if __name__ == "__main__":
         if shared_count >= 4:
             shared_count -= 1
         shared_values = left_values[len(left_values) - shared_count:] if shared_count else []
-        shared_head, _ = _fastoj_build_list(shared_values)
+        shared_head, _ = _arena_build_list(shared_values)
 
         def attach(prefix):
-            prefix_head, prefix_nodes = _fastoj_build_list(prefix)
+            prefix_head, prefix_nodes = _arena_build_list(prefix)
             if prefix_nodes:
                 prefix_nodes[-1].next = shared_head
                 return prefix_head
@@ -2603,7 +2603,7 @@ if __name__ == "__main__":
 
         return attach(left_values[: len(left_values) - len(shared_values)]), attach(right_values[: len(right_values) - len(shared_values)])
 
-    def _fastoj_build_random(values):
+    def _arena_build_random(values):
         nodes = [Node(item[0]) for item in values]
         for index, item in enumerate(values):
             if index + 1 < len(nodes):
@@ -2613,7 +2613,7 @@ if __name__ == "__main__":
                 nodes[index].random = nodes[random_index]
         return nodes[0] if nodes else None
 
-    def _fastoj_random_values(head):
+    def _arena_random_values(head):
         nodes = []
         index_by_id = {{}}
         current = head
@@ -2623,7 +2623,7 @@ if __name__ == "__main__":
             current = current.next
         return [[node.val, index_by_id.get(id(node.random)) if node.random is not None else None] for node in nodes]
 
-    def _fastoj_build_tree(values):
+    def _arena_build_tree(values):
         if not values or values[0] is None:
             return None
         root = TreeNode(values[0])
@@ -2645,7 +2645,7 @@ if __name__ == "__main__":
                     queue.append(node.right)
         return root
 
-    def _fastoj_tree_values(root):
+    def _arena_tree_values(root):
         if root is None:
             return []
         values = []
@@ -2662,7 +2662,7 @@ if __name__ == "__main__":
             values.pop()
         return values
 
-    def _fastoj_find_tree_node(root, value):
+    def _arena_find_tree_node(root, value):
         if root is None:
             return None
         queue = deque([root])
@@ -2676,7 +2676,7 @@ if __name__ == "__main__":
                 queue.append(node.right)
         return None
 
-    def _fastoj_right_chain_values(root):
+    def _arena_right_chain_values(root):
         values = []
         seen = set()
         while root is not None and id(root) not in seen:
@@ -2685,7 +2685,7 @@ if __name__ == "__main__":
             root = root.right
         return values
 
-    def _fastoj_format(value):
+    def _arena_format(value):
         if isinstance(value, bool):
             return str(value).lower()
         if value is None:
@@ -2695,7 +2695,7 @@ if __name__ == "__main__":
         return str(value)
 
     raw = sys.stdin.read().strip()
-    lines = _fastoj_lines(raw)
+    lines = _arena_lines(raw)
     kind = {kind!r}
     func = globals().get({function_name!r})
     if not callable(func) and "Solution" in globals():
@@ -2706,57 +2706,57 @@ if __name__ == "__main__":
         raise NameError("Expected function {function_name}")
 
     if kind == "list_to_list":
-        head, _nodes = _fastoj_build_list(_fastoj_json(lines[0]))
-        print(json.dumps(_fastoj_list_values(func(head)), separators=(",", ":")))
+        head, _nodes = _arena_build_list(_arena_json(lines[0]))
+        print(json.dumps(_arena_list_values(func(head)), separators=(",", ":")))
     elif kind == "two_lists_to_list":
-        left, _ = _fastoj_build_list(_fastoj_json(lines[0]))
-        right, _ = _fastoj_build_list(_fastoj_json(lines[1]))
-        print(json.dumps(_fastoj_list_values(func(left, right)), separators=(",", ":")))
+        left, _ = _arena_build_list(_arena_json(lines[0]))
+        right, _ = _arena_build_list(_arena_json(lines[1]))
+        print(json.dumps(_arena_list_values(func(left, right)), separators=(",", ":")))
     elif kind == "list_int_to_list":
-        head, _ = _fastoj_build_list(_fastoj_json(lines[0]))
-        print(json.dumps(_fastoj_list_values(func(head, int(lines[1]))), separators=(",", ":")))
+        head, _ = _arena_build_list(_arena_json(lines[0]))
+        print(json.dumps(_arena_list_values(func(head, int(lines[1]))), separators=(",", ":")))
     elif kind == "list_array_to_list":
-        heads = [_fastoj_build_list(values)[0] for values in _fastoj_json(lines[0])]
-        print(json.dumps(_fastoj_list_values(func(heads)), separators=(",", ":")))
+        heads = [_arena_build_list(values)[0] for values in _arena_json(lines[0])]
+        print(json.dumps(_arena_list_values(func(heads)), separators=(",", ":")))
     elif kind == "list_to_bool":
-        head, _ = _fastoj_build_list(_fastoj_json(lines[0]))
+        head, _ = _arena_build_list(_arena_json(lines[0]))
         print(str(bool(func(head))).lower())
     elif kind == "cycle_to_bool":
-        head, _nodes = _fastoj_build_cycle(_fastoj_json(lines[0]), int(lines[1]))
+        head, _nodes = _arena_build_cycle(_arena_json(lines[0]), int(lines[1]))
         print(str(bool(func(head))).lower())
     elif kind == "cycle_to_index":
-        head, nodes = _fastoj_build_cycle(_fastoj_json(lines[0]), int(lines[1]))
-        print(_fastoj_node_index(nodes, func(head)))
+        head, nodes = _arena_build_cycle(_arena_json(lines[0]), int(lines[1]))
+        print(_arena_node_index(nodes, func(head)))
     elif kind == "intersection_node_value":
-        head_a, head_b = _fastoj_build_intersection(_fastoj_json(lines[0]), _fastoj_json(lines[1]))
+        head_a, head_b = _arena_build_intersection(_arena_json(lines[0]), _arena_json(lines[1]))
         result = func(head_a, head_b)
         print("null" if result is None else result.val)
     elif kind == "random_to_random":
-        head = _fastoj_build_random(_fastoj_json(lines[0]))
-        print(json.dumps(_fastoj_random_values(func(head)), separators=(",", ":")))
+        head = _arena_build_random(_arena_json(lines[0]))
+        print(json.dumps(_arena_random_values(func(head)), separators=(",", ":")))
     elif kind in ("tree_to_vector", "tree_to_matrix"):
-        root = _fastoj_build_tree(_fastoj_json(lines[0]))
-        print(_fastoj_format(func(root)))
+        root = _arena_build_tree(_arena_json(lines[0]))
+        print(_arena_format(func(root)))
     elif kind == "tree_to_scalar":
-        root = _fastoj_build_tree(_fastoj_json(lines[0]))
-        print(_fastoj_format(func(root)))
+        root = _arena_build_tree(_arena_json(lines[0]))
+        print(_arena_format(func(root)))
     elif kind == "tree_to_tree":
-        root = _fastoj_build_tree(_fastoj_json(lines[0]))
-        print(json.dumps(_fastoj_tree_values(func(root)), separators=(",", ":")))
+        root = _arena_build_tree(_arena_json(lines[0]))
+        print(json.dumps(_arena_tree_values(func(root)), separators=(",", ":")))
     elif kind == "array_to_tree":
-        print(json.dumps(_fastoj_tree_values(func(_fastoj_json(lines[0]))), separators=(",", ":")))
+        print(json.dumps(_arena_tree_values(func(_arena_json(lines[0]))), separators=(",", ":")))
     elif kind == "two_arrays_to_tree":
-        print(json.dumps(_fastoj_tree_values(func(_fastoj_json(lines[0]), _fastoj_json(lines[1]))), separators=(",", ":")))
+        print(json.dumps(_arena_tree_values(func(_arena_json(lines[0]), _arena_json(lines[1]))), separators=(",", ":")))
     elif kind == "tree_int_to_scalar":
-        root = _fastoj_build_tree(_fastoj_json(lines[0]))
-        print(_fastoj_format(func(root, int(lines[1]))))
+        root = _arena_build_tree(_arena_json(lines[0]))
+        print(_arena_format(func(root, int(lines[1]))))
     elif kind == "flatten_tree":
-        root = _fastoj_build_tree(_fastoj_json(lines[0]))
+        root = _arena_build_tree(_arena_json(lines[0]))
         result = func(root)
-        print(json.dumps(_fastoj_right_chain_values(root if result is None else result), separators=(",", ":")))
+        print(json.dumps(_arena_right_chain_values(root if result is None else result), separators=(",", ":")))
     elif kind == "tree_lca_to_value":
-        root = _fastoj_build_tree(_fastoj_json(lines[0]))
-        result = func(root, _fastoj_find_tree_node(root, int(lines[1])), _fastoj_find_tree_node(root, int(lines[2])))
+        root = _arena_build_tree(_arena_json(lines[0]))
+        result = func(root, _arena_find_tree_node(root, int(lines[1])), _arena_find_tree_node(root, int(lines[2])))
         print("null" if result is None else result.val)
     else:
         raise ValueError(f"Unsupported node function profile: {{kind}}")
@@ -3745,7 +3745,7 @@ func main() {{
 		var values []int
 		_ = json.Unmarshal([]byte(lines[0]), &values)
 		head, _ := buildList(values)
-		fmt.Println(fastojJSON(listValues({name}(head))))
+		fmt.Println(arenaJSON(listValues({name}(head))))
 	}} else if kind == "two_lists_to_list" {{
 		var leftValues []int
 		var rightValues []int
@@ -3753,13 +3753,13 @@ func main() {{
 		_ = json.Unmarshal([]byte(lines[1]), &rightValues)
 		left, _ := buildList(leftValues)
 		right, _ := buildList(rightValues)
-		fmt.Println(fastojJSON(listValues({name}(left, right))))
+		fmt.Println(arenaJSON(listValues({name}(left, right))))
 	}} else if kind == "list_int_to_list" {{
 		var values []int
 		_ = json.Unmarshal([]byte(lines[0]), &values)
 		head, _ := buildList(values)
 		n, _ := strconv.Atoi(lines[1])
-		fmt.Println(fastojJSON(listValues({name}(head, n))))
+		fmt.Println(arenaJSON(listValues({name}(head, n))))
 	}} else if kind == "list_array_to_list" {{
 		var rawLists [][]int
 		_ = json.Unmarshal([]byte(lines[0]), &rawLists)
@@ -3767,7 +3767,7 @@ func main() {{
 		for i, values := range rawLists {{
 			lists[i], _ = buildList(values)
 		}}
-		fmt.Println(fastojJSON(listValues({name}(lists))))
+		fmt.Println(arenaJSON(listValues({name}(lists))))
 	}} else if kind == "list_to_bool" {{
 		var values []int
 		_ = json.Unmarshal([]byte(lines[0]), &values)
@@ -3796,11 +3796,11 @@ func main() {{
 	}} else if kind == "random_to_random" {{
 		var values [][]*int
 		_ = json.Unmarshal([]byte(lines[0]), &values)
-		fmt.Println(fastojJSON(randomValues({name}(buildRandomList(values)))))
+		fmt.Println(arenaJSON(randomValues({name}(buildRandomList(values)))))
 	}} else if kind == "tree_to_vector" || kind == "tree_to_matrix" {{
 		var values []*int
 		_ = json.Unmarshal([]byte(lines[0]), &values)
-		fmt.Println(fastojJSON({name}(buildTree(values))))
+		fmt.Println(arenaJSON({name}(buildTree(values))))
 	}} else if kind == "tree_to_scalar" {{
 		var values []*int
 		_ = json.Unmarshal([]byte(lines[0]), &values)
@@ -3808,17 +3808,17 @@ func main() {{
 	}} else if kind == "tree_to_tree" {{
 		var values []*int
 		_ = json.Unmarshal([]byte(lines[0]), &values)
-		fmt.Println(fastojJSON(treeValues({name}(buildTree(values)))))
+		fmt.Println(arenaJSON(treeValues({name}(buildTree(values)))))
 	}} else if kind == "array_to_tree" {{
 		var values []int
 		_ = json.Unmarshal([]byte(lines[0]), &values)
-		fmt.Println(fastojJSON(treeValues({name}(values))))
+		fmt.Println(arenaJSON(treeValues({name}(values))))
 	}} else if kind == "two_arrays_to_tree" {{
 		var preorder []int
 		var inorder []int
 		_ = json.Unmarshal([]byte(lines[0]), &preorder)
 		_ = json.Unmarshal([]byte(lines[1]), &inorder)
-		fmt.Println(fastojJSON(treeValues({name}(preorder, inorder))))
+		fmt.Println(arenaJSON(treeValues({name}(preorder, inorder))))
 	}} else if kind == "tree_int_to_scalar" {{
 		var values []*int
 		_ = json.Unmarshal([]byte(lines[0]), &values)
@@ -3829,7 +3829,7 @@ func main() {{
 		_ = json.Unmarshal([]byte(lines[0]), &values)
 		root := buildTree(values)
 		{name}(root)
-		fmt.Println(fastojJSON(rightChainValues(root)))
+		fmt.Println(arenaJSON(rightChainValues(root)))
 	}} else if kind == "tree_lca_to_value" {{
 		var values []*int
 		_ = json.Unmarshal([]byte(lines[0]), &values)

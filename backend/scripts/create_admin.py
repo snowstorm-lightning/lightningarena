@@ -12,7 +12,7 @@ from backend.core.security import get_password_hash
 from backend.models import User
 
 MIN_ADMIN_PASSWORD_LENGTH = 12
-DEFAULT_PASSWORD_ENV = "FASTOJ_ADMIN_PASSWORD"
+DEFAULT_PASSWORD_ENV = "ARENA_ADMIN_PASSWORD"
 
 
 def validate_admin_password(password: str) -> None:
@@ -87,15 +87,16 @@ def _read_password(*, password_arg: str | None, password_env: str, required: boo
     return password
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser(prog: str | None = None) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Create or promote a FastOJ administrator account.",
+        prog=prog,
+        description="Create or promote a LightningArena administrator account.",
     )
     parser.add_argument("--username", required=True, help="Admin username.")
     parser.add_argument("--email", required=True, help="Admin email address.")
     parser.add_argument(
         "--password",
-        help="Admin password. Prefer an interactive prompt or FASTOJ_ADMIN_PASSWORD in shared shells.",
+        help="Admin password. Prefer an interactive prompt or ARENA_ADMIN_PASSWORD in shared shells.",
     )
     parser.add_argument(
         "--password-env",
@@ -110,8 +111,8 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = build_parser()
+def main(argv: list[str] | None = None, *, prog: str | None = None) -> int:
+    parser = build_parser(prog)
     args = parser.parse_args(argv)
 
     db = SessionLocal()

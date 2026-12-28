@@ -142,7 +142,7 @@ def deterministic_quality_evaluation(
             code=f"DETERMINISTIC_{str(check.get('name') or 'CHECK').upper()}",
             severity="blocking",
             message=str(check.get("message") or "Deterministic validation failed."),
-            evidence="FastOJ deterministic validator",
+            evidence="LightningArena deterministic validator",
             repair_target=str(check.get("name") or "draft"),
         )
         for check in failed_checks[:20]

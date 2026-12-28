@@ -698,7 +698,7 @@ class ProblemAuthoringAgentService:
             plan_items=[
                 "extract problem intent, examples, constraints, and solution clues",
                 "rewrite statement, explanations, and official solutions",
-                "adapt inputs and outputs to FastOJ mode",
+                "adapt inputs and outputs to LightningArena mode",
                 "repair draft at most twice if validation fails",
                 "persist final draft",
             ],
@@ -1467,7 +1467,7 @@ class ProblemAuthoringAgentService:
             provider = build_provider(config)
         prompt = json.dumps(
             {
-                "task": "Explain this FastOJ admin agent run and suggest concrete next actions.",
+                "task": "Explain this LightningArena admin agent run and suggest concrete next actions.",
                 "response_language": ai_response_language(locale),
                 "admin_message": message.strip(),
                 "run": self._safe_run_context(run),
@@ -1485,7 +1485,7 @@ class ProblemAuthoringAgentService:
         )
         try:
             completion = provider.complete_json_with_metadata(
-                "You are FastOJ's admin-only Agent Run assistant. Return only JSON.",
+                "You are LightningArena's admin-only Agent Run assistant. Return only JSON.",
                 prompt,
             )
         except AIProviderEmptyResponseError as exc:
@@ -1928,7 +1928,7 @@ class ProblemAuthoringAgentService:
                 "boundary_categories": ["minimum input", "maximum input", "degenerate input"],
                 "solution_invariants": [],
                 "visualization_strategy": "show the official solution invariant step by step",
-                "author_instructions": ["Return the complete FastOJ draft JSON contract."],
+                "author_instructions": ["Return the complete LightningArena draft JSON contract."],
             }
         self._add_step(
             run,
@@ -2021,7 +2021,7 @@ class ProblemAuthoringAgentService:
                 return AICompletion(content="", metadata=exc.metadata)
 
         if self.provider is None:
-            with ThreadPoolExecutor(max_workers=2, thread_name_prefix="fastoj-agent-critic") as executor:
+            with ThreadPoolExecutor(max_workers=2, thread_name_prefix="lightningarena-agent-critic") as executor:
                 completions = list(executor.map(invoke_critic, critic_specs))
         else:
             completions = [invoke_critic(spec) for spec in critic_specs]

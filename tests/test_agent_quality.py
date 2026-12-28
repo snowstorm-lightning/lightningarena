@@ -1,6 +1,5 @@
 import json
 from datetime import datetime, timedelta
-from pathlib import Path
 from types import SimpleNamespace
 
 from backend.schemas.problem_authoring import (
@@ -8,7 +7,7 @@ from backend.schemas.problem_authoring import (
     AuthoredProblemDraft,
     AuthoredTestCase,
 )
-from backend.scripts.run_agent_quality_benchmark import evaluate_dataset
+from backend.scripts.run_agent_quality_benchmark import DEFAULT_DATASET, evaluate_dataset
 from backend.services.agent_metrics import build_agent_evaluation_metrics
 from backend.services.agent_quality import (
     AgentCriticReport,
@@ -249,7 +248,7 @@ def test_human_override_is_counted_as_disagreement():
 
 
 def test_versioned_quality_gate_benchmark_passes():
-    report = evaluate_dataset(Path("docs/evals/multi-agent-quality-v1.json"))
+    report = evaluate_dataset(DEFAULT_DATASET)
 
     assert report["total"] >= 5
     assert report["failed"] == 0

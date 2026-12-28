@@ -8,7 +8,7 @@ class TestSettings:
         """Test that Settings can be instantiated."""
         from backend.core.config import Settings
         settings = Settings()
-        assert settings.APP_NAME == "FastOJ"
+        assert settings.APP_NAME == "LightningArena"
         assert settings.APP_VERSION == "1.0.0"
 
     def test_judge_queue_name(self):
@@ -52,3 +52,34 @@ class TestSettings:
         from backend.core.config import Settings
         settings = Settings()
         assert settings.REDIS_URL.startswith("redis://")
+
+    def test_prefixed_settings_and_existing_dotenv(self, tmp_path, monkeypatch):
+        from backend.core.config import Settings
+
+        env = tmp_path / ".env"
+        env.write_text(
+            "DATABASE_URL=postgresql://db/existing\n"
+            "AI_MODEL=old\nARENA_AI_MODEL=new\n"
+            'ARENA_CORS_ORIGINS=["https://arena.snowstormlightning.top"]\n'
+        )
+        for key in ("DATABASE_URL", "AI_MODEL", "CORS_ORIGINS"):
+            monkeypatch.delenv(key, raising=False)
+            monkeypatch.delenv(f"ARENA_{key}", raising=False)
+        settings = Settings(_env_file=env)
+        assert settings.DATABASE_URL == "postgresql://db/existing"
+        assert settings.AI_MODEL == "new"
+        assert settings.CORS_ORIGINS == ["https://arena.snowstormlightning.top"]
+
+        monkeypatch.setenv("DATABASE_URL", "postgresql://db/legacy")
+        monkeypatch.setenv("ARENA_DATABASE_URL", "postgresql://db/lightningarena")
+        assert Settings(_env_file=env).DATABASE_URL == "postgresql://db/lightningarena"
+
+    def test_unsafe_execution_requires_explicit_arena_setting(self, monkeypatch):
+        from backend.core.config import Settings
+
+        monkeypatch.delenv("ARENA_ALLOW_UNSAFE_LOCAL_EXECUTION", raising=False)
+        monkeypatch.setenv("ALLOW_UNSAFE_LOCAL_EXECUTION", "true")
+        monkeypatch.setenv("FASTOJ_ALLOW_UNSAFE_LOCAL_EXECUTION", "true")
+        assert Settings(_env_file=None).ALLOW_UNSAFE_LOCAL_EXECUTION is False
+        monkeypatch.setenv("ARENA_ALLOW_UNSAFE_LOCAL_EXECUTION", "true")
+        assert Settings(_env_file=None).ALLOW_UNSAFE_LOCAL_EXECUTION is True

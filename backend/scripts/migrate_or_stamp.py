@@ -29,7 +29,7 @@ def main() -> None:
     has_existing_schema = bool({"users", "problems", "submissions"} & table_names)
 
     if has_existing_schema and not has_alembic_version:
-        logger.info("Existing FastOJ schema detected without Alembic metadata; stamping baseline revision.")
+        logger.info("Existing LightningArena schema detected without Alembic metadata; stamping baseline revision.")
         command.stamp(config, "head")
 
     command.upgrade(config, "head")

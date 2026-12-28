@@ -6,10 +6,10 @@ from backend.models import AgentRun, AgentStep
 from backend.services.agent_metrics import build_agent_evaluation_metrics
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Summarize persisted FastOJ Agent quality evaluations.")
+def main(argv: list[str] | None = None, *, prog: str | None = None) -> int:
+    parser = argparse.ArgumentParser(prog=prog, description="Summarize persisted LightningArena Agent quality evaluations.")
     parser.add_argument("--limit", type=int, default=500, help="Maximum recent runs to include.")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     limit = max(1, min(args.limit, 5000))
 
     db = SessionLocal()

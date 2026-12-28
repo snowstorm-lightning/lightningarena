@@ -215,7 +215,7 @@ def test_child_entrypoint_sets_task_env_and_runs_consumer(monkeypatch):
 
     class FakeConsumer:
         def process_task(self, task, message_id):
-            calls.append((task, message_id, os.environ["FASTOJ_JUDGE_SUBMISSION_ID"], os.environ["FASTOJ_JUDGE_MESSAGE_ID"]))
+            calls.append((task, message_id, os.environ["ARENA_JUDGE_SUBMISSION_ID"], os.environ["ARENA_JUDGE_MESSAGE_ID"]))
 
     monkeypatch.setattr(worker_module.queue_service, "disconnect", lambda: calls.append("disconnect"))
     monkeypatch.setattr(worker_module, "JudgeTaskConsumer", FakeConsumer)

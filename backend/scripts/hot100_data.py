@@ -1,6 +1,6 @@
 """Seed metadata for the LeetCode Hot 100-style practice catalog.
 
-Statements are intentionally short FastOJ originals. Several linked-list and
+Statements are intentionally short LightningArena originals. Several linked-list and
 tree problems use JSON arrays as their ACM input representation so the judge can
 stay language-agnostic.
 """

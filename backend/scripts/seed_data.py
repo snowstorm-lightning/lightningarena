@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Seed sample data for FastOJ."""
+"""Seed sample data for LightningArena."""
 
 import json
 import uuid
@@ -103,7 +103,7 @@ PROBLEMS_DATA = [
             "memory_limit": 256,
             "tags": ["Interview", "Graph", "Topological Sort", "Breadth-First Search", "Function"],
             "hint": "Compare adjacent words, add the first differing character as a directed edge, then run topological sort.",
-            "source": "FastOJ interview practice",
+            "source": "LightningArena interview practice",
         },
         "testcases": [
             {"input": "[\"wrt\",\"wrf\",\"er\",\"ett\",\"rftt\"]", "output": "wertf", "is_sample": True, "is_hidden": False, "score": 10},
@@ -132,7 +132,7 @@ PROBLEMS_DATA = [
             "memory_limit": 256,
             "tags": ["Interview", "Graph", "Breadth-First Search", "Grid", "Function"],
             "hint": "Search states containing both car positions, not each car independently.",
-            "source": "FastOJ interview practice",
+            "source": "LightningArena interview practice",
         },
         "testcases": [
             {"input": '[["A",".","a"],["#","#","."],["B",".","b"]]', "output": "true", "is_sample": True, "is_hidden": False, "score": 10},
@@ -242,7 +242,7 @@ PROBLEMS_DATA = [
             "memory_limit": 256,
             "tags": ["AI", "ML", "Logistic Regression", "Function"],
             "hint": "Compute the linear score first, then apply 1/(1+exp(-z)).",
-            "source": "FastOJ AI practice",
+            "source": "LightningArena AI practice",
         },
         "testcases": [
             {"input": "[0.5,-0.25]\n0.1\n[2.0,4.0]", "output": "0.5250", "is_sample": True, "is_hidden": False, "score": 10},
@@ -260,7 +260,7 @@ PROBLEMS_DATA = [
             "memory_limit": 256,
             "tags": ["AI", "ML", "KNN", "Function"],
             "hint": "Sort by squared distance; squared distance is enough for ranking.",
-            "source": "FastOJ AI practice",
+            "source": "LightningArena AI practice",
         },
         "testcases": [
             {"input": "[[0,0],[1,1],[5,5]]\n[\"A\",\"A\",\"B\"]\n[0.2,0.1]\n3", "output": "A", "is_sample": True, "is_hidden": False, "score": 10},
@@ -278,7 +278,7 @@ PROBLEMS_DATA = [
             "memory_limit": 256,
             "tags": ["AI", "ML", "KMeans", "Function"],
             "hint": "This is the assignment step before centroid recomputation.",
-            "source": "FastOJ AI practice",
+            "source": "LightningArena AI practice",
         },
         "testcases": [
             {"input": "[[0,0],[1,1],[8,8]]\n[[0,0],[10,10]]", "output": "[0,0,1]", "is_sample": True, "is_hidden": False, "score": 10},
@@ -296,7 +296,7 @@ PROBLEMS_DATA = [
             "memory_limit": 256,
             "tags": ["AI", "Deep Learning", "MHA", "Function"],
             "hint": "Use a numerically stable softmax by subtracting the maximum score.",
-            "source": "FastOJ AI practice",
+            "source": "LightningArena AI practice",
         },
         "testcases": [
             {"input": "[1,0]\n[[1,0],[0,1]]\n[[10,0],[0,10]]", "output": "[6.6976,3.3024]", "is_sample": True, "is_hidden": False, "score": 10},
@@ -314,7 +314,7 @@ PROBLEMS_DATA = [
             "memory_limit": 256,
             "tags": ["AI", "ML", "Softmax", "Function"],
             "hint": "Subtract the maximum logit before exponentiation.",
-            "source": "FastOJ AI practice",
+            "source": "LightningArena AI practice",
         },
         "testcases": [
             {"input": "[2.0,1.0,0.1]\n0", "output": "0.4170", "is_sample": True, "is_hidden": False, "score": 10},
@@ -332,7 +332,7 @@ PROBLEMS_DATA = [
             "memory_limit": 256,
             "tags": ["AI", "Deep Learning", "MHA", "Softmax", "Function"],
             "hint": "Ignore masked scores when computing the softmax denominator.",
-            "source": "FastOJ AI practice",
+            "source": "LightningArena AI practice",
         },
         "testcases": [
             {"input": "[1.0,2.0,3.0]\n[1,1,0]", "output": "[0.2689,0.7311,0.0000]", "is_sample": True, "is_hidden": False, "score": 10},

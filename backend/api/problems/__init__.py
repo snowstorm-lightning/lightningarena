@@ -69,7 +69,7 @@ def _discussion_response(
         problem_id=str(discussion.problem_id),
         parent_id=str(discussion.parent_id) if getattr(discussion, "parent_id", None) else None,
         user_id=str(discussion.user_id),
-        author=str(discussion.user.username if discussion.user else "FastOJ User"),
+        author=str(discussion.user.username if discussion.user else "LightningArena User"),
         body="" if is_deleted else str(discussion.body),
         deleted=is_deleted,
         is_deleted=is_deleted,

@@ -19,7 +19,7 @@ class OpenAICompatibleProvider(BaseAIProvider):
     def complete_json_with_metadata(self, system_prompt: str, user_prompt: str) -> AICompletion:
         if self._requires_real_api_key() and not self._has_real_api_key():
             message = (
-                "DeepSeek profile is not configured. Set AI_DEEPSEEK_API_KEY or AI_API_KEY in .env, "
+                "DeepSeek profile is not configured. Set ARENA_AI_DEEPSEEK_API_KEY or ARENA_AI_API_KEY in .env, "
                 "then restart Docker services."
             )
             self._mark_unavailable(message)

@@ -1,10 +1,11 @@
 import argparse
 import json
+from importlib.resources import files
 from pathlib import Path
 
 from backend.services.agent_quality import AgentQualityEvaluation, quality_gate_passes
 
-DEFAULT_DATASET = Path("docs/evals/multi-agent-quality-v1.json")
+DEFAULT_DATASET = files("lightningarena").joinpath("multi-agent-quality-v1.json")
 
 
 def evaluate_dataset(path: Path) -> dict:
@@ -34,10 +35,10 @@ def evaluate_dataset(path: Path) -> dict:
     }
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Run the FastOJ Agent quality-gate benchmark.")
+def main(argv: list[str] | None = None, *, prog: str | None = None) -> int:
+    parser = argparse.ArgumentParser(prog=prog, description="Run the LightningArena Agent quality-gate benchmark.")
     parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     report = evaluate_dataset(args.dataset)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if report["failed"] == 0 else 1

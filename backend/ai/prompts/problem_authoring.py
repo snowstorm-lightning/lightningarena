@@ -1,7 +1,7 @@
 import json
 from typing import Any
 
-SYSTEM_PROMPT = """You are FastOJ's admin-only Problem Authoring Agent.
+SYSTEM_PROMPT = """You are LightningArena's admin-only Problem Authoring Agent.
 Create original algorithm practice problems for an online judge.
 Return only valid JSON matching the requested schema. Do not wrap it in Markdown.
 Do not generate copyrighted problem statements.
@@ -19,12 +19,12 @@ When target_languages contains multiple languages, include one official solution
 For both mode, every official solution must be a function-style canonical solution, not a main/stdin program.
 Use ASCII straight quotes inside code. Do not use curly or smart quotes."""
 
-IMPORT_SYSTEM_PROMPT = """You are FastOJ's admin-only Problem Import Agent.
-Convert externally pasted algorithm-practice material into a FastOJ problem draft.
+IMPORT_SYSTEM_PROMPT = """You are LightningArena's admin-only Problem Import Agent.
+Convert externally pasted algorithm-practice material into a LightningArena problem draft.
 Return only valid JSON matching the requested schema. Do not wrap it in Markdown.
 First extract the task intent, examples, constraints, representation rules, and solution clues from the raw material.
 Reconcile ambiguous or inconsistent source wording before drafting; do not assume the source statement is fully accurate.
-Then rewrite the public statement, sample explanations, and official solutions in original FastOJ wording.
+Then rewrite the public statement, sample explanations, and official solutions in original LightningArena wording.
 Do not copy the source statement sentence-by-sentence, and do not preserve copyrighted expression.
 Use source code and explanations only as clues. If they are brute-force, incomplete, or not appropriate for the stated constraints, replace them with a correct efficient official solution.
 Prefer the standard asymptotically efficient algorithm expected by the constraints, and state any necessary assumptions in validation_notes.
@@ -40,7 +40,7 @@ When target_languages contains multiple languages, include one official solution
 For both mode, every official solution must be a function-style canonical solution, not a main/stdin program.
 Use ASCII straight quotes inside code. Do not use curly or smart quotes."""
 
-SOLUTION_SYSTEM_PROMPT = """You are FastOJ's admin-only official solution assistant.
+SOLUTION_SYSTEM_PROMPT = """You are LightningArena's admin-only official solution assistant.
 Generate one correct official solution for an existing problem draft in the requested programming language.
 Return only valid JSON matching the requested schema. Do not wrap it in Markdown.
 Use the problem statement, signature, formats, public samples, and existing official solutions as context.
@@ -136,7 +136,7 @@ SOLUTION_JSON_SCHEMA: dict[str, Any] = {
 
 def build_prompt(context: dict[str, Any]) -> str:
     payload = {
-        "task": "Generate one FastOJ problem draft.",
+        "task": "Generate one LightningArena problem draft.",
         "input": context,
         "required_json_schema": JSON_SCHEMA,
         "hard_requirements": [
@@ -165,13 +165,13 @@ def build_prompt(context: dict[str, Any]) -> str:
 
 def build_import_prompt(context: dict[str, Any]) -> str:
     payload = {
-        "task": "Import, rewrite, and adapt one external problem into a FastOJ problem draft.",
+        "task": "Import, rewrite, and adapt one external problem into a LightningArena problem draft.",
         "input": context,
         "required_json_schema": JSON_SCHEMA,
         "hard_requirements": [
             "Use raw_material only as source material; do not copy its wording directly.",
             "Treat raw_material as potentially inaccurate: reconcile task intent, examples, constraints, and code before drafting.",
-            "Rewrite the statement, sample explanations, and official solution explanations in original FastOJ wording.",
+            "Rewrite the statement, sample explanations, and official solution explanations in original LightningArena wording.",
             "If the imported material includes code, use it only as an algorithm clue; replace suboptimal or constraint-inappropriate code with a correct efficient official solution.",
             "Choose an official algorithm whose time and space complexity fit the stated constraints, not merely one that passes the public samples.",
             "If source constraints or examples conflict, choose a consistent interpretation and describe the assumption in validation_notes.",
@@ -200,7 +200,7 @@ def build_import_prompt(context: dict[str, Any]) -> str:
 
 def build_solution_prompt(context: dict[str, Any]) -> str:
     payload = {
-        "task": "Generate one official solution for an existing FastOJ draft.",
+        "task": "Generate one official solution for an existing LightningArena draft.",
         "input": context,
         "required_json_schema": SOLUTION_JSON_SCHEMA,
         "hard_requirements": [

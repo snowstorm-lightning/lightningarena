@@ -4,12 +4,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     # Application
-    APP_NAME: str = "FastOJ"
+    APP_NAME: str = "LightningArena"
     APP_VERSION: str = "1.0.0"
     DEBUG: bool = False
 
     # Database
-    DATABASE_URL: str = "postgresql://fastoj:fastoj_secret@localhost:5432/fastoj"
+    DATABASE_URL: str = "postgresql://lightningarena:lightningarena_secret@localhost:5433/lightningarena"
 
     # Redis
     REDIS_URL: str = "redis://localhost:6379/0"
@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     CORS_ORIGINS: list[str] = ["http://localhost:3000", "http://localhost:8000"]
 
     # Judge Configuration
-    JUDGE_CONTAINER_IMAGE: str = "fastoj-judge:latest"
+    JUDGE_CONTAINER_IMAGE: str = "lightningarena-judge:latest"
     JUDGE_USE_DOCKER: bool = True  # Use Docker for code execution (requires Docker daemon)
     JUDGE_TIMEOUT: int = 30  # seconds
     JUDGE_MAX_RETRIES: int = 3
@@ -50,7 +50,7 @@ class Settings(BaseSettings):
     JUDGE_WORKER_ACTIVE_TASK_KEY: str = "judge:worker:active-task"
 
     # Sandbox safety
-    FASTOJ_ALLOW_UNSAFE_LOCAL_EXECUTION: bool = False
+    ALLOW_UNSAFE_LOCAL_EXECUTION: bool = False
     JUDGE_MAX_OUTPUT_BYTES: int = 65536
 
     # AI
@@ -89,10 +89,26 @@ class Settings(BaseSettings):
     AI_AGENT_WORKER_HEARTBEAT_TTL_SECONDS: int = 15
 
     model_config = SettingsConfigDict(
+        env_prefix="ARENA_",
         env_file=".env",
         case_sensitive=True,
         extra="ignore",
     )
+
+    @classmethod
+    def settings_customise_sources(
+        cls, settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings
+    ):
+        # Preserve existing unprefixed settings during migration. Process variables
+        # still override .env, and the new name wins within each source.
+        for source in (env_settings, dotenv_settings):
+            legacy = {
+                f"ARENA_{name}": source.env_vars[name]
+                for name in settings_cls.model_fields
+                if name in source.env_vars and name != "ALLOW_UNSAFE_LOCAL_EXECUTION"
+            }
+            source.env_vars = {**legacy, **source.env_vars}
+        return init_settings, env_settings, dotenv_settings, file_secret_settings
 
     @field_validator("DEBUG", mode="before")
     @classmethod

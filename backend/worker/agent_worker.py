@@ -34,7 +34,7 @@ class AgentWorker:
             daemon=True,
         )
         self.heartbeat_thread.start()
-        logger.info("FastOJ Agent Worker started")
+        logger.info("LightningArena Agent Worker started")
         while self.running:
             try:
                 agent_queue_service.mark_alive()

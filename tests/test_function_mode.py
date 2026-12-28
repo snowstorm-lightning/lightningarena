@@ -24,7 +24,7 @@ def two_sum(nums, target):
     exec(wrapped, namespace)
 
     assert callable(namespace["two_sum"])
-    assert "_fastoj_format_result(result, 'list[int]')" in wrapped
+    assert "_arena_format_result(result, 'list[int]')" in wrapped
     assert "Function mode" not in wrapped
 
 
@@ -43,7 +43,7 @@ def two_sum(nums, target):
     )
     assert "_call_args" not in wrapped
     assert "_looks_like_call" not in wrapped
-    assert "_fastoj_load_args" in wrapped
+    assert "_arena_load_args" in wrapped
     assert "('nums', 'list[int]')" in wrapped
     assert "('target', 'int')" in wrapped
 
@@ -87,7 +87,7 @@ function twoSum(nums, target) {
         "javascript",
         "two-sum",
     )
-    assert "fastojLoadArgs" in wrapped
+    assert "arenaLoadArgs" in wrapped
     assert '["nums", "list[int]"]' in wrapped
     assert "fn(...args)" in wrapped
 
@@ -274,7 +274,7 @@ def is_valid_parentheses(s):
     exec(wrapped, namespace)
 
     assert callable(namespace["is_valid_parentheses"])
-    assert "_fastoj_format_result(result, 'bool')" in wrapped
+    assert "_arena_format_result(result, 'bool')" in wrapped
 
 
 def test_function_mode_rejects_unavailable_problem():
@@ -293,7 +293,7 @@ def echo_value(value):
         "def echo_value(value: int) -> int",
     )
 
-    assert "_fastoj_load_args" in wrapped
+    assert "_arena_load_args" in wrapped
     assert "Expected function echo_value" in wrapped
     assert "result = func(*args)" in wrapped
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Small local demo server for the static FastOJ frontend."""
+"""Small local demo server for the static LightningArena frontend."""
 
 import json
 from datetime import UTC, datetime
@@ -67,7 +67,7 @@ def utc_now_iso() -> str:
     return datetime.now(UTC).replace(tzinfo=None).isoformat()
 
 
-class FastOJHandler(SimpleHTTPRequestHandler):
+class LightningArenaHandler(SimpleHTTPRequestHandler):
     """HTTP handler with a tiny mock API and static file serving."""
 
     def do_GET(self):
@@ -75,7 +75,7 @@ class FastOJHandler(SimpleHTTPRequestHandler):
         query = parse_qs(urlparse(self.path).query)
 
         if path == "/api/v1/health":
-            self.send_json({"status": "healthy", "app": "FastOJ"})
+            self.send_json({"status": "healthy", "app": "LightningArena"})
         elif path == "/api/v1/problems":
             problems = filter_problems(query)
             self.send_json(
@@ -244,8 +244,8 @@ def build_submission(payload, public_only):
 
 
 def main():
-    server = HTTPServer(("127.0.0.1", PORT), FastOJHandler)
-    print(f"FastOJ demo server: http://127.0.0.1:{PORT}")
+    server = HTTPServer(("127.0.0.1", PORT), LightningArenaHandler)
+    print(f"LightningArena demo server: http://127.0.0.1:{PORT}")
     server.serve_forever()
 
 

@@ -1121,7 +1121,7 @@ def test_import_draft_saves_source_metadata_and_uses_import_prompt():
     schema_text = json.dumps(prompt["required_json_schema"])
     assert "bitRows" in schema_text
     assert "topo" in schema_text
-    assert any("FastOJ" in requirement for requirement in prompt["hard_requirements"])
+    assert any("LightningArena" in requirement for requirement in prompt["hard_requirements"])
 
 
 def test_structured_import_preflight_uses_model_for_final_rewrite():

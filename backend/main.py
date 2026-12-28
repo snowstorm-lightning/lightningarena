@@ -127,7 +127,7 @@ async def health_check():
 # Create tables on startup
 @app.on_event("startup")
 async def startup_event():
-    logger.info("Starting FastOJ API...")
+    logger.info("Starting %s API...", settings.APP_NAME)
     if settings.DEBUG:
         Base.metadata.create_all(bind=engine)
         logger.info("Development database tables initialized")
@@ -159,7 +159,7 @@ def mark_interrupted_agent_runs() -> None:
 
 @app.on_event("shutdown")
 async def shutdown_event():
-    logger.info("Shutting down FastOJ API...")
+    logger.info("Shutting down %s API...", settings.APP_NAME)
     stop_event = getattr(app.state, "judge_status_stop", None)
     task = getattr(app.state, "judge_status_task", None)
     if stop_event and task:
@@ -183,7 +183,7 @@ async def root():
     """Redirect to web UI."""
     if static_dir and (static_dir / "index.html").exists():
         return FileResponse(static_dir / "index.html")
-    return {"message": "FastOJ API", "version": settings.APP_VERSION}
+    return {"message": f"{settings.APP_NAME} API", "version": settings.APP_VERSION}
 
 
 @app.get("/app")

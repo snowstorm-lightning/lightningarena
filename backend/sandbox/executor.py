@@ -19,9 +19,9 @@ from backend.sandbox.languages.python import PythonRunner
 
 logger = logging.getLogger(__name__)
 
-JUDGE_CONTAINER_LABEL = "fastoj.judge"
-JUDGE_SUBMISSION_LABEL = "fastoj.submission_id"
-JUDGE_MESSAGE_LABEL = "fastoj.message_id"
+JUDGE_CONTAINER_LABEL = "lightningarena.judge"
+JUDGE_SUBMISSION_LABEL = "lightningarena.submission_id"
+JUDGE_MESSAGE_LABEL = "lightningarena.message_id"
 
 
 def get_docker_client() -> docker.DockerClient:
@@ -61,7 +61,7 @@ class SandboxExecutor:
     """Executes code in Docker, with an explicit local-only subprocess escape hatch."""
 
     def __init__(self):
-        self.container_name_prefix = "fastoj_judge_"
+        self.container_name_prefix = "lightningarena-judge-"
         self._runners = {
             "python": PythonRunner(),
             "c": CRunner(),
@@ -129,7 +129,7 @@ class SandboxExecutor:
                 memory_limit=memory_limit,
             )
 
-        if not settings.FASTOJ_ALLOW_UNSAFE_LOCAL_EXECUTION:
+        if not settings.ALLOW_UNSAFE_LOCAL_EXECUTION:
             return {
                 "status": "se",
                 "output": None,
@@ -166,8 +166,8 @@ class SandboxExecutor:
             run_cmd = self._get_run_command_docker(code_file, language)
             timeout_seconds = max(1, int(time_limit / 1000) + 2)
             labels = {JUDGE_CONTAINER_LABEL: "true"}
-            submission_id = os.environ.get("FASTOJ_JUDGE_SUBMISSION_ID")
-            message_id = os.environ.get("FASTOJ_JUDGE_MESSAGE_ID")
+            submission_id = os.environ.get("ARENA_JUDGE_SUBMISSION_ID")
+            message_id = os.environ.get("ARENA_JUDGE_MESSAGE_ID")
             if submission_id:
                 labels[JUDGE_SUBMISSION_LABEL] = submission_id
             if message_id:
@@ -305,7 +305,7 @@ class SandboxExecutor:
 
         except docker.errors.DockerException as e:
             logger.warning("Docker execution failed: %s", e)
-            if settings.FASTOJ_ALLOW_UNSAFE_LOCAL_EXECUTION:
+            if settings.ALLOW_UNSAFE_LOCAL_EXECUTION:
                 return self._execute_in_subprocess_fallback(
                     code=code,
                     language=language,
