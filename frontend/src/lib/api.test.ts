@@ -24,8 +24,8 @@ describe("API error formatting", () => {
 
   test("surfaces safe provider setup errors without exposing raw payloads", () => {
     expect(formatApiErrorResponse({
-      detail: "DeepSeek profile is not configured. Set AI_DEEPSEEK_API_KEY or AI_API_KEY in .env, then restart Docker services.",
-    })).toBe("DeepSeek profile is not configured. Set AI_DEEPSEEK_API_KEY or AI_API_KEY in .env, then restart Docker services.");
+      detail: "DeepSeek profile is not configured. Set ARENA_AI_DEEPSEEK_API_KEY or ARENA_AI_API_KEY in .env, then restart Docker services.",
+    })).toBe("DeepSeek profile is not configured. Set ARENA_AI_DEEPSEEK_API_KEY or ARENA_AI_API_KEY in .env, then restart Docker services.");
 
     expect(formatApiErrorResponse({
       detail: "AI provider returned HTTP 401 for model deepseek-v4-flash.",
@@ -115,8 +115,8 @@ describe("API error formatting", () => {
     const user = await api.me();
 
     expect(user.username).toBe("alice");
-    expect(localStorage.getItem("fastoj.jwt")).toBe("access-new");
-    expect(localStorage.getItem("fastoj.refresh")).toBe("refresh-1");
+    expect(localStorage.getItem("lightningarena.jwt")).toBe("access-new");
+    expect(localStorage.getItem("lightningarena.refresh")).toBe("refresh-1");
     expect(fetchMock.mock.calls[1]?.[0]).toBe("/api/v1/auth/me");
     expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({
       headers: expect.objectContaining({ Authorization: "Bearer access-old" }),

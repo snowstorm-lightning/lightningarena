@@ -10,13 +10,13 @@ import {
 } from "../lib/i18n";
 
 function displayNameStorageKey(userId?: string | null) {
-  return userId ? `fastoj.displayName.${userId}` : null;
+  return userId ? `lightningarena.displayName.${userId}` : null;
 }
 
 function displayNameForUser(user?: Pick<CurrentUser, "id" | "username"> | null) {
   const key = displayNameStorageKey(user?.id);
   const saved = key ? localStorage.getItem(key)?.trim() : "";
-  return saved || user?.username || "FastOJ User";
+  return saved || user?.username || "LightningArena User";
 }
 
 function saveDisplayNameForUser(user: Pick<CurrentUser, "id"> | null | undefined, displayName: string) {
@@ -106,7 +106,7 @@ export function AuthPage({
     <main className="auth-page">
       <section className="auth-card">
         <div className="auth-copy">
-          <p className="eyebrow">{localeText(locale, { zh: "FastOJ 账号", en: "FastOJ Account" })}</p>
+          <p className="eyebrow">{localeText(locale, { zh: "LightningArena 账号", en: "LightningArena Account" })}</p>
           <h1>{text.authPanelTitle}</h1>
           <p>{text.accountCopy}</p>
           <div className="auth-proof">
@@ -185,7 +185,7 @@ export function SettingsPage({
   const [avatarUrl, setAvatarUrl] = useState(currentUser?.avatar_url ?? "");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const [compact, setCompact] = useState(localStorage.getItem("fastoj.compactMode") === "true");
+  const [compact, setCompact] = useState(localStorage.getItem("lightningarena.compactMode") === "true");
   const [saved, setSaved] = useState("");
 
   useEffect(() => {
@@ -196,7 +196,7 @@ export function SettingsPage({
   }, [currentUser]);
 
   async function save() {
-    localStorage.setItem("fastoj.compactMode", String(compact));
+    localStorage.setItem("lightningarena.compactMode", String(compact));
     const payload: UpdateMePayload = {
       username: username.trim(),
       email: email.trim(),
@@ -231,7 +231,7 @@ export function SettingsPage({
         <div className="account-profile">
           <div className="avatar-preview">{avatarUrl ? <img src={avatarUrl} alt="" /> : (displayName.trim() || username || "F").slice(0, 1).toUpperCase()}</div>
           <div>
-            <strong>{displayName.trim() || username || "FastOJ User"}</strong>
+            <strong>{displayName.trim() || username || "LightningArena User"}</strong>
             <span>{currentUser?.role === "admin" ? localeText(locale, { zh: "管理员", en: "Admin" }) : localeText(locale, { zh: "用户", en: "User" })}</span>
           </div>
         </div>

@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 
 import "./styles.css";
+import "./lib/storageMigration";
 import {
   api,
   ApiError,
@@ -378,11 +379,11 @@ function editorResizeBounds(panel: HTMLElement | null): { min: number; max: numb
 }
 
 function savedEditorStackEdge(): EditorStackEdge {
-  const saved = localStorage.getItem("fastoj.editorStackState");
+  const saved = localStorage.getItem("lightningarena.editorStackState");
   if (saved === "editor-at-top" || saved === "result-at-bottom" || saved === "normal") return saved;
   if (saved === "editor-collapsed") return "editor-at-top";
   if (saved === "result-collapsed") return "result-at-bottom";
-  const savedHeight = Number(localStorage.getItem("fastoj.editorHeight") ?? DEFAULT_EDITOR_HEIGHT);
+  const savedHeight = Number(localStorage.getItem("lightningarena.editorHeight") ?? DEFAULT_EDITOR_HEIGHT);
   return Number.isFinite(savedHeight) && savedHeight <= EDITOR_MIN_HEIGHT ? "editor-at-top" : "normal";
 }
 
@@ -476,8 +477,8 @@ function AuthBar({
   return (
     <header className="topbar">
       <button className="brand-lockup brand-button" title={localeText(locale, { zh: "返回题库首页", en: "Back to problem library" })} onClick={() => onView("library")}>
-        <strong>FastOJ</strong>
-        <span>{localeText(locale, { zh: "AI 练习判题", en: "AI interview judge" })}</span>
+        <strong>LightningArena</strong>
+        <span>{localeText(locale, { zh: "算法训练与评测", en: "Algorithm practice" })}</span>
       </button>
       <div className="theme-switch segmented" role="group" aria-label={localeText(locale, { zh: "界面主题", en: "Theme" })}>
         <button type="button" className={theme === "light" ? "active" : ""} aria-pressed={theme === "light"} onClick={() => onTheme("light")}>
@@ -690,29 +691,29 @@ export function LibraryPage({
   const text = getUI(locale);
   const { keyword, difficulty, tags, page } = libraryFilters;
   const [layout, setLayout] = useState<LibraryLayout>(() => {
-    const defaultVersion = localStorage.getItem("fastoj.libraryLayoutDefaultVersion");
+    const defaultVersion = localStorage.getItem("lightningarena.libraryLayoutDefaultVersion");
     if (defaultVersion !== LIBRARY_LAYOUT_DEFAULT_VERSION) return "list";
-    const saved = localStorage.getItem("fastoj.libraryLayout");
+    const saved = localStorage.getItem("lightningarena.libraryLayout");
     return saved === "list" || saved === "card" ? saved : "list";
   });
-  const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem("fastoj.librarySidebarOpen") !== "false");
+  const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem("lightningarena.librarySidebarOpen") !== "false");
   const [sidebarWidth, setSidebarWidth] = useState(() => {
-    const saved = Number(localStorage.getItem("fastoj.librarySidebarWidth") ?? 218);
+    const saved = Number(localStorage.getItem("lightningarena.librarySidebarWidth") ?? 218);
     return clamp(Number.isFinite(saved) ? saved : 218, 176, 320);
   });
   const [sidebarResizing, setSidebarResizing] = useState(false);
 
   useEffect(() => {
-    localStorage.setItem("fastoj.libraryLayout", layout);
-    localStorage.setItem("fastoj.libraryLayoutDefaultVersion", LIBRARY_LAYOUT_DEFAULT_VERSION);
+    localStorage.setItem("lightningarena.libraryLayout", layout);
+    localStorage.setItem("lightningarena.libraryLayoutDefaultVersion", LIBRARY_LAYOUT_DEFAULT_VERSION);
   }, [layout]);
 
   useEffect(() => {
-    localStorage.setItem("fastoj.librarySidebarOpen", String(sidebarOpen));
+    localStorage.setItem("lightningarena.librarySidebarOpen", String(sidebarOpen));
   }, [sidebarOpen]);
 
   useEffect(() => {
-    localStorage.setItem("fastoj.librarySidebarWidth", String(sidebarWidth));
+    localStorage.setItem("lightningarena.librarySidebarWidth", String(sidebarWidth));
   }, [sidebarWidth]);
 
   const trimmedKeyword = keyword.trim();
@@ -1634,15 +1635,15 @@ function Workspace({
   const { language, setLanguage, getDraft, setDraft, setRecentProblemId, getCachedExplain, setCachedExplain } = useAppStore();
   const [code, setCode] = useState("");
   const [judgeMode, setJudgeMode] = useState<JudgeMode>("acm");
-  const [aiModel, setAiModel] = useState<AIModelProfile>(() => (localStorage.getItem("fastoj.aiModel") as AIModelProfile | null) ?? "default");
-  const [leftOpen, setLeftOpen] = useState(() => localStorage.getItem("fastoj.leftOpen") !== "false");
-  const [rightOpen, setRightOpen] = useState(() => localStorage.getItem("fastoj.rightOpen") !== "false");
-  const [headerCollapsed, setHeaderCollapsed] = useState(() => localStorage.getItem("fastoj.workbenchHeaderCollapsed") === "true");
-  const [leftWidth, setLeftWidth] = useState(() => Number(localStorage.getItem("fastoj.leftWidth") ?? DEFAULT_LEFT_PANEL_WIDTH));
-  const [rightWidth, setRightWidth] = useState(() => Number(localStorage.getItem("fastoj.rightWidth") ?? DEFAULT_RIGHT_PANEL_WIDTH));
-  const [editorHeight, setEditorHeight] = useState(() => clamp(Number(localStorage.getItem("fastoj.editorHeight") ?? DEFAULT_EDITOR_HEIGHT), EDITOR_MIN_HEIGHT, EDITOR_FALLBACK_MAX_HEIGHT));
+  const [aiModel, setAiModel] = useState<AIModelProfile>(() => (localStorage.getItem("lightningarena.aiModel") as AIModelProfile | null) ?? "default");
+  const [leftOpen, setLeftOpen] = useState(() => localStorage.getItem("lightningarena.leftOpen") !== "false");
+  const [rightOpen, setRightOpen] = useState(() => localStorage.getItem("lightningarena.rightOpen") !== "false");
+  const [headerCollapsed, setHeaderCollapsed] = useState(() => localStorage.getItem("lightningarena.workbenchHeaderCollapsed") === "true");
+  const [leftWidth, setLeftWidth] = useState(() => Number(localStorage.getItem("lightningarena.leftWidth") ?? DEFAULT_LEFT_PANEL_WIDTH));
+  const [rightWidth, setRightWidth] = useState(() => Number(localStorage.getItem("lightningarena.rightWidth") ?? DEFAULT_RIGHT_PANEL_WIDTH));
+  const [editorHeight, setEditorHeight] = useState(() => clamp(Number(localStorage.getItem("lightningarena.editorHeight") ?? DEFAULT_EDITOR_HEIGHT), EDITOR_MIN_HEIGHT, EDITOR_FALLBACK_MAX_HEIGHT));
   const [editorStackEdge, setEditorStackEdge] = useState<EditorStackEdge>(savedEditorStackEdge);
-  const [completionEnabled, setCompletionEnabled] = useState(() => localStorage.getItem("fastoj.completionEnabled") !== "false");
+  const [completionEnabled, setCompletionEnabled] = useState(() => localStorage.getItem("lightningarena.completionEnabled") !== "false");
   const [resizing, setResizing] = useState<"left" | "right" | "editor" | null>(null);
   const [submission, setSubmission] = useState<SubmissionDetail | null>(null);
   const [events, setEvents] = useState<JudgeEvent[]>([]);
@@ -1687,15 +1688,15 @@ function Workspace({
         : aiUnavailableText(locale);
   const aiReady = Boolean(aiPreferredProfile && !aiDisabledReason);
 
-  useEffect(() => { localStorage.setItem("fastoj.leftOpen", String(leftOpen)); }, [leftOpen]);
-  useEffect(() => { localStorage.setItem("fastoj.rightOpen", String(rightOpen)); }, [rightOpen]);
-  useEffect(() => { localStorage.setItem("fastoj.workbenchHeaderCollapsed", String(headerCollapsed)); }, [headerCollapsed]);
-  useEffect(() => { localStorage.setItem("fastoj.leftWidth", String(leftWidth)); }, [leftWidth]);
-  useEffect(() => { localStorage.setItem("fastoj.rightWidth", String(rightWidth)); }, [rightWidth]);
-  useEffect(() => { localStorage.setItem("fastoj.editorHeight", String(editorHeight)); }, [editorHeight]);
-  useEffect(() => { localStorage.setItem("fastoj.editorStackState", editorStackEdge); }, [editorStackEdge]);
-  useEffect(() => { localStorage.setItem("fastoj.completionEnabled", String(completionEnabled)); }, [completionEnabled]);
-  useEffect(() => { localStorage.setItem("fastoj.aiModel", aiModel); }, [aiModel]);
+  useEffect(() => { localStorage.setItem("lightningarena.leftOpen", String(leftOpen)); }, [leftOpen]);
+  useEffect(() => { localStorage.setItem("lightningarena.rightOpen", String(rightOpen)); }, [rightOpen]);
+  useEffect(() => { localStorage.setItem("lightningarena.workbenchHeaderCollapsed", String(headerCollapsed)); }, [headerCollapsed]);
+  useEffect(() => { localStorage.setItem("lightningarena.leftWidth", String(leftWidth)); }, [leftWidth]);
+  useEffect(() => { localStorage.setItem("lightningarena.rightWidth", String(rightWidth)); }, [rightWidth]);
+  useEffect(() => { localStorage.setItem("lightningarena.editorHeight", String(editorHeight)); }, [editorHeight]);
+  useEffect(() => { localStorage.setItem("lightningarena.editorStackState", editorStackEdge); }, [editorStackEdge]);
+  useEffect(() => { localStorage.setItem("lightningarena.completionEnabled", String(completionEnabled)); }, [completionEnabled]);
+  useEffect(() => { localStorage.setItem("lightningarena.aiModel", aiModel); }, [aiModel]);
   useEffect(() => { if (problemId) setRecentProblemId(problemId); }, [problemId, setRecentProblemId]);
   useEffect(() => { clearCopilotState(); }, [locale]);
   useEffect(() => {
@@ -3144,7 +3145,7 @@ const ADMIN_TEXT_BY_LOCALE = {
     copyPasswordFailed: "Copy failed. Select the temporary password manually.",
     showPassword: "Show password",
     hidePassword: "Hide password",
-    resetPasswordHelp: "After reset, share the temporary password outside FastOJ. The user can change it in account settings after login.",
+    resetPasswordHelp: "After reset, share the temporary password outside LightningArena. The user can change it in account settings after login.",
     resetOwnPasswordHint: "Use the account settings in the top-right corner to change your own password.",
     passwordMismatch: "The two passwords do not match.",
     passwordTooShort: "Password must be at least 8 characters.",
@@ -3442,8 +3443,8 @@ function agentFailureAdvice(run: AgentRun, locale: Locale): string | null {
   const message = run.error_message ?? "";
   if (/without a problem draft object/i.test(message) || /did not return a JSON object for the problem draft/i.test(message)) {
     return localeText(locale, {
-      zh: "模型没有返回 FastOJ 需要的 problem draft JSON。可以重试、切换模型，或把原始题面拆得更结构化一些。",
-      en: "The model did not return the problem draft JSON FastOJ expected. Retry, switch models, or shorten and structure the source material.",
+      zh: "模型没有返回 LightningArena 需要的 problem draft JSON。可以重试、切换模型，或把原始题面拆得更结构化一些。",
+      en: "The model did not return the problem draft JSON LightningArena expected. Retry, switch models, or shorten and structure the source material.",
     });
   }
   return null;
@@ -6218,7 +6219,7 @@ export function App() {
   const [view, setView] = useState<View>(recentProblemId ? "workbench" : "library");
   const [authMode, setAuthMode] = useState<AuthMode>("login");
   const [locale, setLocale] = useState<Locale>(() => readStoredLocale());
-  const [theme, setTheme] = useState<AppTheme>(() => (localStorage.getItem("fastoj.theme") === "light" ? "light" : "dark"));
+  const [theme, setTheme] = useState<AppTheme>(() => (localStorage.getItem("lightningarena.theme") === "light" ? "light" : "dark"));
   const [authenticated, setAuthenticated] = useState(hasStoredAuth());
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [libraryFilters, setLibraryFilters] = useState<LibraryFilterState>(() => defaultLibraryFilters());
@@ -6242,7 +6243,7 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
-    localStorage.setItem("fastoj.theme", theme);
+    localStorage.setItem("lightningarena.theme", theme);
   }, [theme]);
 
   useEffect(() => {

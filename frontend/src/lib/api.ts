@@ -19,9 +19,9 @@ import {
 import type { JudgeMode } from "./problemModes";
 import type { Locale } from "./i18n";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "";
-const ACCESS_TOKEN_KEY = "fastoj.jwt";
-const REFRESH_TOKEN_KEY = "fastoj.refresh";
+const API_BASE = import.meta.env.ARENA_PUBLIC_API_BASE_URL ?? import.meta.env.VITE_API_BASE_URL ?? "";
+const ACCESS_TOKEN_KEY = "lightningarena.jwt";
+const REFRESH_TOKEN_KEY = "lightningarena.refresh";
 
 export type ProblemFilters = {
   keyword?: string;

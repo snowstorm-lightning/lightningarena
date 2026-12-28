@@ -27,7 +27,7 @@ export type Locale = keyof typeof LOCALE_META;
 
 export const SUPPORTED_LOCALES = Object.keys(LOCALE_META) as Locale[];
 export const DEFAULT_LOCALE = "zh" satisfies Locale;
-export const LOCALE_STORAGE_KEY = "fastoj.locale";
+export const LOCALE_STORAGE_KEY = "lightningarena.locale";
 
 export function isLocale(value: unknown): value is Locale {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(LOCALE_META, value);

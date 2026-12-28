@@ -16,31 +16,31 @@ type AppState = {
 };
 
 export const useAppStore = create<AppState>((set) => ({
-  language: localStorage.getItem("fastoj.language") ?? "python",
-  recentProblemId: localStorage.getItem("fastoj.recentProblem"),
+  language: localStorage.getItem("lightningarena.language") ?? "python",
+  recentProblemId: localStorage.getItem("lightningarena.recentProblem"),
   setLanguage: (language) => {
-    localStorage.setItem("fastoj.language", language);
+    localStorage.setItem("lightningarena.language", language);
     set({ language });
   },
   setRecentProblemId: (problemId) => {
-    localStorage.setItem("fastoj.recentProblem", problemId);
+    localStorage.setItem("lightningarena.recentProblem", problemId);
     set({ recentProblemId: problemId });
   },
-  getDraft: (problemId, language) => localStorage.getItem(`fastoj.draft.${problemId}.${language}`) ?? "",
+  getDraft: (problemId, language) => localStorage.getItem(`lightningarena.draft.${problemId}.${language}`) ?? "",
   setDraft: (problemId, language, code) => {
-    localStorage.setItem(`fastoj.draft.${problemId}.${language}`, code);
+    localStorage.setItem(`lightningarena.draft.${problemId}.${language}`, code);
   },
   getCachedExplain: (submissionId) => {
-    const raw = localStorage.getItem(`fastoj.ai.explain.${submissionId}`);
+    const raw = localStorage.getItem(`lightningarena.ai.explain.${submissionId}`);
     if (!raw) return null;
     try {
       return JSON.parse(raw);
     } catch {
-      localStorage.removeItem(`fastoj.ai.explain.${submissionId}`);
+      localStorage.removeItem(`lightningarena.ai.explain.${submissionId}`);
       return null;
     }
   },
   setCachedExplain: (submissionId, explain) => {
-    localStorage.setItem(`fastoj.ai.explain.${submissionId}`, JSON.stringify(explain));
+    localStorage.setItem(`lightningarena.ai.explain.${submissionId}`, JSON.stringify(explain));
   },
 }));

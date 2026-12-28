@@ -8,11 +8,11 @@ describe("useAppStore", () => {
   });
 
   it("drops corrupted AI explain cache entries instead of throwing", () => {
-    localStorage.setItem("fastoj.ai.explain.submission-1", "{not json");
+    localStorage.setItem("lightningarena.ai.explain.submission-1", "{not json");
 
     const cached = useAppStore.getState().getCachedExplain("submission-1");
 
     expect(cached).toBeNull();
-    expect(localStorage.getItem("fastoj.ai.explain.submission-1")).toBeNull();
+    expect(localStorage.getItem("lightningarena.ai.explain.submission-1")).toBeNull();
   });
 });
