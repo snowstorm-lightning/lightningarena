@@ -5,10 +5,11 @@ WORKDIR /app
 RUN pip install --no-cache-dir uv==0.10.2
 
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
+RUN uv sync --frozen --no-dev --extra platform --no-install-project
 
 COPY backend/ backend/
 COPY lightningarena/ lightningarena/
-RUN uv sync --frozen --no-dev
+RUN uv sync --frozen --no-dev --extra platform
+ENV UV_NO_SYNC=1
 
 CMD ["uv", "run", "python", "-m", "backend.worker.judge_worker"]

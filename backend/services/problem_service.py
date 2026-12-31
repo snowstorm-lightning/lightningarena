@@ -10,6 +10,7 @@ from backend.models import Problem, Submission, SubmissionResult, SubmissionStat
 from backend.schemas.problem import ProblemDetail, ProblemFilter, ProblemListItem, SampleTestCase
 from backend.scripts.seed_explanations import sample_explanation_for_slug
 from backend.services.problem_modes import FUNCTION_SIGNATURES
+from lightningarena.evaluation.algorithm import io_view
 
 
 class ProblemService:
@@ -318,17 +319,7 @@ class ProblemService:
         metadata = cls._io_metadata(testcase)
         problem = getattr(testcase, "problem", None)
         selected_mode = cls._resolve_judge_mode(problem, testcase, judge_mode)
-        normalized_mode = selected_mode
-        input_value = None
-        output_value = None
-        if normalized_mode:
-            view = metadata.get(normalized_mode)
-            if isinstance(view, dict):
-                input_value = view.get("input")
-                output_value = view.get("output")
-            if input_value is not None and output_value is not None:
-                return str(input_value), str(output_value), normalized_mode
-        return str(testcase.input), str(testcase.output), selected_mode
+        return io_view(metadata, selected_mode, testcase.input, testcase.output)
 
     def _sample_testcase_response(
         self,

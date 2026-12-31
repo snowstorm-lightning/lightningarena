@@ -10,9 +10,9 @@ LightningArena 是 Lightning 系列的自主编程智能体训练与评测平台
 Docker 沙箱判题和 AI 辅助讲解。管理员可以使用多智能体协作出题，并通过确定性
 校验和质量评估审核草稿。
 
-**V0.1 架构已确认，功能待开发。** 首批任务为 Two Sum 和小型 Python 仓库修复。
+**V0.1 开发中。** 独立 Docker 判题已可用。 首批任务为 Two Sum 和小型 Python 仓库修复。
 两者共用 Agent 循环，冻结候选后独立验收，保留可回放的交互记录。
-计划中的 SDK 可脱离平台服务运行，未来与负责模型训练的 LightningMind、负责自主研究的 LightningLab 协作。
+共享判题已可脱离平台服务运行，未来与负责模型训练的 LightningMind、负责自主研究的 LightningLab 协作。
 
 [文档导航](docs/README.md)区分现有产品与[目标架构](docs/architecture/overview.md)、
 [决策记录](docs/decisions/README.md)和[实施验收路线](docs/roadmap/v0.1.md)。
@@ -617,8 +617,8 @@ immutable 缓存，并要求 HTML 入口重新验证。可直接改造的 HTTPS 
 - 登录会话由短期 access JWT 和较长期 refresh JWT 组成。默认 access token
   有效期为 12 小时，refresh token 有效期为 30 天；前端会同时保存两者，并在
   已认证请求返回 401 时自动刷新一次 access token。
-- 生产判题只使用 Docker 沙箱；`ARENA_ALLOW_UNSAFE_LOCAL_EXECUTION=true`
-  只允许本地开发使用。
+- 本地与生产判题均要求 Docker。历史设置 `ARENA_ALLOW_UNSAFE_LOCAL_EXECUTION`
+  已失效。安装平台时选择 `[platform]`，开发环境使用 `uv sync --extra dev`。
 - 生产提交必须走 Redis Streams Worker。inline judge fallback 只允许
   `ARENA_DEBUG=true` 或显式设置 `ARENA_JUDGE_INLINE_FALLBACK=true` 的本地调试场景。
 - Judge Worker 会用 parent/child 模式监督单个判题任务，防止 Docker API 或

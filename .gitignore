@@ -51,6 +51,7 @@ htmlcov/
 .tox/
 
 # Logs
+.arena/
 *.log
 logs/
 

@@ -4,18 +4,24 @@
 
 ## 当前检查点
 
-**阶段 0 已完成。** 新 SDK 和 Agent 尚未交付。
+**阶段 1 已完成。** 已提供独立判题，尚未交付交互环境和 Agent。
 `refactor/v0.1` 从 `lightningarena-before-refactor`（`055c5cb`）分出，`master` 保留重命名后的可用版本。
 
 | 阶段 | 状态 | 交付物或验收目标 |
 | --- | --- | --- |
 | 设计 | 已完成 | [六篇架构文档](architecture/overview.md)、[六份决策记录](decisions/README.md)、[验收矩阵](roadmap/v0.1.md) |
 | 0 基线 | 已完成 | 核对数据与测试基准，固定算法和仓库样例 |
-| 1 共享判题 | 待开始 | SDK 独立安装，Docker 判题与旧 OJ 行为一致 |
+| 1 共享判题 | 已完成 | SDK 独立安装，Docker 判题与旧 OJ 行为一致 |
 | 2 环境 | 待开始 | 受控工具、文件状态、候选冻结、独立验收 |
 | 3 Agent | 待开始 | 统一循环、三种策略、模型与错误恢复 |
 | 4 实验 | 待开始 | 有限并发、制品、轨迹与重放 |
 | 5 交付 | 待开始 | SDK、CLI 与旧产品回归，基于最终源码的中文学习文档 |
+
+## 阶段 1 · 2026-12-31
+
+- 在干净 Python 3.12 环境安装 wheel 和锁定的最小依赖，确认不含 FastAPI、SQLAlchemy、Redis 和数据库驱动，SDK 判题未导入 backend。版本查询可用，管理命令缺少依赖时提示安装 platform。Dockerfile 选择平台依赖，服务镜像端到端验收留在阶段 5。
+- [判题入口](../lightningarena/evaluation/algorithm.py) 接收 AlgorithmTask 与源码，函数和标准输入输出在独立 wheel 中分别验证 AC 与 WA。旧平台和出题比较共用实现。保留数据库和队列逻辑。禁用宿主执行，详见[运行决策](decisions/002-runtime-isolation.md)。
+- Ruff 和 6 项出题质量检查通过。启用 `ARENA_TEST_DOCKER=1` 的 pytest 共 335 项通过，验证 Docker 资源、超时、输出上限、异常和清理，残留 0。七种语言的常量程序均通过，未逐题运行全部语言。未调用真实模型。
 
 ## 阶段 0 · 2026-12-31
 

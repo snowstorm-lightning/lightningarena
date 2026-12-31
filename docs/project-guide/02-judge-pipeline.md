@@ -177,20 +177,13 @@ Parent 检测到 child 超过 `ARENA_JUDGE_TASK_HARD_TIMEOUT_SECONDS` 时，会�
 
 隐藏用例保护发生在写结果时：隐藏用例的 `input`、`expected_output`、`actual_output` 都写成 `None`，看 [backend/worker/tasks/judge_task.py:223](../../backend/worker/tasks/judge_task.py#L223)。
 
-## SandboxExecutor：Docker-first 执行
+## Docker 判题
 
-[SandboxExecutor.execute](../../backend/sandbox/executor.py#L92) 先判断语言是否支持，再优先走 Docker。Docker 执行入口是 [backend/sandbox/executor.py:149](../../backend/sandbox/executor.py#L149)。
+[共享判题逻辑](../../lightningarena/evaluation/algorithm.py)负责比较输出、汇总得分和过滤隐藏用例反馈。平台侧通过回调写入数据库并发布进度。
 
-关键安全参数：
+[DockerSession](../../lightningarena/runtime/docker.py) 禁用网络、丢弃 capabilities、禁止提权，使用非特权用户、只读根文件系统和独立的可写临时目录。容器限制进程数、CPU 和内存，主控侧限制输出并在超时时回收容器。
 
-- 禁用网络：[backend/sandbox/executor.py:186](../../backend/sandbox/executor.py#L186)
-- 限制进程数：[backend/sandbox/executor.py:187](../../backend/sandbox/executor.py#L187)
-- 丢弃 Linux capabilities：[backend/sandbox/executor.py:188](../../backend/sandbox/executor.py#L188)
-- no-new-privileges：[backend/sandbox/executor.py:189](../../backend/sandbox/executor.py#L189)
-- 非 root 用户运行：[backend/sandbox/executor.py:192](../../backend/sandbox/executor.py#L192)
-- 输出截断：[backend/sandbox/executor.py:261](../../backend/sandbox/executor.py#L261)
-
-生产约束是 Docker-first。只有显式打开 `ARENA_ALLOW_UNSAFE_LOCAL_EXECUTION` 才可能走宿主机 subprocess fallback，默认关闭，配置见 [backend/core/config.py:53](../../backend/core/config.py#L53)。
+所有环境均要求 Docker。旧配置 `ARENA_ALLOW_UNSAFE_LOCAL_EXECUTION` 已失效。[平台适配器](../../backend/sandbox/executor.py)调用[共享执行器](../../lightningarena/runtime/docker.py)，Docker 不可用时报告系统错误。
 
 ## 前端如何接收结果
 

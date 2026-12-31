@@ -12,11 +12,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("args", nargs=argparse.REMAINDER, help="Run arena COMMAND --help for options")
     args = parser.parse_args(argv)
 
-    if args.command == "benchmark":
-        from backend.scripts.run_agent_quality_benchmark import main as run
-    elif args.command == "report":
-        from backend.scripts.agent_evaluation_report import main as run
-    else:
-        from backend.scripts.create_admin import main as run
+    try:
+        if args.command == "benchmark":
+            from backend.scripts.run_agent_quality_benchmark import main as run
+        elif args.command == "report":
+            from backend.scripts.agent_evaluation_report import main as run
+        else:
+            from backend.scripts.create_admin import main as run
+    except ModuleNotFoundError as exc:
+        parser.error(f"Missing {exc.name}. Install 'lightningarena[platform]' for management commands.")
 
     return run(args.args, prog=f"arena {args.command}")

@@ -1,19 +1,23 @@
 import io
 import tarfile
+from unittest.mock import MagicMock
+
+import pytest
 
 from backend.core.config import settings
 from backend.sandbox import executor as executor_module
 from backend.sandbox.executor import SandboxExecutor, cleanup_judge_containers
 
 
-def test_unavailable_docker_never_runs_on_host_by_default(monkeypatch):
-    monkeypatch.setattr(settings, "ALLOW_UNSAFE_LOCAL_EXECUTION", False)
+@pytest.mark.parametrize("legacy_setting", [True, False])
+def test_unavailable_docker_never_runs_on_host(monkeypatch, legacy_setting):
+    monkeypatch.setattr(settings, "ALLOW_UNSAFE_LOCAL_EXECUTION", legacy_setting)
     monkeypatch.setattr(SandboxExecutor, "docker_client", property(lambda self: None))
 
     def reject_host_execution(*args, **kwargs):
         raise AssertionError("Docker failure must not run user code on the host")
 
-    monkeypatch.setattr(SandboxExecutor, "_execute_in_subprocess_fallback", reject_host_execution)
+    monkeypatch.setattr("subprocess.Popen", reject_host_execution)
     result = SandboxExecutor().execute("pass", "python", "")
     assert result["status"] == "se"
 
@@ -61,101 +65,43 @@ def test_docker_execution_takes_precedence_with_json_line_input(monkeypatch):
 
 
 def test_docker_execution_copies_code_and_input_by_archive(monkeypatch):
-    executor = SandboxExecutor()
-
-    class FakeContainer:
-        def put_archive(self, path, data):
-            assert path == "/tmp/work"
-            with tarfile.open(fileobj=io.BytesIO(data), mode="r") as archive:
-                names = set(archive.getnames())
-                assert "solution.py" in names
-                assert "input.txt" in names
-                assert archive.extractfile("input.txt").read().decode("utf-8") == "hello"
-            return True
-
-        def exec_run(self, command, stdout, stderr, workdir, user):
-            if command == "mkdir -p /tmp/work":
-                assert workdir == "/tmp"
-                assert user == "root"
-                return 0, b""
-            if command.startswith("sh -lc 'chmod"):
-                assert workdir == "/tmp"
-                assert user == "root"
-                return 0, b""
-            assert "cd /tmp/work" in command
-            assert "cat input.txt |" not in command
-            assert "< input.txt" in command
-            assert workdir == "/tmp/work"
-            assert user == "nobody"
-            return 0, b"ok\n"
-
-        def logs(self, stdout, stderr):
-            return b"ok\n"
-
-        def remove(self, force):
-            return None
-
-    class FakeContainers:
-        def run(self, image, command, **kwargs):
-            assert "volumes" not in kwargs
-            assert "tmpfs" not in kwargs
-            assert kwargs["read_only"] is False
-            assert kwargs["network_disabled"] is True
-            assert kwargs["cap_drop"] == ["ALL"]
-            assert "no-new-privileges" in kwargs["security_opt"]
-            assert kwargs["pids_limit"] == 128
-            assert kwargs["name"].startswith("lightningarena-judge-")
-            assert kwargs["labels"]["lightningarena.judge"] == "true"
-            return FakeContainer()
-
-    class FakeDockerClient:
-        containers = FakeContainers()
-
-    monkeypatch.setattr(SandboxExecutor, "docker_client", property(lambda self: FakeDockerClient()))
-
-    result = executor.execute(
-        code="print(input())",
-        language="python",
-        input_data="hello",
-    )
-
-    assert result["status"] == "ac"
-    assert result["output"] == "ok\n"
-
-
-def test_docker_execution_labels_task_container(monkeypatch):
-    executor = SandboxExecutor()
-    captured = {}
-
-    class FakeContainer:
-        def put_archive(self, path, data):
-            return True
-
-        def exec_run(self, command, stdout, stderr, workdir, user):
-            return 0, b"ok\n"
-
-        def remove(self, force):
-            return None
-
-    class FakeContainers:
-        def run(self, image, command, **kwargs):
-            captured.update(kwargs)
-            return FakeContainer()
-
-    class FakeDockerClient:
-        containers = FakeContainers()
-
-    monkeypatch.setattr(SandboxExecutor, "docker_client", property(lambda self: FakeDockerClient()))
+    client = MagicMock()
+    container = client.containers.create.return_value
+    container.exec_run.return_value = 0, b""
+    stream = MagicMock()
+    stream.__iter__.return_value = iter([b"ok\n"])
+    upload = MagicMock()
+    sock = upload.__enter__.return_value._sock
+    sock.recv.return_value = b""
+    client.api.exec_start.side_effect = [upload, stream]
+    client.api.exec_inspect.return_value = {"ExitCode": 0}
+    monkeypatch.setattr(SandboxExecutor, "docker_client", property(lambda self: client))
     monkeypatch.setenv("ARENA_JUDGE_SUBMISSION_ID", "s1")
     monkeypatch.setenv("ARENA_JUDGE_MESSAGE_ID", "1-0")
-
-    executor.execute(code="print(input())", language="python", input_data="hello")
-
-    assert captured["labels"] == {
+    result = SandboxExecutor().execute("print(input())", "python", "hello")
+    assert result["status"] == "ac"
+    assert result["output"] == "ok\n"
+    assert result["memory_used"] is None
+    with tarfile.open(fileobj=io.BytesIO(sock.sendall.call_args.args[0])) as archive:
+        assert set(archive.getnames()) == {"solution.py", "input.txt"}
+        assert archive.extractfile("input.txt").read() == b"hello"
+    args = client.containers.create.call_args.kwargs
+    assert "volumes" not in args
+    assert list(args["tmpfs"]) == ["/tmp"]
+    assert args["read_only"] and args["network_disabled"]
+    assert args["network_mode"] == "none"
+    assert args["user"] == "nobody"
+    assert args["cap_drop"] == ["ALL"]
+    assert "no-new-privileges" in args["security_opt"]
+    assert args["pids_limit"] == 128
+    assert args["cpu_quota"] == args["cpu_period"]
+    assert args["labels"] == {
         "lightningarena.judge": "true",
         "lightningarena.submission_id": "s1",
         "lightningarena.message_id": "1-0",
     }
+    assert "< input.txt" in client.api.exec_create.call_args.args[1][-1]
+    container.remove.assert_called_once_with(force=True)
 
 
 def test_cleanup_judge_containers_removes_only_matching_task(monkeypatch):

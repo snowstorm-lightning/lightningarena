@@ -4,6 +4,13 @@ description = "LightningArena training and evaluation platform for autonomous co
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
+    "docker==7.0.0",
+    "requests<2.32",
+    "httpx==0.26.0",
+]
+
+[project.optional-dependencies]
+platform = [
     "fastapi==0.109.0",
     "uvicorn[standard]==0.27.0",
     "pydantic==2.5.3",
@@ -15,14 +22,21 @@ dependencies = [
     "redis==5.0.1",
     "python-jose[cryptography]==3.3.0",
     "python-multipart==0.0.6",
-    "docker==7.0.0",
-    "requests<2.32",
     "python-dotenv==1.0.0",
-    "httpx==0.26.0",
     "email-validator==2.1.0.post1",
     "bcrypt==4.2.0",
     "passlib==1.7.4",
 ]
+dev = [
+    "lightningarena[platform]",
+    "pytest==7.4.4",
+    "pytest-asyncio==0.23.3",
+    "pytest-cov==4.1.0",
+    "ruff==0.1.11",
+]
+
+[dependency-groups]
+dev = ["lightningarena[dev]"]
 
 [project.scripts]
 arena = "lightningarena.cli:main"
@@ -35,14 +49,6 @@ build-backend = "uv_build"
 module-root = ""
 module-name = ["lightningarena", "backend"]
 source-exclude = ["backend/.claude"]
-
-[project.optional-dependencies]
-dev = [
-    "pytest==7.4.4",
-    "pytest-asyncio==0.23.3",
-    "pytest-cov==4.1.0",
-    "ruff==0.1.11",
-]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

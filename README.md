@@ -19,10 +19,10 @@ run public samples, and submit code to an isolated Docker judge. AI tools provid
 hints and feedback. Administrators can author problems with multiple agents and
 evaluate draft quality against deterministic checks.
 
-**V0.1 architecture approved, implementation pending.** The first milestone pairs
+**V0.1 in development.** The independent Docker judge is available. The first milestone pairs
 Two Sum with a small Python repository repair. Both use the same agent loop,
 submit a frozen candidate for independent evaluation and produce a replayable
-record. The planned SDK will run without the platform services. LightningMind
+record. The shared judge already runs without platform services. LightningMind
 will handle model training and LightningLab will direct research experiments.
 
 The [documentation index](docs/README.md) separates the running product from the
@@ -655,9 +655,9 @@ entrypoint. A ready-to-adapt HTTPS reverse-proxy example is included at
   default, access tokens last 12 hours and refresh tokens last 30 days; the
   frontend stores both and refreshes the access token once when an authenticated
   request returns 401.
-- Production judging uses Docker sandbox execution. The
-  `ARENA_ALLOW_UNSAFE_LOCAL_EXECUTION=true` escape hatch is for local
-  development only.
+- All judging requires Docker. The legacy setting
+  `ARENA_ALLOW_UNSAFE_LOCAL_EXECUTION` has no effect. Install the wheel with
+  `[platform]` for the OJ, or use `uv sync --extra dev` for development.
 - Production submissions require the Redis Streams worker path. Inline judge
   fallback is limited to `ARENA_DEBUG=true` or an explicit
   `ARENA_JUDGE_INLINE_FALLBACK=true` local override.

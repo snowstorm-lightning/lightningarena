@@ -56,6 +56,7 @@ from backend.services.agent_quality import (
     sanitized_candidate_context,
 )
 from backend.services.function_mode import wrap_function_submission
+from lightningarena.evaluation.algorithm import outputs_match
 
 DEFAULT_AUTHORING_REPAIR_ATTEMPTS = 6
 MAX_AUTHORING_REPAIR_ATTEMPTS_LIMIT = 8
@@ -559,24 +560,7 @@ class ProblemDraftValidationAdapter:
         parts.append(params[start:])
         return parts
 
-    def _outputs_match(self, actual_output: str, expected_output: str) -> bool:
-        if actual_output == expected_output:
-            return True
-        actual_is_json, actual_json = self._json_value(actual_output)
-        expected_is_json, expected_json = self._json_value(expected_output)
-        if expected_is_json and isinstance(expected_json, str) and actual_output == expected_json:
-            return True
-        if actual_is_json and isinstance(actual_json, str) and expected_output == actual_json:
-            return True
-        if actual_is_json and expected_is_json:
-            return actual_json == expected_json
-        return False
-
-    def _json_value(self, value: str) -> tuple[bool, Any]:
-        try:
-            return True, json.loads(value)
-        except json.JSONDecodeError:
-            return False, None
+    _outputs_match = staticmethod(outputs_match)
 
     def _safe_case_error(self, status_value: Any, passed: bool) -> str | None:
         if passed:

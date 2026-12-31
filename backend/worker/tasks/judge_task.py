@@ -1,4 +1,3 @@
-import json
 import logging
 import re
 import uuid
@@ -14,16 +13,14 @@ from backend.services.function_mode import wrap_function_submission
 from backend.services.problem_modes import FUNCTION_SIGNATURES
 from backend.services.problem_service import ProblemService
 from backend.services.queue_service import queue_service
+from lightningarena.evaluation.algorithm import Case, judge_cases
+from lightningarena.evaluation.algorithm import outputs_match as _outputs_match  # noqa: F401
 
 logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
-class RuntimeTestCase:
-    input: str
-    output: str
-    is_hidden: bool = False
-    score: int = 0
+class RuntimeTestCase(Case):
     id: uuid.UUID | None = None
 
 
@@ -188,33 +185,13 @@ class JudgeTask:
                     "score": 0,
                 }
 
-            # Execute testcases using sandbox
-            results = []
-            total_score = 0
-            total_execute_time = 0
-            max_memory_used = 0
-
-            for i, testcase in enumerate(testcases):
-                result = self._execute_testcase(
-                    code=code,
-                    language=language,
-                    input_data=testcase.input,  # type: ignore[arg-type]
-                    expected_output=testcase.output,  # type: ignore[arg-type]
-                    time_limit=int(problem.time_limit),  # type: ignore[arg-type]
-                    memory_limit=int(problem.memory_limit),  # type: ignore[arg-type]
+            def execute_case(stdin):
+                return self.executor.execute(
+                    code=code, language=language, input_data=stdin,
+                    time_limit=int(problem.time_limit), memory_limit=int(problem.memory_limit),
                 )
 
-                # Check if output matches (for AC status)
-                if result.get("status") == "ac":
-                    actual_output = (result.get("output") or "").strip()
-                    expected_output = (testcase.output or "").strip()  # type: ignore[arg-type]
-                    if not _outputs_match(actual_output, expected_output):
-                        result["status"] = "wa"
-
-                if testcase.is_hidden and result.get("status") != "ac":
-                    result = self._hidden_safe_result(result)
-
-                # Store testcase result
+            def record(i, testcase, result):
                 testcase_result = TestCaseResult(
                     id=uuid.uuid4(),
                     submission_id=submission_id,
@@ -228,14 +205,6 @@ class JudgeTask:
                     is_hidden=testcase.is_hidden,
                 )
                 db.add(testcase_result)
-                results.append(result)
-
-                total_execute_time += result.get("execute_time", 0)
-                max_memory_used = max(max_memory_used, result.get("memory_used", 0))
-
-                if result.get("status") == "ac":
-                    total_score += testcase.score  # type: ignore[assignment]
-
                 try:
                     progress_payload = {
                         "status": "judging",
@@ -257,49 +226,10 @@ class JudgeTask:
                 except Exception:
                     pass
 
-                # Full submissions stop before hidden judging when a public case
-                # fails. Public-only runs keep going so users can compare every
-                # visible case in the result panel.
-                if use_hidden and result.get("status") != "ac" and not testcase.is_hidden:
-                    break
-
+            summary = judge_cases(tuple(testcases), execute_case, full=use_hidden, on_case=record)
             db.commit()
-
-            # Determine final result
-            final_result = SubmissionResult.AC
-            first_error_message = None
-            for r in results:
-                status = r.get("status")
-                if status == "ce":
-                    final_result = SubmissionResult.CE
-                    first_error_message = r.get("error_message")
-                    break
-                elif status == "re":
-                    final_result = SubmissionResult.RE
-                    first_error_message = r.get("error_message")
-                    break
-                elif status == "tle":
-                    final_result = SubmissionResult.TLE
-                    first_error_message = r.get("error_message")
-                    break
-                elif status == "mle":
-                    final_result = SubmissionResult.MLE
-                    first_error_message = r.get("error_message")
-                    break
-                elif status == "se":
-                    final_result = SubmissionResult.SE
-                    first_error_message = r.get("error_message")
-                    break
-                elif status != "ac":
-                    final_result = SubmissionResult.WA
-
-            return {
-                "result": final_result,
-                "error_message": first_error_message,
-                "execute_time": total_execute_time,
-                "memory_used": max_memory_used,
-                "score": total_score,
-            }
+            summary["result"] = SubmissionResult(summary["result"])
+            return summary
 
         except Exception as e:
             logger.error(f"Error executing judge task: {e}")
@@ -467,31 +397,6 @@ class JudgeTask:
             return "class Solution" in code
         return False
 
-    def _execute_testcase(
-        self,
-        code: str,
-        language: str,
-        input_data: str,
-        expected_output: str,
-        time_limit: int,
-        memory_limit: int,
-    ) -> dict[str, Any]:
-        """Execute a single testcase using the sandbox executor."""
-        return self.executor.execute(
-            code=code,
-            language=language,
-            input_data=input_data,
-            time_limit=time_limit,
-            memory_limit=memory_limit,
-        )
-
-    def _hidden_safe_result(self, result: dict[str, Any]) -> dict[str, Any]:
-        safe = dict(result)
-        status = str(safe.get("status") or "wa").lower()
-        safe["output"] = None
-        safe["error_message"] = _hidden_failure_error_message(status)
-        return safe
-
 
 def _function_name_from_signature(function_signature: str) -> str | None:
     match = re.search(r"def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(", function_signature)
@@ -504,36 +409,3 @@ def _problem_function_signature(problem: Problem) -> str | None:
 
 def _camel_case(name: str) -> str:
     return re.sub(r"_([A-Za-z0-9])", lambda match: match.group(1).upper(), name)
-
-
-def _outputs_match(actual_output: str, expected_output: str) -> bool:
-    if actual_output == expected_output:
-        return True
-    actual_is_json, actual_json = _json_value(actual_output)
-    expected_is_json, expected_json = _json_value(expected_output)
-    if expected_is_json and isinstance(expected_json, str) and actual_output == expected_json:
-        return True
-    if actual_is_json and isinstance(actual_json, str) and expected_output == actual_json:
-        return True
-    if actual_is_json and expected_is_json:
-        return actual_json == expected_json
-    return False
-
-
-def _json_value(value: str) -> tuple[bool, Any]:
-    try:
-        return True, json.loads(value)
-    except json.JSONDecodeError:
-        return False, None
-
-
-def _hidden_failure_error_message(status: str) -> str | None:
-    status_value = str(status or "wa").lower()
-    messages = {
-        "ce": "Compilation error on a hidden testcase.",
-        "re": "Runtime error on a hidden testcase.",
-        "tle": "Time limit exceeded on a hidden testcase.",
-        "mle": "Memory limit exceeded on a hidden testcase.",
-        "se": "System error on a hidden testcase.",
-    }
-    return messages.get(status_value)

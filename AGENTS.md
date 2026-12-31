@@ -30,7 +30,7 @@ and [roadmap](docs/roadmap/v0.1.md) describe the accepted design. Check
 ## Current Stack
 
 - Backend: Python 3.11+ as declared in `pyproject.toml`, FastAPI, SQLAlchemy 2.0, Pydantic v2, Redis Streams, PostgreSQL 14+.
-- Judge: Docker-based sandbox execution via the Python Docker SDK. Production code must not fall back to host `subprocess`.
+- Judge: Docker-based sandbox execution via the Python Docker SDK. No environment may run candidate code on the host, even with legacy settings.
 - Frontend: React + TypeScript + Vite, TanStack Query, Zustand, Monaco editor, React Flow.
 - Tooling: `uv`, `ruff`, `pytest`, `npm`, Docker Compose.
 - AI providers: DeepSeek-compatible API profile and a local Qwen profile. API keys stay in `.env`; never commit real secrets.
@@ -38,7 +38,7 @@ and [roadmap](docs/roadmap/v0.1.md) describe the accepted design. Check
 ## Project Layout
 
 ```text
-lightningarena/  # Python package, arena CLI and quality benchmark dataset
+lightningarena/  # SDK, Docker runtime, shared judge, public examples and arena CLI
 backend/
 ├── ai/           # AI provider configuration, prompts, response schemas
 ├── api/          # FastAPI route modules
@@ -46,7 +46,7 @@ backend/
 ├── models/       # SQLAlchemy models
 ├── schemas/      # Pydantic API schemas
 ├── scripts/      # Seed/admin utilities
-├── services/     # Business logic, judging helpers, function mode wrappers
+├── services/     # Platform business logic and compatibility imports for SDK wrappers
 └── worker/       # Judge worker
 frontend/
 ├── src/
