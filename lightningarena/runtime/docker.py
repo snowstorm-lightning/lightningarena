@@ -109,13 +109,15 @@ class DockerSession:
         if code != 0:
             raise RuntimeError("Workspace setup failed")
 
-    def populate(self, files: dict[str, bytes]):
-        """Initialize a new container before starting any candidate process."""
+    def populate(self, files: dict[str, bytes], *, workdir=WORKDIR):
+        """Populate a fresh directory from a trusted snapshot."""
+        if workdir != WORKDIR:
+            self._setup(["mkdir", workdir])
         # Docker's archive API rejects even writable tmpfs on a read-only root.
         # Stream a controller-built tar to the unprivileged process instead.
         api = self.client.api
         handle = api.exec_create(
-            self.container.id, ["tar", "-xf", "-"], stdin=True, user="nobody", workdir=WORKDIR
+            self.container.id, ["tar", "-xf", "-"], stdin=True, user="nobody", workdir=workdir
         )["Id"]
         with api.exec_start(handle, socket=True) as stream:
             sock = getattr(stream, "_sock", stream)
@@ -127,7 +129,7 @@ class DockerSession:
         if api.exec_inspect(handle)["ExitCode"] != 0:
             raise RuntimeError("Workspace copy failed")
 
-    def run(self, argv: list[str], timeout_ms: int) -> ProcessResult:
+    def run(self, argv: list[str], timeout_ms: int, *, workdir=WORKDIR) -> ProcessResult:
         if timeout_ms <= 0:
             raise ValueError("Invalid timeout")
         container = self.container
@@ -136,7 +138,7 @@ class DockerSession:
             container.id,
             ["timeout", "-k", "0.25", f"{timeout_ms / 1000:g}s", *argv],
             user="nobody",
-            workdir=WORKDIR,
+            workdir=workdir,
         )["Id"]
         start = time.monotonic()
         expired = threading.Event()
