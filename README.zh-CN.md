@@ -10,13 +10,43 @@ LightningArena 是 Lightning 系列的自主编程智能体训练与评测平台
 Docker 沙箱判题和 AI 辅助讲解。管理员可以使用多智能体协作出题，并通过确定性
 校验和质量评估审核草稿。
 
-**V0.1 开发中。** 独立 Docker 判题已可用。 首批任务为 Two Sum 和小型 Python 仓库修复。
+**V0.1 独立 SDK 和 CLI** 支持 Two Sum 双接口和小型 Python 仓库修复。
 两者共用 Agent 循环，冻结候选后独立验收，保留可回放的交互记录。
 共享判题已可脱离平台服务运行，未来与负责模型训练的 LightningMind、负责自主研究的 LightningLab 协作。
 
 [文档导航](docs/README.md)区分现有产品与[目标架构](docs/architecture/overview.md)、
 [决策记录](docs/decisions/README.md)和[实施验收路线](docs/roadmap/v0.1.md)。
 当前 `arena benchmark` 检查出题质量门禁。
+
+## 运行一次编程任务
+
+使用 Python 3.11+、uv 和可用的 Docker 引擎。先执行 `docker image inspect lightningarena-judge:latest`。
+本地缺少镜像时，可从仓库根目录执行 `docker build -f Dockerfile.judge -t lightningarena-judge:latest .`。
+首次构建会下载编译器和运行库。SDK 无需启动 Web、PostgreSQL 或 Redis。可用 `uv build --wheel` 构建独立安装包。
+
+```bash
+uv run arena tasks list
+uv run arena run two-sum --interface function --agent mock
+uv run arena run two-sum --interface stdio --agent scripted
+uv run arena run stats --agent mock
+uv run arena experiment run --agents single mock --max-concurrency 2
+```
+
+```python
+import lightningarena as arena
+
+task = arena.load_task("stats")
+result = arena.run(task, arena.example_agent(task, "mock"))
+print(result.episode_id, result.evaluation_verdict, result.reward)
+```
+
+异步调用用 `await arena.run_async(task, agent)`。脚本和模拟模型只验证交互流程。
+真实文本模型需显式指定 `--agent coding --base-url … --model …`，必要时由进程环境提供
+`ARENA_MODEL_API_KEY`。仅向获准接收任务数据的端点发送请求。
+
+将运行结果中的目录赋给 `RUN_DIR`。用 `uv run arena replay "$RUN_DIR"` 离线查看事件，
+加 `--reexecute` 在 Docker 重执行动作，或用 `uv run arena evaluate "$RUN_DIR"` 只重评候选。
+保留本机 `.arena/private/`，不要随轨迹分发。详见[中文源码学习指南](docs/architecture/learning.md)。
 
 **已有环境升级前**，请先阅读[迁移指南](docs/MIGRATION.md)。Compose 项目改名会改变
 默认卷名。请保留原环境文件，备份 PostgreSQL 和 Redis，再启动新版。
@@ -663,7 +693,7 @@ wrapper。所有题目仍然可以使用 ACM 模式。公开题解 API 仍可按
 
 ## 架构
 
-下图描述当前可运行的 OJ 与出题服务。重构后的依赖方向及拟议接口见 [SDK 核心设计](docs/architecture/core-design.md)。
+下图描述当前可运行的 OJ 与出题服务。SDK 依赖方向及接口见 [SDK 核心设计](docs/architecture/core-design.md)。
 
 ```mermaid
 flowchart LR
@@ -713,7 +743,7 @@ flowchart LR
 ## 项目结构
 
 ```text
-lightningarena/ Python 包、arena 命令行和评测数据集
+lightningarena/ Python SDK、arena 命令行、共享判题和公开数据集
 backend/
   ai/           AI provider 配置、prompt、响应 schema
   api/          FastAPI 路由

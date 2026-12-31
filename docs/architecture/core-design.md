@@ -2,7 +2,7 @@
 
 [架构总览](overview.md) · [术语](terminology.md) · [架构决策](../decisions/README.md) · [实施路线](../roadmap/v0.1.md)
 
-本文约定 V0.1 的行为边界。以下目录、方法和示例均为待实现设计。
+本文约定 V0.1 的行为边界。[源码学习指南](learning.md)说明两类调用链及实现限制。
 当前能执行的命令见[项目 README](../../README.zh-CN.md)和[现有 CLI](../../lightningarena/cli.py)。
 
 ## 从三个调用者倒推接口
@@ -18,48 +18,48 @@
 ## 模块依赖
 
 单个 Git 仓库、单个 Python `pyproject.toml`、单个 `lightningarena` 发行包。
-下列是目标职责划分。实现只按真实使用场景提取模块。
+以下为 V0.1 模块与职责。
 
 ```text
 lightningarena/
-  core/             公开数据类型、动作与结果、预算约定
-  tasks/            算法与仓库任务定义、接口选择、公开视图
-  datasets/         文件清单和版本校验
-  artifacts/        不可变制品引用与本地存储
-  environments/     交互状态、动作校验与终止
-  workspaces/       文件、Git 基线和变更
+  core.py           公开数据类型、动作与结果、预算约定
+  tasks.py          算法与仓库任务定义、接口选择、公开视图
+  datasets/examples/  随 wheel 分发的公开清单、样例和仓库快照
+  artifacts.py      不可变制品引用与本地存储
+  environments.py   交互状态、动作校验与终止
+  workspaces.py     文件、Git 基线和变更
   runtime/          Docker 执行、语言命令与资源管理
-  tools/            受控文件操作、测试与授权命令
-  agents/           脚本、单次生成和多轮解题策略
+  tools.py          受控文件操作、测试与授权命令
+  agents.py         脚本、单次生成和多轮解题策略
   model_clients/    统一消息、模拟模型与外部模型适配
   evaluation/       可信验收、判定、奖励策略
-  trajectories/     事件记录、回放与重执行
-  execution/        单次尝试的生命周期
-  experiments/      组合运行和结果汇总
-  cli               命令解析与对象装配
+  trajectories.py   事件记录、回放与重执行
+  execution.py      单次尝试的生命周期
+  experiments.py    组合运行和结果汇总
+  cli.py            命令解析与对象装配
+  sdk.py            同步和异步调用
+  examples.py       公开任务的确定性演示策略
 backend/            FastAPI、数据库、队列、Worker、业务与适配器
 frontend/           人类工作台与管理界面，继续使用平台 API
-datasets/           明确允许公开分发的任务和样例
-experiments/        可复用的实验配置，与本地运行产物分离
 ```
 
 - 核心类型只表达数据和行为约定。任务加载、模型、Docker 和文件存储实现通过构造参数或入口装配。核心不读取平台 `.env`，也不在导入时连接任何服务。
 - 依赖从 `backend` 适配器指向 SDK。SDK 业务模块不导入 `backend`、FastAPI、SQLAlchemy、Redis 或数据库驱动。现有管理命令作为兼容入口，仅选中时才加载平台代码。
 - 包目录使用 `model_clients/`。现有 [.gitignore](../../.gitignore) 中的 `models/` 会同时忽略同名代码目录。平台的 `backend.models` 继续表示 ORM 模型。
-- 拟将平台依赖归入 `platform` 可选组，测试工具使用 `dev` 组。第一步先核对开发、CI 和 Docker 构建全部安装入口，再同步改锁文件。确保最小 SDK 在干净环境可安装，平台安装仍能启动既有服务。前端沿用 npm 和现有锁文件。
+- 平台依赖位于 `platform` 可选组，开发安装选择 `dev`，容器显式安装平台依赖。前端沿用 npm 和现有锁文件。
 - 对象装配由具体调用者负责。SDK 用户能传入自己的 Agent 和模型客户端。V0.1 只信任调用者安装的 Python 组件，模型生成的程序及任务代码只在隔离运行时执行。
 
 ## 同一套异步生命周期
 
 ```python
-# 拟议用法，普通脚本和已运行的异步事件循环各选一种。
+# 用法，普通脚本和已运行的异步事件循环各选一种。
 result = arena.run(task, agent, budget=budget)
 result = await arena.run_async(task, agent, budget=budget)
 ```
 
 `run` 为普通同步脚本管理事件循环，`run_async` 供异步宿主直接等待。已有事件循环时提示使用异步入口，避免嵌套启动。两条路径进入相同的 EpisodeRunner。同步 Docker SDK 可放在有上限的执行线程中。等待超时或取消时，监督方仍需终止实际工作负载、确认回收并记录清理结果。
 
-| 拟议调用 | 返回与约束 |
+| 调用 | 返回与约束 |
 | --- | --- |
 | `await env.reset()` | 用固定的公开任务快照初始化一个 Episode，返回初始 Observation |
 | `agent.reset(public_task)` | 清空旧计划、历史和临时状态。同一可变 Agent 实例不在并发任务间共享 |
@@ -107,14 +107,14 @@ if candidate is not None:
 例如，同一模型、相同任务与资源上限下，先比较一次生成与多轮修复，再固定多轮策略只更换上下文管理。
 按任务配对报告结果，附调用次数、Token、墙钟时间和缺失用量比例。实测、估算和缺失分别记录。
 
-## CLI 兼容计划
+## CLI 入口
 
 | 入口 | 状态与职责 |
 | --- | --- |
 | `arena --version`、`arena benchmark`、`arena report`、`arena create-admin` | 已有入口，保持含义和权限。涉及平台的命令在缺少可选依赖时给出安装提示 |
-| `arena tasks list`、`arena run` | 拟议，列举公开任务、运行单个 Episode |
-| `arena experiment run` | 拟议，按给定配置运行有限并发的对照实验 |
-| `arena replay`、`arena evaluate` | 拟议，分别查看交互证据与独立重新验收。动作重执行必须显式选择，仍需 Docker |
+| `arena tasks list`、`arena run` | 列举公开任务、运行单个 Episode |
+| `arena experiment run` | 按给定配置运行有限并发的对照实验 |
+| `arena replay`、`arena evaluate` | 分别查看交互证据与独立重新验收。动作重执行必须显式选择，仍需 Docker |
 
 SDK 和 CLI 对同一配置应得到语义一致的候选和结果，允许 ID、时间和实测消耗不同。
 无需在 V0.1 新增平台数据库表、Agent Web 页面、分布式任务调度或后训练接口服务。

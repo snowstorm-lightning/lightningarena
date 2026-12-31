@@ -2,7 +2,7 @@
 
 [文档导航](../README.md) · [领域术语](terminology.md) · [架构决策](../decisions/README.md) · [实施与验收](../roadmap/v0.1.md)
 
-**设计已确认，功能尚待开发。** 仓库基线为 `lightningarena-before-refactor`
+**V0.1 已有[可运行实现](learning.md)。** 仓库基线为 `lightningarena-before-refactor`
 （`055c5cb`）。基线的 Python 包版本已经是 `0.1.0`，判断能力是否可用请看
 [实施进度](../CODEX_PROGRESS.md) 和实际测试证据。
 
@@ -102,16 +102,16 @@ flowchart TB
 **两条捷径很重要。** 外部采样器能绕过内置 Agent，自己控制环境交互。
 人类已经提交的代码能绕过 Agent Loop，直接进入判题。两条路径都执行同样的资源限制与私有数据访问规则。
 
-## 现有能力怎样迁移
+## 从重构前基线迁移了什么
 
-| 当前实现与约束 | 迁移方向 | 保留的外部契约 |
+| 重构前的实现与约束 | 当前分工 | 保留的外部契约 |
 | --- | --- | --- |
 | [CLI](../../lightningarena/cli.py) 转发现有脚本，[主依赖](../../pyproject.toml) 包含 Web、数据库和 Redis | 分离 SDK 依赖与平台可选依赖，延迟加载管理命令 | `arena benchmark`、`report`、`create-admin` 及旧导入路径 |
 | [JudgeTask](../../backend/worker/tasks/judge_task.py#L127) 同时查库、执行、判定、写库和发布进度 | 抽出无 ORM 的用例视图、执行、比较和汇总，平台负责数据转换及副作用 | 公开运行、正式提交、既有计分、去重、隐藏信息过滤 |
-| [出题校验](../../backend/services/problem_authoring_agent.py#L562) 与 [判题](../../backend/worker/tasks/judge_task.py#L509) 重复比较输出 | 先用相同输入锁定行为，再共享比较器 | 既有 JSON、字符串及多语言题型语义 |
-| [函数包装](../../backend/services/function_mode.py#L4181) 和 [输入输出视图](../../backend/services/problem_service.py#L317) | 迁到算法任务边界，保持 `acm` 与 `both` 的读写兼容 | 题目、草稿、前端存储和 API 的旧值仍能使用 |
-| [执行器](../../backend/sandbox/executor.py#L149) 面向单文件，进程成功与判题成功共用标记 | 分离进程事实、题目判定和奖励。隔离策略统一，容器生命周期按任务选择 | Docker 执行、现有语言支持、超时清理 |
-| [出题 Worker](../../backend/worker/agent_worker.py#L7) 直接导入 API 私有函数 | 将后台用例移至应用服务，API 与 Worker 分别调用 | 服务端角色检查、出题队列、审核记录与 SSE |
+| [出题校验](../../backend/services/problem_authoring_agent.py#L562) 与 [判题](../../lightningarena/evaluation/algorithm.py) 重复比较输出 | 先用相同输入锁定行为，再共享比较器 | 既有 JSON、字符串及多语言题型语义 |
+| [函数包装](../../lightningarena/evaluation/function_mode.py) 和 [输入输出视图](../../backend/services/problem_service.py#L317) | 迁到算法任务边界，保持 `acm` 与 `both` 的读写兼容 | 题目、草稿、前端存储和 API 的旧值仍能使用 |
+| [执行器](../../lightningarena/runtime/docker.py) 面向单文件，进程成功与判题成功共用标记 | 分离进程事实、题目判定和奖励。隔离策略统一，容器生命周期按任务选择 | Docker 执行、现有语言支持、超时清理 |
+| [出题 Worker](../../backend/worker/agent_worker.py) 直接导入 API 私有函数 | 将后台用例移至[应用服务](../../backend/services/authoring_jobs.py)，API 与 Worker 分别调用 | 服务端角色检查、出题队列、审核记录与 SSE |
 | [当前模型请求](../../backend/ai/providers/openai_compatible.py#L19) 主要接收两段字符串 | 提取可组合消息与模型客户端，旧出题及讲解模板通过适配层继续工作 | 现有模型配置、语言偏好、公开信息限制 |
 
 保留现在可用的 UI 和数据库。训练图谱、讨论和教学可视化继续维护，完整实验控制台、任意终端、

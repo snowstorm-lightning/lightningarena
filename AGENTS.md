@@ -5,10 +5,10 @@ Last updated 2026-12-31
 ## Product and naming
 
 LightningArena is the Lightning platform for training and evaluating autonomous coding agents.
-The current release supports algorithm practice, sandbox judging, AI assistance, problem authoring
-and quality evaluation. Autonomous agent training on algorithm tasks, repository-level software
-engineering tasks and integrations with LightningMind (model training) and LightningLab
-(autonomous research) are planned.
+The SDK and CLI support Python algorithm tasks and small offline repository repairs,
+with isolated interaction, candidate evaluation and reproducible experiments. The Web
+platform also supports AI assistance, problem authoring and quality evaluation.
+Training with LightningMind and research automation with LightningLab remain future work.
 
 - Use `LightningArena` for the product, `lightningarena` for the Python package and default database, `arena` for the CLI and `lightningarena-web` for the frontend package.
 - Prefix application settings with `ARENA_` and images with `lightningarena-`. Only `ARENA_PUBLIC_` settings may reach the frontend. The target domain is `arena.snowstormlightning.top`.
@@ -38,7 +38,7 @@ and [roadmap](docs/roadmap/v0.1.md) describe the accepted design. Check
 ## Project Layout
 
 ```text
-lightningarena/  # SDK, Docker runtime, shared judge, public examples and arena CLI
+lightningarena/  # SDK and CLI. See docs/architecture/learning.md for the source map.
 backend/
 ├── ai/           # AI provider configuration, prompts, response schemas
 ├── api/          # FastAPI route modules
@@ -68,6 +68,11 @@ uv run pytest
 (cd frontend && npm run build)
 (cd frontend && npm test)
 ```
+
+For Docker integration use `ARENA_TEST_DOCKER=1 uv run pytest` with the local judge
+image. Run `uv run arena tasks list` and verify the minimal wheel outside the checkout
+after packaging changes. Keep `.arena/` ignored. Preserve private seeds separately from
+public runs. Use only trusted Python agents, model endpoints and task manifests.
 
 When Docker behavior changes and a rebuild is genuinely required, also run:
 

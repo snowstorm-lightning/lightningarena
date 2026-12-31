@@ -1,6 +1,6 @@
 # 任务数据、独立评测与轨迹
 
-本文描述 LightningArena V0.1 的**目标设计**。判断一条实验结论是否可信，首先要能回答三个问题。Agent 当时看到了什么？最终交付了什么？哪一版评测器根据什么规则作出了判定？
+本文描述 LightningArena V0.1 的[评测和记录协议](learning.md)。判断一条实验结论是否可信，首先要能回答三个问题。Agent 当时看到了什么？最终交付了什么？哪一版评测器根据什么规则作出了判定？
 
 [架构总览](overview.md) · [术语](terminology.md) · [环境边界](environment.md) · [实施与验收](../roadmap/v0.1.md)
 
@@ -25,7 +25,7 @@ SDK 能直接加载本地文件。平台从数据库导出相同格式的快照�
 
 已发布的版本不可原地覆盖。任务输入或基准变更应发布新任务版本。评测规则变更应保留原评测版本并生成新结果。任务清单固定引用具体版本，重放时遇到内容摘要不符就停止。
 
-旧 OJ 的 `acm` 在适配层映射为 `stdio`，`both` 表示同时支持 `function` 和 `stdio`。导出前核对[实际可用的用例视图](../../backend/services/submission_service.py#L146)，标记与数据不符时记录差异，禁止静默切换。每次尝试固定一个接口。保持旧 API 和数据库兼容，复用[输入输出视图](../../backend/services/problem_service.py#L317)及[函数包装逻辑](../../backend/services/function_mode.py#L4181)的已测行为。
+旧 OJ 的 `acm` 在适配层映射为 `stdio`，`both` 表示同时支持 `function` 和 `stdio`。导出前核对[实际可用的用例视图](../../backend/services/submission_service.py#L146)，标记与数据不符时记录差异，禁止静默切换。每次尝试固定一个接口。保持旧 API 和数据库兼容，复用[输入输出视图](../../backend/services/problem_service.py#L317)及[函数包装逻辑](../../lightningarena/evaluation/function_mode.py)的已测行为。
 
 ## 文件、消息和权限
 
@@ -48,7 +48,7 @@ V0.1 用模拟客户端和 PNG、WAV 小样验证引用、权限、内容完整�
 
 仓库示例选用可通过进程输入输出验证的项目。可信侧持有私有断言与预期结果，候选在隔离运行时处理必要输入。工作区中的测试修改不改变验收规则。任意仓库中将私有 pytest 与候选放入同一解释器，无法提供上述保密保证。公开分发过的测试只能作为公开回归材料。
 
-沿用[已有隐藏结果过滤约束](../../backend/worker/tasks/judge_task.py#L488)。私有评测仅输出允许披露的聚合判定。原始输出、异常明细和逐例反馈不得流入日志、Agent、模型请求或导出数据。
+沿用[已有隐藏结果过滤约束](../../lightningarena/evaluation/algorithm.py)。私有评测仅输出允许披露的聚合判定。原始输出、异常明细和逐例反馈不得流入日志、Agent、模型请求或导出数据。
 
 ### 结果归因
 

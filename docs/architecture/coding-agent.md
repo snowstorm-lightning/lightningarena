@@ -1,6 +1,6 @@
 # Coding Agent 如何决定下一步
 
-**V0.1 设计，待实现。** 本页用一次仓库修复说明决策、执行和验收之间的关系。术语见[领域术语表](terminology.md)，文件、容器和工具权限见[交互环境](environment.md)。
+实现见[策略](../../lightningarena/agents.py)和[运行控制](../../lightningarena/execution.py)。 本页用一次仓库修复说明决策、执行和验收之间的关系。术语见[领域术语表](terminology.md)，文件、容器和工具权限见[交互环境](environment.md)。
 
 ## 从现有出题流程到解题 Agent
 
@@ -57,7 +57,7 @@ sequenceDiagram
 | 7–9 | `read_file`、`edit_file`、`run_tests` | 重新查看相关代码，缩小修改范围，公开检查通过 |
 | 10–11 | `get_diff`、`finish` | 复核变更并提交 |
 
-如果第 6 步后 Agent 选择重新阅读文件，它可以同时更新计划。下列 JSON 是拟议的模型输出示例。
+如果第 6 步后 Agent 选择重新阅读文件，它可以同时更新计划。下列 JSON 是受支持的模型输出示例。
 
 ```json
 {
@@ -76,7 +76,7 @@ Agent 留存计划更新，只把 `action` 交给环境。计划只写目标和�
 
 ## 每次模型调用能看到什么
 
-现有 [BaseAIProvider](../../backend/ai/providers/base.py) 接受两段文本，[OpenAICompatibleProvider](../../backend/ai/providers/openai_compatible.py) 请求 JSON 并提取用量。新 SDK 计划将模型适配器放入 `lightningarena/model_clients/`。
+现有 [BaseAIProvider](../../backend/ai/providers/base.py) 接受两段文本，[OpenAICompatibleProvider](../../backend/ai/providers/openai_compatible.py) 请求 JSON 并提取用量。新 SDK 将模型适配器放在 `lightningarena/model_clients/`。
 
 异步 `Agent.act` 通过 `await model.generate(request)` 请求下一步决策。`ModelClient.generate` 接收多轮消息、授权工具描述、采样配置和输出上限，返回内容、实际模型信息、结束原因及可用的用量信息。首版优先支持 JSON 动作和模拟响应，后续原生工具调用也转换为同一种 Action。
 

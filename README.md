@@ -19,7 +19,7 @@ run public samples, and submit code to an isolated Docker judge. AI tools provid
 hints and feedback. Administrators can author problems with multiple agents and
 evaluate draft quality against deterministic checks.
 
-**V0.1 in development.** The independent Docker judge is available. The first milestone pairs
+**V0.1 SDK and CLI.** The standalone runner pairs
 Two Sum with a small Python repository repair. Both use the same agent loop,
 submit a frozen candidate for independent evaluation and produce a replayable
 record. The shared judge already runs without platform services. LightningMind
@@ -29,6 +29,41 @@ The [documentation index](docs/README.md) separates the running product from the
 [target architecture](docs/architecture/overview.md), [design decisions](docs/decisions/README.md)
 and [acceptance roadmap](docs/roadmap/v0.1.md). The design documents are in Chinese.
 The existing `arena benchmark` checks problem authoring quality.
+
+## Run a coding task
+
+Use Python 3.11+, uv and Docker. Check `docker image inspect lightningarena-judge:latest`.
+If missing, build the image from the checkout with
+`docker build -f Dockerfile.judge -t lightningarena-judge:latest .`. The first build downloads
+compilers and runtime libraries. The SDK runs without the web stack, PostgreSQL or Redis.
+Use `uv build --wheel` to package it for a clean environment.
+
+```bash
+uv run arena tasks list
+uv run arena run two-sum --interface function --agent mock
+uv run arena run two-sum --interface stdio --agent scripted
+uv run arena run stats --agent mock
+uv run arena experiment run --agents single mock --max-concurrency 2
+```
+
+```python
+import lightningarena as arena
+
+task = arena.load_task("stats")
+result = arena.run(task, arena.example_agent(task, "mock"))
+print(result.episode_id, result.evaluation_verdict, result.reward)
+```
+
+Use `await arena.run_async(task, agent)` in an existing event loop. The examples use
+scripts and mock completions. For a real text endpoint supply `--agent coding --base-url … --model …`
+and, if needed, set `ARENA_MODEL_API_KEY` in the process environment. Only send tasks
+to endpoints authorized to receive their contents.
+
+Set `RUN_DIR` to the directory printed by the run. Use `uv run arena replay "$RUN_DIR"`
+for offline events, append `--reexecute` to repeat actions in Docker, or use
+`uv run arena evaluate "$RUN_DIR"` to grade only the frozen candidate. Keep
+`.arena/private/` local and separate from shared records. See the
+[Chinese source guide](docs/architecture/learning.md).
 
 **Upgrading an existing installation?** Read the [migration guide](docs/MIGRATION.md)
 before starting Compose. Changing the project name changes the default volume
@@ -715,7 +750,7 @@ exercises.
 ## Architecture
 
 The diagram below describes the current OJ and authoring services. See the
-[SDK design](docs/architecture/core-design.md) for planned module boundaries.
+[SDK design](docs/architecture/core-design.md) for SDK module boundaries.
 
 ```mermaid
 flowchart LR
@@ -770,7 +805,7 @@ Core engineering stack:
 ## Project Layout
 
 ```text
-lightningarena/ Python package, arena CLI and benchmark data
+lightningarena/ Python SDK, arena CLI, shared judge and examples
 backend/
   ai/           AI provider config, prompts, response schemas
   api/          FastAPI routes
