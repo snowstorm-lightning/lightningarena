@@ -4,8 +4,8 @@
 
 ## 从哪里继续
 
-**阶段 2 已完成，下一步是[阶段 3](roadmap/v0.1.md)Agent 和运行控制。**
-文件任务、受控环境、候选冻结与独立验收可由调用方逐步驱动。
+**阶段 3 已完成，下一步是[阶段 4](roadmap/v0.1.md)实验与重放。**
+统一循环支持脚本、单次生成与多轮 Agent。
 见[阶段 0 实测](CODEX_PROGRESS.md)和[固定样例](../lightningarena/datasets/examples/)。
 
 | 引用 | 作用 |
