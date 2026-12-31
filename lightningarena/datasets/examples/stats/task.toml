@@ -1,0 +1,13 @@
+id = "stats"
+version = "1"
+kind = "repository"
+language = "python"
+instructions = """Issue #1: mean crashes on an empty list.
+Return 0.0 for empty input and preserve the arithmetic mean of non-empty lists,
+including fractional and negative results. Do not change the public API."""
+base_commit = "dc65687abc3eda454829d19b180a2153e2266ace"
+base_tree = "341fff108372188bd0596530dd55a7904c4ac9b6"
+files = ["src/stats.py", "test_stats.py"]
+submit = ["src/*.py"]
+[commands]
+test = ["python", "-B", "-m", "unittest", "-v", "test_stats"]
