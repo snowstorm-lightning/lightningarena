@@ -4,12 +4,12 @@ import sys
 import threading
 import time
 
-from backend.api.admin_agent import _execute_agent_run_background
 from backend.core.config import settings
 from backend.core.database import SessionLocal
 from backend.core.time import utc_now
 from backend.models import AgentRun
 from backend.services.agent_queue_service import agent_queue_service
+from backend.services.authoring_jobs import execute_authoring_job
 
 logging.basicConfig(
     level=logging.INFO,
@@ -59,7 +59,7 @@ class AgentWorker:
             agent_queue_service.ack(message_id)
             return
         try:
-            _execute_agent_run_background(run_id, user_id)
+            execute_authoring_job(run_id, user_id)
             agent_queue_service.ack(message_id)
             logger.info("Agent run %s completed", run_id)
         except Exception as exc:

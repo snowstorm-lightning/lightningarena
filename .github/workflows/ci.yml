@@ -9,6 +9,7 @@ on:
   push:
     branches:
       - master
+      - refactor/v0.1
     paths-ignore:
       - "**/*.md"
       - "docs/**"
@@ -48,6 +49,16 @@ jobs:
 
       - name: Test backend
         run: uv run pytest
+
+      - name: Check isolated SDK wheel
+        run: |
+          uv build --wheel
+          uv venv /tmp/arena-sdk
+          uv export --frozen --no-dev --no-emit-project --no-hashes > /tmp/arena-sdk.txt
+          uv pip install --python /tmp/arena-sdk -r /tmp/arena-sdk.txt dist/*.whl
+          cd /tmp
+          arena-sdk/bin/arena tasks list
+          arena-sdk/bin/python -c "import importlib.util as u, lightningarena as a; assert a.load_task('stats').files and all(u.find_spec(m) is None for m in ['fastapi', 'sqlalchemy', 'redis'])"
 
   frontend:
     name: Frontend

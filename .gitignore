@@ -77,9 +77,6 @@ Thumbs.db
 *.db
 *.sqlite3
 
-# Docker
-.dockerignore
-
 # Misc
 *.tmp
 *.temp

@@ -14,7 +14,6 @@ from fastapi import (
     status,
 )
 from fastapi.responses import StreamingResponse
-from pydantic import ValidationError
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
@@ -30,7 +29,6 @@ from backend.api.admin import (
 )
 from backend.core.config import settings
 from backend.core.database import SessionLocal, get_db
-from backend.core.time import utc_now
 from backend.models import AgentRun, AgentStep, ProblemDraft, User
 from backend.schemas.problem_authoring import (
     AgentEvaluationMetricsResponse,
@@ -53,6 +51,7 @@ from backend.schemas.problem_authoring import (
 )
 from backend.services.agent_metrics import build_agent_evaluation_metrics
 from backend.services.agent_queue_service import agent_queue_service
+from backend.services.authoring_jobs import execute_authoring_job
 from backend.services.problem_authoring_agent import (
     AgentRunFailedError,
     AgentRunProviderUnavailableError,
@@ -670,36 +669,7 @@ def _retry_payload_from_parent(
 
 
 def _execute_agent_run_background(run_id: str, user_id: str) -> None:
-    db = SessionLocal()
-    try:
-        run = db.query(AgentRun).filter(AgentRun.id == run_id).first()
-        user = db.query(User).filter(User.id == user_id).first()
-        if not run or not user:
-            return
-        run_input = load_json(run.input_json, {})
-        session_id = str(run_input.get("agent_session_id") or run.id)
-        service = ProblemAuthoringAgentService(db)
-        if run.run_type == "problem_import":
-            payload = ProblemImportRequest.model_validate(run_input)
-            service.create_import_draft(payload, user, agent_session_id=session_id, existing_run=run)
-        elif run.run_type == "problem_authoring":
-            payload = ProblemAuthoringRequest.model_validate(run_input)
-            service.create_draft(payload, user, agent_session_id=session_id, existing_run=run)
-        else:
-            run.status = "failed"
-            run.error_message = f"Unsupported agent run type: {run.run_type}"
-            run.finished_at = utc_now()
-            db.commit()
-    except (AgentRunProviderUnavailableError, AgentRunFailedError, AIProviderUnavailableError, ValidationError, ValueError) as exc:
-        db.rollback()
-        run = db.query(AgentRun).filter(AgentRun.id == run_id).first()
-        if run and run.status == "running":
-            run.status = "failed"
-            run.error_message = _agent_background_error_message(exc)
-            run.finished_at = utc_now()
-            db.commit()
-    finally:
-        db.close()
+    execute_authoring_job(run_id, user_id, session_factory=SessionLocal)
 
 
 def _ensure_own_run_or_admin(run: AgentRun, current_user: User) -> None:
@@ -1082,20 +1052,6 @@ def _safe_trace_text(value: object, limit: int = 1000) -> str | None:
 
 def _agent_failure_detail(exc: AgentRunFailedError | AgentRunProviderUnavailableError) -> dict[str, str]:
     return {"message": str(exc), "run_id": exc.run_id}
-
-
-def _agent_background_error_message(
-    exc: AgentRunProviderUnavailableError | AgentRunFailedError | AIProviderUnavailableError | ValidationError | ValueError,
-) -> str:
-    if isinstance(exc, ValidationError):
-        entries = []
-        for error in exc.errors()[:8]:
-            location = ".".join(str(part) for part in error.get("loc", ())) or "payload"
-            error_type = str(error.get("type") or "invalid")
-            entries.append(f"{location}: {error_type}")
-        suffix = f"; {len(exc.errors()) - len(entries)} more" if len(exc.errors()) > len(entries) else ""
-        return f"Invalid agent run input: {', '.join(entries) or 'invalid'}{suffix}"
-    return str(exc)
 
 
 def _draft_response(db: Session, draft: ProblemDraft) -> ProblemDraftResponse:

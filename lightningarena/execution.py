@@ -86,6 +86,8 @@ class EpisodeRunner:
         self.grader = Runtime(
             image, role="evaluation", limiter=container_limiter, episode_id=self.id
         )
+        if isinstance(evaluator, Evaluator):
+            self.grader = evaluator.runtime
         self.evaluator = evaluator
         self.private_dir = private_dir
         self.record = record
@@ -171,18 +173,23 @@ class EpisodeRunner:
 
     async def run(self):
         started = time.monotonic()
-        env = Environment(self.task, self.budget, runtime=self.runtime)
+        env = None
         candidate = evaluation = origin = None
         status, reason = "failed", "unknown"
         cancelled = None
         try:
+            try:
+                env = Environment(self.task, self.budget, runtime=self.runtime)
+            except (TypeError, ValueError):
+                raise InvalidTaskError("Invalid workspace") from None
             try:
                 async with asyncio.timeout(self.budget.seconds):
                     candidate = await self.interact(env)
                     self.emit("frozen", sha256=candidate.sha256)
             finally:
                 await env.close()
-            self.grader.image = self.runtime.image
+            if self.evaluator is None:
+                self.grader.image = self.runtime.image
             evaluator = self.evaluator or Evaluator(
                 self.task, runtime=self.grader, private_dir=self.private_dir
             )
@@ -218,8 +225,8 @@ class EpisodeRunner:
             origin,
             candidate,
             evaluation,
-            env.steps,
-            env.tests,
+            env.steps if env else 0,
+            env.tests if env else 0,
             meter.calls if meter else 0,
             meter.measured if meter and meter.calls and not meter.missing else None,
             meter.estimated if meter else 0,

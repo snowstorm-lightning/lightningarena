@@ -143,6 +143,13 @@ class Recorder:
 
 
 def read_run(path):
+    try:
+        return _read_run(path)
+    except (KeyError, TypeError, AttributeError, OSError, json.JSONDecodeError):
+        raise EvidenceError("Missing or malformed evidence") from None
+
+
+def _read_run(path):
     path = Path(path)
     manifest = _load(path / "manifest.json")
     if manifest.get("protocol") != 1:
@@ -174,7 +181,7 @@ def replay(path):
     return read_run(path)[1]
 
 
-def _inputs(path, task):
+def _inputs(path, task, *, same_implementation=True):
     meta, events, result = read_run(path)
     if (
         meta["redacted"]
@@ -182,7 +189,7 @@ def _inputs(path, task):
         or not re.fullmatch("sha256:[a-f0-9]{64}", meta["image"])
     ):
         raise EvidenceError("Run cannot be reproduced")
-    if meta["implementation"] != implementation_digest():
+    if same_implementation and meta.get("implementation") != implementation_digest():
         raise EvidenceError("SDK implementation mismatch")
     if task is None:
         if meta["task"] not in {"stats", "two-sum"}:
@@ -208,7 +215,7 @@ def _original(task, meta, result, private_dir):
 
 
 async def reevaluate(path, *, task=None, private_dir=".arena/private", evaluator=None):
-    task, meta, _, result = _inputs(path, task)
+    task, meta, _, result = _inputs(path, task, same_implementation=evaluator is None)
     if "candidate.json" not in meta["hashes"]:
         raise EvidenceError("No frozen candidate")
     data = _load(Path(path) / "candidate.json")
@@ -226,6 +233,7 @@ async def reevaluate(path, *, task=None, private_dir=".arena/private", evaluator
         {
             "episode_id": meta["episode_id"],
             "image": grader.runtime.image,
+            "implementation": implementation_digest(),
             "evaluation": asdict(evaluation),
         },
     )
