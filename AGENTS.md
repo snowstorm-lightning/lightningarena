@@ -1,6 +1,6 @@
 # LightningArena Development Guidelines
 
-Last updated 2026-12-28
+Last updated 2026-12-31
 
 ## Product and naming
 
@@ -14,6 +14,18 @@ engineering tasks and integrations with LightningMind (model training) and Light
 - Prefix application settings with `ARENA_` and images with `lightningarena-`. Only `ARENA_PUBLIC_` settings may reach the frontend. The target domain is `arena.snowstormlightning.top`.
 - Keep existing `backend` module paths working. The CLI wraps existing management commands.
 - Before starting an upgraded checkout, follow [the migration guide](docs/MIGRATION.md) to identify and back up the actual PostgreSQL and Redis volumes. Keep production rollout and DNS changes separate from repository changes.
+
+## V0.1 design and implementation scope
+
+The [architecture](docs/architecture/overview.md), [decision records](docs/decisions/README.md)
+and [roadmap](docs/roadmap/v0.1.md) describe the accepted design. Check
+[progress](docs/CODEX_PROGRESS.md) before assuming any new entry point exists.
+
+- Keep one Python project. SDK logic must be usable without platform services or imports from FastAPI, SQLAlchemy, Redis and `backend`. Keep the existing management commands available through lazy imports.
+- Reuse one asynchronous execution path for synchronous callers, asynchronous callers and bounded local experiments. Preserve the lower-level environment interface for external policies.
+- Enforce Docker isolation for all untrusted execution. Freeze submissions before independent evaluation in a fresh environment. Keep private grading material out of solving workspaces, model inputs, public events and exports.
+- Use `function` and `stdio` in new SDK task definitions. Preserve the existing OJ API and persisted `acm` and `both` values at the adapter boundary.
+- Distinguish problem authoring from task solving. Report scripted actions, mock model calls, real Docker execution and real model experiments separately.
 
 ## Current Stack
 
@@ -43,7 +55,7 @@ frontend/
 │   ├── stores/
 │   └── main.tsx
 tests/            # Backend tests
-docs/             # Codex handoff/progress/recovery notes
+docs/             # Current guides, architecture decisions, roadmap and handoff
 ```
 
 ## Required Commands

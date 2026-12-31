@@ -1,5 +1,9 @@
 # LightningArena Dependency Audit
 
+Historical snapshot. For the current dependency declarations, consult
+[pyproject.toml](../pyproject.toml) and [frontend/package.json](../frontend/package.json).
+The proposed SDK installation split is documented in [ADR 001](decisions/001-modular-monolith.md).
+
 Date: 2026-05-12
 
 ## Toolchain

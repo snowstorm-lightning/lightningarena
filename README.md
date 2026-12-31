@@ -19,9 +19,16 @@ run public samples, and submit code to an isolated Docker judge. AI tools provid
 hints and feedback. Administrators can author problems with multiple agents and
 evaluate draft quality against deterministic checks.
 
-**Planned** — Train and evaluate autonomous agents on algorithm problems and
-repository-level software engineering tasks, with LightningMind for model
-training and LightningLab for autonomous research.
+**V0.1 architecture approved, implementation pending.** The first milestone pairs
+Two Sum with a small Python repository repair. Both use the same agent loop,
+submit a frozen candidate for independent evaluation and produce a replayable
+record. The planned SDK will run without the platform services. LightningMind
+will handle model training and LightningLab will direct research experiments.
+
+The [documentation index](docs/README.md) separates the running product from the
+[target architecture](docs/architecture/overview.md), [design decisions](docs/decisions/README.md)
+and [acceptance roadmap](docs/roadmap/v0.1.md). The design documents are in Chinese.
+The existing `arena benchmark` checks problem authoring quality.
 
 **Upgrading an existing installation?** Read the [migration guide](docs/MIGRATION.md)
 before starting Compose. Changing the project name changes the default volume
@@ -707,6 +714,9 @@ exercises.
 
 ## Architecture
 
+The diagram below describes the current OJ and authoring services. See the
+[SDK design](docs/architecture/core-design.md) for planned module boundaries.
+
 ```mermaid
 flowchart LR
   Browser[React UI] --> API[FastAPI API]
@@ -778,8 +788,8 @@ frontend/
     main.tsx
 tests/          backend tests
 deploy/         production reverse-proxy examples
-docs/           deployment, handoff, acceptance, and project-guide notes
-specs/          product and implementation planning notes
+docs/           current guides, V0.1 design, decisions and acceptance plan
+specs/          historical OJ requirements and plans
 ```
 
 ## Quality Gate

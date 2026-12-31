@@ -10,8 +10,13 @@ LightningArena 是 Lightning 系列的自主编程智能体训练与评测平台
 Docker 沙箱判题和 AI 辅助讲解。管理员可以使用多智能体协作出题，并通过确定性
 校验和质量评估审核草稿。
 
-**未来规划**　面向算法题和仓库级软件工程任务，训练与评测自主编程智能体。
-计划与负责模型训练的 LightningMind、负责自主研究的 LightningLab 协同工作。
+**V0.1 架构已确认，功能待开发。** 首批任务为 Two Sum 和小型 Python 仓库修复。
+两者共用 Agent 循环，冻结候选后独立验收，保留可回放的交互记录。
+计划中的 SDK 可脱离平台服务运行，未来与负责模型训练的 LightningMind、负责自主研究的 LightningLab 协作。
+
+[文档导航](docs/README.md)区分现有产品与[目标架构](docs/architecture/overview.md)、
+[决策记录](docs/decisions/README.md)和[实施验收路线](docs/roadmap/v0.1.md)。
+当前 `arena benchmark` 检查出题质量门禁。
 
 **已有环境升级前**，请先阅读[迁移指南](docs/MIGRATION.md)。Compose 项目改名会改变
 默认卷名。请保留原环境文件，备份 PostgreSQL 和 Redis，再启动新版。
@@ -658,6 +663,8 @@ wrapper。所有题目仍然可以使用 ACM 模式。公开题解 API 仍可按
 
 ## 架构
 
+下图描述当前可运行的 OJ 与出题服务。重构后的依赖方向及拟议接口见 [SDK 核心设计](docs/architecture/core-design.md)。
+
 ```mermaid
 flowchart LR
   Browser[React UI] --> API[FastAPI API]
@@ -724,8 +731,8 @@ frontend/
     main.tsx
 tests/          后端测试
 deploy/         生产反向代理配置示例
-docs/           部署、交接、验收和项目导览文档
-specs/          产品和实现规划文档
+docs/           当前产品导览、V0.1 架构、决策和验收路线
+specs/          历史 OJ 需求与实现计划
 ```
 
 ## 质量门槛

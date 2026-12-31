@@ -1,5 +1,8 @@
 # LightningArena 新人学习指南
 
+本指南跟随现有 OJ 与出题后台的源码。准备参与自主编程环境开发时，接着阅读
+[V0.1 架构总览](../architecture/overview.md)和[实施路线](../roadmap/v0.1.md)。
+
 LightningArena 面向自主编程智能体的训练与评测。本指南讲解当前可运行的算法练习、
 沙箱评测、AI 辅助和出题流程。仓库级任务以及与 LightningMind、LightningLab 的协作仍在规划中。
 

@@ -1,6 +1,10 @@
 # LightningArena Acceptance Harness
 
-Updated 2026-12-28
+Updated 2026-12-31
+
+Use this checklist to protect the existing OJ and problem authoring workflows during the refactor.
+The [V0.1 roadmap](roadmap/v0.1.md) separately defines future SDK and Coding Agent acceptance criteria.
+The current `arena benchmark` covers authoring quality gates.
 
 This document is the repeatable acceptance harness for the current product shape. It intentionally avoids printing or storing hidden testcase input, expected output, actual output, JWTs, `.env` values, or AI provider raw responses.
 
