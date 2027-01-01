@@ -1,7 +1,7 @@
 [project]
 name = "lightningarena"
 description = "LightningArena training and evaluation platform for autonomous coding agents"
-version = "0.1.0"
+version = "0.2.0"
 requires-python = ">=3.11"
 dependencies = [
     "docker==7.0.0",
@@ -10,6 +10,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+data = ["pyarrow==24.0.0"]
 platform = [
     "fastapi==0.109.0",
     "uvicorn[standard]==0.27.0",

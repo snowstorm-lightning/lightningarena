@@ -10,6 +10,7 @@ on:
     branches:
       - master
       - refactor/v0.1
+      - refactor/v0.2
     paths-ignore:
       - "**/*.md"
       - "docs/**"
@@ -35,7 +36,7 @@ jobs:
       - name: Install backend dependencies
         run: |
           uv lock --check
-          uv sync --frozen --extra dev
+          uv sync --frozen --extra dev --extra data
 
       - name: Check CLI and Compose templates
         run: |
@@ -48,7 +49,7 @@ jobs:
         run: uv run ruff check .
 
       - name: Test backend
-        run: uv run pytest
+        run: uv run --extra data pytest
 
       - name: Check isolated SDK wheel
         run: |
