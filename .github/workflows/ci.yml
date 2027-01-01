@@ -59,7 +59,9 @@ jobs:
           uv pip install --python /tmp/arena-sdk -r /tmp/arena-sdk.txt dist/*.whl
           cd /tmp
           arena-sdk/bin/arena tasks list
-          arena-sdk/bin/python -c "import importlib.util as u, lightningarena as a; assert a.load_task('stats').files and all(u.find_spec(m) is None for m in ['fastapi', 'sqlalchemy', 'redis'])"
+          arena-sdk/bin/arena data --help
+          arena-sdk/bin/arena data import smoke-oj --provider oj --root /tmp/arena-smoke
+          arena-sdk/bin/python -c "import importlib.util as u, lightningarena as a; from lightningarena.data import Dataset; assert len(list(Dataset('/tmp/arena-smoke/imports/smoke-oj').examples())) == 108; assert a.load_task('stats').files and all(u.find_spec(m) is None for m in ['fastapi', 'sqlalchemy', 'redis', 'pyarrow'])"
 
   frontend:
     name: Frontend
