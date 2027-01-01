@@ -55,4 +55,16 @@
 | `AgentRun`、`AgentStep`、`AgentWorker` | 当前用于出题流程。新文档称为“出题运行、出题步骤、出题 Worker”。若重命名，可使用 `ProblemAuthoringRun` 等明确业务名，并保留现有表名和导入兼容 |
 | `arena benchmark` | 当前为出题质量门禁回归。完整解题实验另设入口，保留原命令行为 |
 
-`Session` 留给会话或数据库连接语境，`Job` 留给调度系统。一条 Redis 消息被重复投递不应产生重复成果或重复计分。
+`Job` 留给调度系统。一条 Redis 消息被重复投递不应产生重复成果或重复计分。
+
+## 下一阶段的术语
+
+下列用词描述已确认的[跨项目设计](lightning-integration.md)，尚未成为 V0.1 SDK 的公开接口。
+
+| 术语 | 定义与边界 |
+| --- | --- |
+| [Session](session-and-inference.md) | 正在运行的 Agent 会话，可在等待模型回复时暂停。Episode 表示整次尝试。平台里的数据库会话仍按数据库语境理解 |
+| [Example](programming-data.md) | 标准化编程样本，可缺少执行条件。任务字段 `samples` 继续表示公开测试用例 |
+| TrainingRecord | 向 Mind 交付的模型无关记录，分离上下文、学习目标、验证证据和来源 |
+| ObjectRef、Relation | 标识具体版本的对象，并记录跨项目来源与科研关系 |
+| 训练奖励 | Mind 按 Lab 的实验策略计算。Arena 保留独立判定、指标和 V0.1 的二值奖励语义 |

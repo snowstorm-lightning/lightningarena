@@ -1,6 +1,8 @@
 # Coding Agent 如何决定下一步
 
-实现见[策略](../../lightningarena/agents.py)和[运行控制](../../lightningarena/execution.py)。 本页用一次仓库修复说明决策、执行和验收之间的关系。术语见[领域术语表](terminology.md)，文件、容器和工具权限见[交互环境](environment.md)。
+实现见[策略](../../lightningarena/agents.py)和[运行控制](../../lightningarena/execution.py)。本页用一次仓库修复说明决策、执行和验收之间的关系。术语见[领域术语表](terminology.md)，文件、容器和工具权限见[交互环境](environment.md)。
+
+下一阶段将允许 Mind 调度采样并复用这些决策逻辑，设计见[会话与推理](session-and-inference.md)。
 
 ## 从现有出题流程到解题 Agent
 

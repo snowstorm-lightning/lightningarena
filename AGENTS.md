@@ -1,6 +1,6 @@
 # LightningArena Development Guidelines
 
-Last updated 2026-12-31
+Last updated 2027-01-01
 
 ## Product and naming
 
@@ -26,6 +26,14 @@ and [roadmap](docs/roadmap/v0.1.md) describe the accepted design. Check
 - Enforce Docker isolation for all untrusted execution. Freeze submissions before independent evaluation in a fresh environment. Keep private grading material out of solving workspaces, model inputs, public events and exports.
 - Use `function` and `stdio` in new SDK task definitions. Preserve the existing OJ API and persisted `acm` and `both` values at the adapter boundary.
 - Distinguish problem authoring from task solving. Report scripted actions, mock model calls, real Docker execution and real model experiments separately.
+
+## Cross-project design
+
+The [integration plan](docs/architecture/lightning-integration.md), [data contracts](docs/architecture/programming-data.md)
+and [session design](docs/architecture/session-and-inference.md) describe agreed directions for the next phase.
+The proposed interfaces are pending implementation. Keep Arena independent of Mind and Lab internals.
+Arena reports evaluation facts. Mind computes training rewards and losses under Lab's experiment policy.
+Keep training and external model permissions separate from ordinary exports.
 
 ## Current Stack
 

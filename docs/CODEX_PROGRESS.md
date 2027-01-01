@@ -1,6 +1,6 @@
 # LightningArena 开发进度
 
-更新于 2026-12-31 · [当前交接](CODEX_HANDOFF.md) · [设计总览](architecture/overview.md) · [实施路线](roadmap/v0.1.md)
+更新于 2027-01-01 · [当前交接](CODEX_HANDOFF.md) · [设计总览](architecture/overview.md) · [实施路线](roadmap/v0.1.md)
 
 ## 当前检查点
 
@@ -9,13 +9,19 @@
 
 | 阶段 | 状态 | 交付物或验收目标 |
 | --- | --- | --- |
-| 设计 | 已完成 | [六篇架构文档](architecture/overview.md)、[六份决策记录](decisions/README.md)、[验收矩阵](roadmap/v0.1.md) |
+| V0.1 设计 | 已完成 | [架构文档](architecture/overview.md)、[决策 001–006](decisions/README.md)、[验收矩阵](roadmap/v0.1.md) |
 | 0 基线 | 已完成 | 核对数据与测试基准，固定算法和仓库样例 |
 | 1 共享判题 | 已完成 | SDK 独立安装，Docker 判题与旧 OJ 行为一致 |
 | 2 环境 | 已完成 | 受控工具、文件状态、候选冻结、独立验收 |
 | 3 Agent | 已完成 | 统一循环、三种策略、模型与错误恢复 |
 | 4 实验 | 已完成 | 有限并发、制品、轨迹与重放 |
 | 5 交付 | 已完成 | SDK、CLI 与旧产品回归，基于最终源码的中文学习文档 |
+
+## 三项目协作设计 · 2027-01-01
+
+- 已记录[项目边界和首轮验收](architecture/lightning-integration.md)、[数据表示、关系和离线训练协议](architecture/programming-data.md)、[双驱动会话与推理信息分层](architecture/session-and-inference.md)。背景和取舍见[决策 007–009](decisions/README.md)。
+- 本轮只更新文档。新增接口、跨仓数据交换、模型微调和 Lab 自动编排均待实现与验证。下一轮先讨论首个单轮训练实验的数据来源和对照设计。
+- 本次本地复核通过 Ruff、前端构建、15 个前端测试文件共 81 项测试。默认 pytest 通过 353 项、跳过 23 项，4 条弃用警告。本轮未启用 Docker 集成测试。下方为 V0.1 历史验收记录。
 
 ## 阶段 5 · 2026-12-31
 

@@ -12,7 +12,7 @@ Docker 沙箱判题和 AI 辅助讲解。管理员可以使用多智能体协作
 
 **V0.1 独立 SDK 和 CLI** 支持 Two Sum 双接口和小型 Python 仓库修复。
 两者共用 Agent 循环，冻结候选后独立验收，保留可回放的交互记录。
-共享判题已可脱离平台服务运行，未来与负责模型训练的 LightningMind、负责自主研究的 LightningLab 协作。
+共享判题已可脱离平台服务运行。[三项目协作设计](docs/architecture/lightning-integration.md)已确定由 LightningMind 负责模型训练、LightningLab 负责实验设计与分析，跨项目联调尚未完成。
 
 [文档导航](docs/README.md)区分现有产品与[目标架构](docs/architecture/overview.md)、
 [决策记录](docs/decisions/README.md)和[实施验收路线](docs/roadmap/v0.1.md)。

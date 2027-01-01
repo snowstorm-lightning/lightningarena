@@ -1,10 +1,12 @@
 # LightningArena 开发交接
 
-更新于 2026-12-31 · [进度和历史验证](CODEX_PROGRESS.md) · [总览](architecture/overview.md) · [术语](architecture/terminology.md)
+更新于 2027-01-01 · [进度和历史验证](CODEX_PROGRESS.md) · [总览](architecture/overview.md) · [术语](architecture/terminology.md)
 
 ## 从哪里继续
 
 **V0.1 已实现并通过本地回归。** 入口见[中文源码指南](architecture/learning.md)、[实测边界](CODEX_PROGRESS.md)和[验收标准](roadmap/v0.1.md)。本分支尚未合并或部署。保留本地数据卷、私有资料和评测种子。
+
+**下一步是讨论首个训练闭环。** 先读[三项目协作](architecture/lightning-integration.md)、[编程数据与溯源](architecture/programming-data.md)、[会话与推理](architecture/session-and-inference.md)和[决策 007–009](decisions/README.md)。已确认先单轮 SFT，再多轮修复。先选定首批数据、分组、模型与预算，明确哪些环节由人编排。当前没有跨项目训练结果，文档中的 `Session.start/advance` 和 `TrainingRecord` 仍是设计草案。
 
 | 引用 | 作用 |
 | --- | --- |

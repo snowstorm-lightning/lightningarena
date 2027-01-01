@@ -22,8 +22,9 @@ evaluate draft quality against deterministic checks.
 **V0.1 SDK and CLI.** The standalone runner pairs
 Two Sum with a small Python repository repair. Both use the same agent loop,
 submit a frozen candidate for independent evaluation and produce a replayable
-record. The shared judge already runs without platform services. LightningMind
-will handle model training and LightningLab will direct research experiments.
+record. The shared judge already runs without platform services. The
+[integration design](docs/architecture/lightning-integration.md) assigns model
+training to LightningMind and experiment design to LightningLab. Integration is pending.
 
 The [documentation index](docs/README.md) separates the running product from the
 [target architecture](docs/architecture/overview.md), [design decisions](docs/decisions/README.md)

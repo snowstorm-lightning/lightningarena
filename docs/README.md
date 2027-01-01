@@ -12,7 +12,8 @@
 | 了解重构原因和范围 | [目标架构](architecture/overview.md) → [架构决策与参考](decisions/README.md) |
 | 理解一次 Agent 如何修复代码 | [术语](architecture/terminology.md) → [Coding Agent](architecture/coding-agent.md) → [环境与容器](architecture/environment.md) |
 | 了解独立调用、并发和重放 | [SDK 核心设计](architecture/core-design.md) → [数据、评测与轨迹](architecture/data-and-evaluation.md) |
-| 开展下一阶段开发 | [工程约定](../AGENTS.md) → [交接](CODEX_HANDOFF.md) → [V0.1 分阶段路线及验收](roadmap/v0.1.md) |
+| 了解下一阶段已确认、待实现的设计 | [三项目协作与验收](architecture/lightning-integration.md) → [编程数据与溯源](architecture/programming-data.md) → [会话与推理](architecture/session-and-inference.md) |
+| 核对开发基线 | [工程约定](../AGENTS.md) → [交接](CODEX_HANDOFF.md) → [V0.1 分阶段路线及验收](roadmap/v0.1.md) |
 | 升级已有环境 | [迁移与回滚](MIGRATION.md) → [现有产品验收](ACCEPTANCE_HARNESS.md)。生产部署另见[运维指南](DEPLOYMENT.md) |
 
 ## 现有实现与历史资料
