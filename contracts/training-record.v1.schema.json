@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LightningArena SFT training record v1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "id", "kind", "group_id", "context", "target", "evidence", "provenance"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "id": {"$ref": "#/$defs/text"},
+    "kind": {"enum": ["solution", "repair", "tool_call"]},
+    "group_id": {"$ref": "#/$defs/text"},
+    "context": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "content"],
+        "properties": {
+          "role": {"enum": ["system", "user", "assistant", "tool"]},
+          "content": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "text"],
+              "properties": {
+                "kind": {"const": "text"},
+                "text": {"$ref": "#/$defs/text"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "language", "content"],
+      "properties": {
+        "kind": {"enum": ["code", "patch", "tool_call"]},
+        "language": {"const": "python"},
+        "content": {"$ref": "#/$defs/text"}
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["verification", "verdict"],
+      "properties": {
+        "verification": {
+          "enum": ["verified", "unverified", "partial", "unverifiable", "failed", "inconclusive"]
+        },
+        "verdict": {"enum": ["ac", null]},
+        "evaluation_ref": {
+          "$ref": "#/$defs/ref",
+          "properties": {"kind": {"const": "evaluation"}}
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["origin", "example_ref"],
+      "properties": {
+        "origin": {"enum": ["reference", "derived", "model", "human", "scripted", "mock"]},
+        "example_ref": {
+          "$ref": "#/$defs/ref",
+          "properties": {"kind": {"const": "example"}}
+        },
+        "candidate_ref": {
+          "$ref": "#/$defs/ref",
+          "properties": {"kind": {"const": "candidate"}}
+        },
+        "episode_ref": {
+          "$ref": "#/$defs/ref",
+          "properties": {"kind": {"const": "episode"}}
+        }
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "evidence": {"properties": {"verification": {"const": "verified"}}}
+    }
+  },
+  "then": {
+    "properties": {
+      "evidence": {"required": ["evaluation_ref"], "properties": {"verdict": {"const": "ac"}}},
+      "provenance": {"required": ["candidate_ref"]}
+    }
+  },
+  "else": {
+    "properties": {
+      "evidence": {"properties": {"verdict": {"type": "null"}}}
+    }
+  },
+  "$defs": {
+    "text": {"type": "string", "minLength": 1},
+    "ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project", "kind", "id", "version", "digest"],
+      "properties": {
+        "project": {"const": "arena"},
+        "kind": {"$ref": "#/$defs/text"},
+        "id": {"$ref": "#/$defs/text"},
+        "version": {"$ref": "#/$defs/text"},
+        "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$", "maxLength": 64}
+      }
+    }
+  }
+}

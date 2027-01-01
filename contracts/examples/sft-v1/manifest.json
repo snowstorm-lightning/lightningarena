@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "dataset": {
+    "project": "arena",
+    "kind": "dataset",
+    "id": "contract-fixture",
+    "version": "1",
+    "digest": "aa7602414e5984dda1fcff54f1037d5bc6b4a70e017a5efa60db8f57d5ea49dd"
+  },
+  "purpose": "sft",
+  "split": "train",
+  "verified_only": false,
+  "files": [
+    {
+      "path": "train-00000.jsonl",
+      "sha256": "15036488808cfa21522bf483212cd5094a761abfa95a03229af80d733a1c0efd",
+      "rows": 1
+    }
+  ],
+  "rows": 1
+}
