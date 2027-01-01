@@ -12,6 +12,11 @@ def __getattr__(name):
     modules = {
         "run": "sdk",
         "run_async": "sdk",
+        "Session": "session",
+        "run_batch": "session",
+        "Request": "model_clients",
+        "Response": "model_clients",
+        "RawCodeAgent": "agents",
         "load_task": "tasks",
         "Action": "core",
         "Budget": "core",

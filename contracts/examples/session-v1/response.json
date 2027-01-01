@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0",
+  "request_id": "00000000000000000000000000000001:1",
+  "response": {
+    "text": "def inc(n):\n    return n + 1\n",
+    "model": "fixture",
+    "finish": "stop",
+    "tokens": null,
+    "policy_version": "fixture-v1"
+  }
+}

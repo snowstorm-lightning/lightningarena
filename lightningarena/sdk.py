@@ -10,6 +10,20 @@ from lightningarena.runtime.docker import DEFAULT_IMAGE
 from lightningarena.trajectories import Recorder
 
 
+def _create_runner(
+    task, agent, *, budget=Budget(), output=Path(".arena/runs"), seed=0, store=None, **options
+):
+    episode_id = uuid.uuid4().hex
+    record = (
+        None
+        if output is None
+        else Recorder(output, episode_id, task, agent, budget, store, seed=seed)
+    )
+    return EpisodeRunner(
+        task, agent, budget=budget, store=store, episode_id=episode_id, record=record, **options
+    )
+
+
 async def run_async(
     task,
     agent,
@@ -24,13 +38,7 @@ async def run_async(
     model_limiter=None,
     container_limiter=None,
 ):
-    episode_id = uuid.uuid4().hex
-    record = (
-        None
-        if output is None
-        else Recorder(output, episode_id, task, agent, budget, store, seed=seed)
-    )
-    runner = EpisodeRunner(
+    return await _create_runner(
         task,
         agent,
         budget=budget,
@@ -38,12 +46,11 @@ async def run_async(
         evaluator=evaluator,
         store=store,
         private_dir=private_dir,
-        episode_id=episode_id,
-        record=record,
+        output=output,
+        seed=seed,
         container_limiter=container_limiter,
         model_limiter=model_limiter,
-    )
-    return await runner.run()
+    ).run()
 
 
 def run(task, agent, **options):

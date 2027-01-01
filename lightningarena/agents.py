@@ -200,3 +200,46 @@ class CodingAgent:
 
 class SingleShotAgent(CodingAgent):
     single = True
+
+
+def code_messages(task: Task) -> tuple[dict[str, str], ...]:
+    """The same public prompt is used for SFT and single-turn inference."""
+    if task.kind != "algorithm" or task.interface not in ("function", "stdio"):
+        raise ValueError("Raw code generation requires an algorithm task")
+    problem = {
+        "instruction": task.instructions,
+        "interface": task.interface,
+        "signature": task.signature,
+        "starter": dict(task.files).get("solution.py", ""),
+        "samples": [{"input": c.input, "output": c.output} for c in task.samples],
+    }
+    entry = (
+        "Implement the requested function."
+        if task.interface == "function"
+        else "Read standard input and write standard output."
+    )
+    return (
+        {"role": "system", "content": f"Return only Python source code, without Markdown. {entry}"},
+        {"role": "user", "content": canonical(problem)},
+    )
+
+
+class RawCodeAgent(SingleShotAgent):
+    """One Python completion. Never interpret its contents as tool requests."""
+
+    async def act(self, observation):
+        if self.previous:
+            return await super().act(observation)
+        request = Request(
+            code_messages(self.task), self.max_tokens, self.temperature, self.task.parts
+        )
+        if request.estimate() + self.max_tokens > self.context.capacity:
+            raise ModelError("context_limit")
+        response = await self.client.generate(request)
+        text = response.text
+        if not text.strip() or text.lstrip().startswith("```") or "\x00" in text:
+            raise ModelError("invalid_code_format")
+        action = Action("write_file", {"path": "solution.py", "text": text})
+        check_action(action, self.task.tools)
+        self.previous = action
+        return action

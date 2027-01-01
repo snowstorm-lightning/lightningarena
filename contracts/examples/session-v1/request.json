@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "request_id": "00000000000000000000000000000001:1",
+  "episode_id": "00000000000000000000000000000001",
+  "call_id": 1,
+  "step_id": 1,
+  "model": "fixture",
+  "request": {
+    "messages": [
+      {"role": "system", "content": "Return only Python source code, without Markdown. Implement the requested function."},
+      {"role": "user", "content": "{\"instruction\":\"Return n + 1.\",\"interface\":\"function\",\"samples\":[],\"signature\":\"def inc(n):\",\"starter\":\"\"}"}
+    ],
+    "max_tokens": 128,
+    "temperature": 0,
+    "parts": [],
+    "omitted_pairs": 0
+  }
+}

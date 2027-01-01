@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LightningArena session inference request v1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "request_id", "episode_id", "call_id", "step_id", "model", "request"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "request_id": {"type": "string", "pattern": "^[0-9a-f]{32}:[1-9][0-9]*$"},
+    "episode_id": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+    "call_id": {"type": "integer", "minimum": 1},
+    "step_id": {"type": "integer", "minimum": 1},
+    "model": {"type": "string", "minLength": 1},
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["messages", "max_tokens", "temperature", "parts", "omitted_pairs"],
+      "properties": {
+        "messages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["role", "content"],
+            "properties": {
+              "role": {"enum": ["system", "user", "assistant", "tool"]},
+              "content": {"type": "string"}
+            }
+          }
+        },
+        "max_tokens": {"type": "integer", "minimum": 1},
+        "temperature": {"type": "number", "minimum": 0},
+        "omitted_pairs": {"type": "integer", "minimum": 0},
+        "parts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "text", "ref"],
+            "properties": {
+              "kind": {"enum": ["text", "file", "image", "audio", "video"]},
+              "text": {"type": ["string", "null"]},
+              "ref": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/artifact"}]}
+            },
+            "if": {"properties": {"kind": {"const": "text"}}},
+            "then": {"properties": {"text": {"type": "string"}, "ref": {"type": "null"}}},
+            "else": {"properties": {"text": {"type": "null"}, "ref": {"type": "object"}}}
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "media_type", "size", "sha256"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "media_type": {"type": "string", "minLength": 1},
+        "size": {"type": "integer", "minimum": 0},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    }
+  }
+}

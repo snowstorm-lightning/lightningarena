@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from contextlib import nullcontext
 from dataclasses import asdict, dataclass
 from typing import Protocol
 from urllib.parse import urlsplit
@@ -41,6 +42,18 @@ class Response:
     model: str | None = None
     finish: str | None = None
     tokens: int | None = None
+    policy_version: str | None = None
+
+    def __post_init__(self):
+        if not isinstance(self.text, str) or any(
+            value is not None and not isinstance(value, str)
+            for value in (self.model, self.finish, self.policy_version)
+        ):
+            raise ValueError("Invalid completion")
+        if self.tokens is not None and (
+            not isinstance(self.tokens, int) or isinstance(self.tokens, bool) or self.tokens < 0
+        ):
+            raise ValueError("Invalid token count")
 
 
 class ModelClient(Protocol):
@@ -122,11 +135,6 @@ class OpenAICompatibleClient:
             item = body["choices"][0]
             text = item["message"]["content"]
             count = (body.get("usage") or {}).get("total_tokens")
-            if not isinstance(text, str) or (
-                count is not None
-                and (not isinstance(count, int) or isinstance(count, bool) or count < 0)
-            ):
-                raise ValueError("Invalid completion")
             return Response(text, body.get("model"), item.get("finish_reason"), count)
         except httpx.TransportError:
             raise TemporaryModelError("transport") from None
@@ -165,39 +173,37 @@ class MeteredClient:
                 raise BudgetExceededError("calls")
             if self.measured + self.estimated + reserve > self.budget.tokens:
                 raise BudgetExceededError("tokens")
-            if self.limiter:
-                await self.limiter.acquire()
-            self.calls += 1
-            self.emit(
-                "model_request", call_id=self.calls, request=asdict(request), reserved=reserve
-            )
-            response = None
-            try:
-                response = await self.client.generate(request)
-            except (TemporaryModelError, TimeoutError, ConnectionError):
-                if attempt == retries:
-                    raise ModelError("model_unavailable") from None
-            except asyncio.CancelledError:
-                raise
-            except Exception:
-                raise ModelError("model_error") from None
-            finally:
-                if self.limiter:
-                    self.limiter.release()
-                count = response.tokens if response else None
-                if count is None:
-                    self.missing += 1
-                    self.estimated += reserve
-                else:
-                    self.measured += count
+            async with self.limiter or nullcontext():
+                self.calls += 1
+                response = None
                 self.emit(
-                    "model_result",
-                    call_id=self.calls,
-                    tokens=count,
-                    model=response.model if response else None,
-                    finish=response.finish if response else None,
-                    received=response is not None,
+                    "model_request", call_id=self.calls, request=asdict(request), reserved=reserve
                 )
+                try:
+                    response = await self.client.generate(request)
+                except (TemporaryModelError, TimeoutError, ConnectionError):
+                    if attempt == retries:
+                        raise ModelError("model_unavailable") from None
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    raise ModelError("model_error") from None
+                finally:
+                    count = response.tokens if response else None
+                    if count is None:
+                        self.missing += 1
+                        self.estimated += reserve
+                    else:
+                        self.measured += count
+                    self.emit(
+                        "model_result",
+                        call_id=self.calls,
+                        tokens=count,
+                        model=response.model if response else None,
+                        policy_version=getattr(response, "policy_version", None),
+                        finish=response.finish if response else None,
+                        received=response is not None,
+                    )
             if response is not None:
                 if self.measured + self.estimated > self.budget.tokens:
                     raise BudgetExceededError("tokens")

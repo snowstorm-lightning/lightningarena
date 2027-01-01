@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LightningArena session inference response v1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "request_id", "response"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "request_id": {"type": "string", "pattern": "^[0-9a-f]{32}:[1-9][0-9]*$"},
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": {
+        "text": {"type": "string"},
+        "model": {"type": ["string", "null"]},
+        "finish": {"type": ["string", "null"]},
+        "tokens": {"type": ["integer", "null"], "minimum": 0},
+        "policy_version": {"type": ["string", "null"]}
+      }
+    }
+  }
+}
