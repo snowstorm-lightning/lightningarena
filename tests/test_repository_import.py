@@ -4,13 +4,16 @@ import argparse
 import hashlib
 import json
 import os
+from contextlib import contextmanager
 from dataclasses import asdict
 from types import SimpleNamespace
 
+import httpx
 import pytest
 
 from lightningarena import repository as repo
 from lightningarena.agents import ScriptedAgent
+from lightningarena.cli import main
 from lightningarena.core import InvalidTaskError
 from lightningarena.sdk import run_async
 from lightningarena.workspaces import freeze
@@ -116,9 +119,11 @@ def test_reject_symlink(snapshot):
         repo.import_repository(snapshot.path, snapshot.dest)
 
 
-def test_github_snapshot_and_commit_pin(snapshot, monkeypatch):
+@pytest.fixture
+def github(snapshot, monkeypatch):
     source = snapshot.source
     pr = {
+        "body": "Do not expose the repair discussion",
         "number": source["pull_request"],
         "merged": True,
         "base": {"repo": {"full_name": source["repository"]}, "sha": source["base_commit"]},
@@ -131,22 +136,89 @@ def test_github_snapshot_and_commit_pin(snapshot, monkeypatch):
     }
     objects[f"{raw}/{source['head_commit']}/main.py"] = snapshot.fixed["main.py"].encode()
 
-    def get(url, limit):
-        if url == "https://api.github.com/repos/sample/example/issues/13":
-            return json.dumps(
-                {"number": 13, "html_url": "https://github.com/sample/example/issues/13"}
-            ).encode()
-        if url == "https://api.github.com/repos/sample/example/pulls/17":
-            return json.dumps(pr).encode()
-        return objects[url]
+    requests = []
 
-    monkeypatch.setattr(repo, "_github", get)
+    def get(request):
+        url = str(request.url)
+        requests.append(url)
+        if url == "https://api.github.com/repos/sample/example/issues/13":
+            return httpx.Response(
+                200,
+                json={
+                    "number": 13,
+                    "html_url": "https://github.com/sample/example/issues/13",
+                    "body": "Do not expose the issue discussion",
+                },
+            )
+        if url == "https://api.github.com/repos/sample/example/pulls/17":
+            return httpx.Response(200, json=pr)
+        if url not in objects:
+            return httpx.Response(404)
+        return httpx.Response(200, content=objects[url])
+
+    @contextmanager
+    def stream(method, url, **kwargs):
+        with httpx.Client(transport=httpx.MockTransport(get)) as client:
+            with client.stream(method, url) as response:
+                yield response
+
+    monkeypatch.setattr(httpx, "stream", stream)
+    spec = source.copy()
+    for field in ("base_commit", "head_commit"):
+        spec.pop(field)
+    for field in ("files", "changes"):
+        spec[field] = list(source[field])
+    return SimpleNamespace(pr=pr, spec=spec, requests=requests, objects=objects)
+
+
+def test_github_snapshot_and_commit_pin(snapshot, github):
     remote = repo.import_repository(snapshot.path, snapshot.dest, github=True)
     local = repo.import_repository(snapshot.path, snapshot.path.parent / "offline")
     assert remote == local
-    pr["head"]["sha"] = "f" * 40
+    github.pr["head"]["sha"] = "f" * 40
     with pytest.raises(InvalidTaskError):
         repo.import_repository(snapshot.path, snapshot.path.parent / "bad", github=True)
+
+
+def test_prepare_for_offline_review(snapshot, github, tmp_path, capsys):
+    snapshot.path.write_text(json.dumps(github.spec))
+    draft = tmp_path / "draft"
+    assert main(["data", "repository", "prepare", str(snapshot.path), str(draft)]) == 0
+    assert json.loads(capsys.readouterr().out) == {
+        "status": "pending_review",
+        "manifest": str(draft / "manifest.json"),
+    }
+    manifest = draft / "manifest.json"
+    assert json.loads(manifest.read_text()) == snapshot.source
+    assert github.requests[2:] == list(github.objects)
+    assert {p.name for p in draft.iterdir()} == {"base", "head", "manifest.json"}
+    before = list(github.requests)
+    task = repo.import_repository(manifest, snapshot.dest)
+    assert task.instructions == snapshot.source["instructions"]
+    assert dict(task.files) == snapshot.base
+    assert before == github.requests
+    with pytest.raises(FileExistsError):
+        repo.prepare_repository(snapshot.path, draft)
+
+
+@pytest.mark.parametrize("fault", ["permission", "path", "not_merged", "missing_file"])
+def test_prepare_rejects_unreviewed_or_incomplete_inputs(snapshot, github, fault):
+    if fault == "permission":
+        github.spec["allow_evaluation"] = False
+    elif fault == "path":
+        github.spec["files"].append("../bad.py")
+    elif fault == "not_merged":
+        github.pr["merged"] = False
+    else:
+        github.objects.popitem()
+    snapshot.path.write_text(json.dumps(github.spec))
+    with pytest.raises(InvalidTaskError):
+        repo.prepare_repository(snapshot.path, snapshot.dest)
+    assert not snapshot.dest.exists()
+    if fault in {"permission", "path"}:
+        assert not github.requests
+    if fault == "not_merged":
+        assert len(github.requests) == 2
 
 
 @pytest.mark.parametrize(

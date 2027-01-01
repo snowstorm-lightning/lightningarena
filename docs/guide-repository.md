@@ -24,6 +24,21 @@
 
 清单可参照[测试夹具](../tests/test_repository_import.py)的构造方式。只处理明确列出的常规 UTF-8 Python 文件，最多 64 个，单文件不超过 128 KiB，工作树不超过 1 MiB。禁止链接、隐藏目录及越界路径。选定文件的树摘要描述这个子集，不能代替完整上游 Git 树。
 
+## 可选步骤 · 从 GitHub 生成待审核快照
+
+已有固定快照和完整清单可跳过此步骤。若只选定了公开仓库、Issue、已合并的 PR 和文件范围，在私有目录编写上表中的配置 `selection.json`，做两处调整。
+
+1. 省略 `base_commit`、`head_commit`。若已填入，Arena 会核对它们与 PR 当前记录是否一致。
+2. 将 `files` 和 `changes` 改为路径数组，例如 `["main.py", "test_app.py"]` 和 `["main.py"]`。仍需明确指定 `submit`、已脱敏的任务说明、许可、评测授权及两组本地验收规则。
+
+```bash
+uv run arena data repository prepare .arena/private/selection.json .arena/private/repair
+```
+
+该命令仅查询指定的 Issue 和 PR，按两个提交 ID 取回选定文件并计算摘要。成功时创建新的私有目录，包含 `manifest.json`、`base/` 与 `head/`，状态为 `pending_review`。不会把 Issue 或 PR 讨论写入清单和题面，也不会将本地规则上传。SDK 对应入口为 `prepare_repository(specification, destination)`，返回清单路径。
+
+请审核两个提交的实际差异、问题关联、公开文件和许可，再离线导入。仅凭 PR 已合并不能证明基准复现该问题，仍需独立验收。
+
 ## 导入与验证
 
 在仓库根目录使用已有环境运行以下命令。每次导入指定一个新目录，避免覆盖已有版本。

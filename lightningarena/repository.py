@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import json
 import re
+from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -46,17 +47,26 @@ def _github(url, limit):
         raise InvalidTaskError("Cannot read GitHub snapshot") from None
 
 
-def _snapshot(root, spec, github):
+def _snapshot(root, spec, github, *, prepare=False):
     repo = spec["repository"]
     _require(re.fullmatch(r"[A-Za-z0-9_-]+/[A-Za-z0-9_-][A-Za-z0-9_.-]*", repo))
     for key in ("issue", "pull_request"):
         _require(isinstance(spec[key], int) and not isinstance(spec[key], bool) and spec[key] > 0)
-    for key in ("base_commit", "head_commit"):
-        _require(re.fullmatch("[a-f0-9]{40}", spec[key]))
-    _require(spec["base_commit"] != spec["head_commit"])
+    if prepare:
+        for key in ("files", "changes"):
+            names = spec[key]
+            _require(isinstance(names, list) and len(set(names)) == len(names))
+            spec[key] = dict.fromkeys(names)
     files, changes = spec["files"], spec["changes"]
     _require(isinstance(files, dict) and isinstance(changes, dict))
     _require(0 < len(files) <= 64 and changes and changes.keys() <= files.keys())
+    for name in files:
+        _require(checked_path(name).endswith(".py"))
+    _module(spec["entrypoint"], files)
+    test = _module(spec["test_module"], files)
+    submit = spec["submit"]
+    _require(isinstance(submit, list) and len(set(submit)) == len(submit))
+    _require(changes.keys() <= set(submit) <= files.keys() and test not in submit)
     if github:
         issue_url = f"https://api.github.com/repos/{repo}/issues/{spec['issue']}"
         issue = json.loads(_github(issue_url, 1 << 20))
@@ -71,26 +81,34 @@ def _snapshot(root, spec, github):
         _require(
             pr["merged"] is True
             and pr["number"] == spec["pull_request"]
-            and pr["base"]["repo"]["full_name"] == repo
-            and pr["base"]["sha"] == spec["base_commit"]
-            and pr["head"]["sha"] == spec["head_commit"],
-            "PR does not match reviewed commits",
+            and pr["base"]["repo"]["full_name"] == repo,
+            "Expected a merged PR in the reviewed repository",
         )
+        for label in ("base", "head"):
+            key = f"{label}_commit"
+            sha = pr[label]["sha"]
+            if prepare:
+                spec.setdefault(key, sha)
+            _require(spec[key] == sha, "PR does not match reviewed commits")
+    for key in ("base_commit", "head_commit"):
+        _require(re.fullmatch("[a-f0-9]{40}", spec[key]))
+    _require(spec["base_commit"] != spec["head_commit"])
 
     def read_files(label, hashes):
         commit = spec[f"{label}_commit"]
         tree = {}
         size = 0
-        for path, sha in hashes.items():
-            checked_path(path)
-            _require(path.endswith(".py") and re.fullmatch("[a-f0-9]{64}", sha))
+        for path in hashes:
             if github:
                 raw = _github(f"https://raw.githubusercontent.com/{repo}/{commit}/{path}", 131072)
             else:
                 raw = _read(root, f"{label}/{path}", 131072)
             size += len(raw)
             _require(size <= 1048576, "Snapshot too large")
-            _require(hashlib.sha256(raw).hexdigest() == sha, "File checksum mismatch")
+            checksum = hashlib.sha256(raw).hexdigest()
+            if prepare:
+                hashes[path] = checksum
+            _require(hashes[path] == checksum, "File checksum mismatch")
             tree[path] = raw.decode()
         validate_tree(tree)
         return tree
@@ -121,7 +139,7 @@ def _cases(checks):
     return tuple(result)
 
 
-def _build(manifest, stage, github):
+def _source(manifest, github, *, prepare=False):
     raw = _read(manifest.parent, manifest.name, 1 << 20)
     spec = json.loads(raw)
     _require(spec["allow_evaluation"] is True, "Missing evaluation authorization")
@@ -129,17 +147,33 @@ def _build(manifest, stage, github):
         _require(isinstance(spec[key], str) and spec[key].strip())
     _require(re.fullmatch("[a-z0-9_-]{1,128}", spec["id"]))
     _cases(spec["checks"])
-    base, fixed = _snapshot(manifest.parent, spec, github)
-    _module(spec["entrypoint"], base)
-    test = _module(spec["test_module"], base)
-    submit = spec["submit"]
-    _require(isinstance(submit, list) and len(set(submit)) == len(submit))
-    _require(fixed.keys() <= set(submit) <= base.keys() and test not in submit)
-    public = stage / "public"
-    for path, text in base.items():
-        file = public / "workspace" / path
+    base, fixed = _snapshot(manifest.parent, spec, github, prepare=prepare)
+    return spec, base, fixed, hashlib.sha256(raw).hexdigest()
+
+
+def _write_tree(directory, files):
+    for path, text in files.items():
+        file = directory / path
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_bytes(text.encode())
+
+
+def prepare_repository(specification, destination) -> Path:
+    """Pin a curated GitHub selection for inspection and subsequent offline import."""
+    with _stage(destination) as stage:
+        spec, base, fixed, _ = _source(Path(specification), github=True, prepare=True)
+        manifest = canonical(spec).encode()
+        _require(len(manifest) <= 1 << 20, "Manifest too large")
+        _write_tree(stage / "base", base)
+        _write_tree(stage / "head", fixed)
+        (stage / "manifest.json").write_bytes(manifest)
+    return Path(destination) / "manifest.json"
+
+
+def _build(manifest, stage, github):
+    spec, base, fixed, source_hash = _source(manifest, github)
+    public = stage / "public"
+    _write_tree(public / "workspace", base)
     metadata = {
         "id": spec["id"],
         "version": spec["version"],
@@ -149,7 +183,7 @@ def _build(manifest, stage, github):
         "base_commit": spec["base_commit"],
         "base_tree": git_tree(base),
         "files": sorted(base),
-        "submit": sorted(submit),
+        "submit": sorted(spec["submit"]),
         "commands.test": ["python", "-B", "-m", "unittest", "-v", spec["test_module"]],
     }
     (public / "task.toml").write_text(
@@ -175,7 +209,7 @@ def _build(manifest, stage, github):
                 "license",
             )
         },
-        "source_sha256": hashlib.sha256(raw).hexdigest(),
+        "source_sha256": source_hash,
     }
     private = stage / "private"
     private.mkdir(mode=0o700)
@@ -184,21 +218,26 @@ def _build(manifest, stage, github):
     return task
 
 
-def import_repository(manifest, destination, *, github=False) -> Task:
-    """Stage a reviewed manifest. Never run or check out repository code on the host."""
+@contextmanager
+def _stage(destination):
     destination = Path(destination)
     if destination.is_symlink() or destination.exists():
         raise FileExistsError("Repository destination already exists")
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination.parent) as stage:
         try:
-            task = _build(Path(manifest), Path(stage), github)
+            yield Path(stage)
         except InvalidTaskError:
             raise
         except (KeyError, TypeError, ValueError, RecursionError):
             raise InvalidTaskError("Invalid repository manifest or snapshot") from None
         Path(stage).rename(destination)
-    return task
+
+
+def import_repository(manifest, destination, *, github=False) -> Task:
+    """Stage a reviewed manifest. Never run or check out repository code on the host."""
+    with _stage(destination) as stage:
+        return _build(Path(manifest), stage, github)
 
 
 def _run_module(session, files, module, stdin, time_ms):
@@ -295,6 +334,10 @@ async def verify_repository(directory, *, image=DEFAULT_IMAGE) -> dict:
 
 
 def _handler(args):
+    if args.repository_action == "prepare":
+        manifest = prepare_repository(args.specification, args.destination)
+        print(canonical({"manifest": str(manifest), "status": "pending_review"}))
+        return 0
     if args.repository_action == "verify":
         result = asyncio.run(verify_repository(args.destination, image=args.image))
         print(canonical(result))
@@ -308,6 +351,9 @@ def add_parser(subparsers):
     parser = subparsers.add_parser("repository", help="Import a reviewed offline Python repair")
     parser.set_defaults(handler=_handler)
     commands = parser.add_subparsers(dest="repository_action", required=True)
+    prepare = commands.add_parser("prepare", help="Pin selected public GitHub files for review")
+    prepare.add_argument("specification", type=Path)
+    prepare.add_argument("destination", type=Path)
     create = commands.add_parser("import")
     create.add_argument("manifest", type=Path)
     create.add_argument("destination", type=Path)
