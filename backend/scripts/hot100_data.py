@@ -5,7 +5,7 @@ tree problems use JSON arrays as their ACM input representation so the judge can
 stay language-agnostic.
 """
 
-from backend.models import Difficulty
+from backend.core.difficulty import Difficulty
 
 HOT100_LEGACY_SLUG_ALIASES = {
     "longest-substring-without-repeating-characters": [

@@ -4,9 +4,8 @@
 import json
 import uuid
 
-from backend.core.database import Base, SessionLocal, engine
+from backend.core.difficulty import Difficulty
 from backend.core.time import utc_now
-from backend.models import Difficulty, Problem, Solution, TestCase
 from backend.scripts.hot100_data import HOT100_LEGACY_SLUG_ALIASES, HOT100_PROBLEMS_DATA
 from backend.scripts.problem_statement_details import enrich_problem_descriptions
 from backend.scripts.seed_official_solutions import official_solution_for_slug
@@ -428,6 +427,9 @@ def _case_with_io_metadata(case_data: dict) -> dict:
 
 def seed_problems():
     """Seed or normalize sample problems by slug."""
+    from backend.core.database import SessionLocal
+    from backend.models import Problem, Solution, TestCase
+
     db = SessionLocal()
 
     try:
@@ -531,5 +533,8 @@ def seed_problems():
 
 
 if __name__ == "__main__":
+    from backend.core.database import engine
+    from backend.models import Base  # Import mapped classes before creating the schema.
+
     Base.metadata.create_all(bind=engine)
     seed_problems()

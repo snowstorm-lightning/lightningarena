@@ -17,14 +17,9 @@ from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import relationship
 
 from backend.core.database import Base
+from backend.core.difficulty import Difficulty
 from backend.core.locales import DEFAULT_LOCALE
 from backend.core.time import utc_now
-
-
-class Difficulty(str, enum.Enum):
-    EASY = "easy"
-    MEDIUM = "medium"
-    HARD = "hard"
 
 
 class SubmissionStatus(str, enum.Enum):
