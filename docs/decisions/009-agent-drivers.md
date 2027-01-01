@@ -1,6 +1,8 @@
 # ADR 009 · 两种调度方式共享 Agent 和推理协议
 
-[决策索引](README.md) · 2027-01-01 · 已采纳，待实现 · [交互与推理](../architecture/session-and-inference.md)
+[决策索引](README.md) · 2027-01-01 · 已采纳 · [交互与推理](../architecture/session-and-inference.md)
+
+V0.2 的[本地会话](../guide-session.md)在 `act()` 内等待模型回复时暂停，复用日常执行路径。外部采样器可批量返回固定回复。真实训练采样仍待 Mind 联调，单轮纯代码基线见 [ADR 010](010-data-baseline.md)。
 
 ## 背景
 

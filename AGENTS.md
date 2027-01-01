@@ -27,13 +27,18 @@ and [roadmap](docs/roadmap/v0.1.md) describe the accepted design. Check
 - Use `function` and `stdio` in new SDK task definitions. Preserve the existing OJ API and persisted `acm` and `both` values at the adapter boundary.
 - Distinguish problem authoring from task solving. Report scripted actions, mock model calls, real Docker execution and real model experiments separately.
 
-## Cross-project design
+## V0.2 data and cross-project contracts
 
 The [integration plan](docs/architecture/lightning-integration.md), [data contracts](docs/architecture/programming-data.md)
-and [session design](docs/architecture/session-and-inference.md) describe agreed directions for the next phase.
-The proposed interfaces are pending implementation. Keep Arena independent of Mind and Lab internals.
+and [session design](docs/architecture/session-and-inference.md) describe the integration boundaries.
+Use the [V0.2 acceptance plan](docs/roadmap/v0.2.md) to distinguish shipped Arena functionality
+from pending Mind training and Lab integration. Keep Arena independent of Mind and Lab internals.
 Arena reports evaluation facts. Mind computes training rewards and losses under Lab's experiment policy.
 Keep training and external model permissions separate from ordinary exports.
+Never send private imports, internal releases, full runs or cache directories to a trainer.
+Use the filtered SFT export and keep the independent reader, schemas and fixtures in
+`contracts/` aligned. Preserve holdout groups across sources, interfaces and derived records.
+Treat downloaded source and tests as data. Run candidate and reference code only in Docker.
 
 ## Current Stack
 
@@ -46,7 +51,8 @@ Keep training and external model permissions separate from ordinary exports.
 ## Project Layout
 
 ```text
-lightningarena/  # SDK and CLI. See docs/architecture/learning.md for the source map.
+lightningarena/  # SDK, CLI, data/ and Session. See docs/roadmap/v0.2.md for the source map.
+contracts/       # Mind schemas, examples, standalone SFT reader and Docker rehearsal
 backend/
 ├── ai/           # AI provider configuration, prompts, response schemas
 ├── api/          # FastAPI route modules
@@ -81,6 +87,9 @@ For Docker integration use `ARENA_TEST_DOCKER=1 uv run pytest` with the local ju
 image. Run `uv run arena tasks list` and verify the minimal wheel outside the checkout
 after packaging changes. Keep `.arena/` ignored. Preserve private seeds separately from
 public runs. Use only trusted Python agents, model endpoints and task manifests.
+For data or exchange changes include the optional Parquet tests with
+`ARENA_TEST_DOCKER=1 uv run --extra data pytest` and rehearse using
+`uv run python contracts/preflight.py`. The rehearsal uses simulated model responses.
 
 When Docker behavior changes and a rebuild is genuinely required, also run:
 

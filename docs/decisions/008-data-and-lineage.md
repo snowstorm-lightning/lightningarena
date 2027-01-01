@@ -1,6 +1,8 @@
 # ADR 008 · 编程数据分层，每种关系只有一个权威来源
 
-[决策索引](README.md) · 2027-01-01 · 已采纳，待实现 · [编程数据与离线协议](../architecture/programming-data.md)
+[决策索引](README.md) · 2027-01-01 · 已采纳 · [编程数据与离线协议](../architecture/programming-data.md)
+
+V0.2 已实现 Arena 本地发布、[关系索引](../guide-lineage.md)及 [SFT 1.0 导出与独立试读](../guide-mind.md)。数据来源和验收边界见 [ADR 010](010-data-baseline.md)。Mind 和 Lab 的真实记录仍待接入。
 
 ## 背景
 

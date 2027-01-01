@@ -19,17 +19,37 @@ run public samples, and submit code to an isolated Docker judge. AI tools provid
 hints and feedback. Administrators can author problems with multiple agents and
 evaluate draft quality against deterministic checks.
 
-**V0.1 SDK and CLI.** The standalone runner pairs
-Two Sum with a small Python repository repair. Both use the same agent loop,
-submit a frozen candidate for independent evaluation and produce a replayable
-record. The shared judge already runs without platform services. The
-[integration design](docs/architecture/lightning-integration.md) assigns model
-training to LightningMind and experiment design to LightningLab. Integration is pending.
+**V0.2 SDK and CLI.** Import and version programming datasets, generate Python
+solutions, repair small repositories and export approved SFT records. The built-in
+agent and an external sampler share one execution loop. Arena freezes each submission
+and evaluates it in a fresh Docker environment. Real LightningMind training and
+LightningLab orchestration are pending.
 
 The [documentation index](docs/README.md) separates the running product from the
 [target architecture](docs/architecture/overview.md), [design decisions](docs/decisions/README.md)
-and [acceptance roadmap](docs/roadmap/v0.1.md). The design documents are in Chinese.
+and [acceptance roadmap](docs/roadmap/v0.2.md). The design documents are in Chinese.
 The existing `arena benchmark` checks problem authoring quality.
+
+## Rehearse the Mind integration
+
+Start with the [versioned contracts and offline fixtures](contracts/README.md) to
+check a consumer without Docker or the Arena SDK.
+
+From the checkout with the local judge image installed, run the following commands.
+The rehearsal uses synthetic tasks, mock replies, real Docker execution and an
+independent Python reader. Each run creates a private directory under
+`.arena/preflight/`. Only the approved `sft/` export is intended for the trainer.
+
+```bash
+uv run arena data --help
+uv run python contracts/preflight.py
+```
+
+See the [V0.2 acceptance plan](docs/roadmap/v0.2.md), [data CLI](docs/guide-data.md),
+[Mind guide](docs/guide-mind.md), [external sampler](docs/guide-session.md) and
+[paired evaluation](docs/guide-comparison.md). Parquet support is optional through
+`uv run --extra data arena data …`. Sources include local files, packaged OJ seeds,
+Hugging Face, ModelScope and GitHub. Releases are separate from the cache and work offline.
 
 ## Run a coding task
 
@@ -824,7 +844,7 @@ frontend/
     main.tsx
 tests/          backend tests
 deploy/         production reverse-proxy examples
-docs/           current guides, V0.1 design, decisions and acceptance plan
+docs/           product guides, SDK design, data contracts, decisions and acceptance plans
 specs/          historical OJ requirements and plans
 ```
 

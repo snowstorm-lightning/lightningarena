@@ -1,6 +1,6 @@
-# LightningArena V0.1 架构总览
+# LightningArena 架构总览
 
-[文档导航](../README.md) · [领域术语](terminology.md) · [架构决策](../decisions/README.md) · [实施与验收](../roadmap/v0.1.md)
+[文档导航](../README.md) · [领域术语](terminology.md) · [架构决策](../decisions/README.md) · [V0.1 验收](../roadmap/v0.1.md) · [V0.2 验收](../roadmap/v0.2.md)
 
 **V0.1 已有[可运行实现](learning.md)。** 仓库基线为 `lightningarena-before-refactor`
 （`055c5cb`）。基线的 Python 包版本已经是 `0.1.0`，判断能力是否可用请看
@@ -23,7 +23,7 @@
 
 ## 三个项目如何协作
 
-**下一阶段的设计已确认，尚未联调。** 详见[三项目协作与验收](lightning-integration.md)、[编程数据与溯源](programming-data.md)和[会话与推理](session-and-inference.md)。
+**V0.2 已在 Arena 实现[编程数据与溯源](programming-data.md)、[会话与推理](session-and-inference.md)和[模型配对评测](../guide-comparison.md)。** Mind 真实训练和 Lab 自动编排尚未联调，边界见[三项目协作与验收](lightning-integration.md)。
 
 例如要研究“允许三轮修复是否比一次生成更有效”，Lab 选择任务、重复次数、对照变量和下一轮假设。
 Arena 按给定配置运行，返回成功率、失败归因、资源消耗及可追溯的候选。
@@ -73,7 +73,7 @@ V0.1 的新增入口优先落在 SDK 和 CLI。
 ```mermaid
 flowchart TB
     CLI["arena CLI"] --> SDK["Python SDK"]
-    Research["外部实验或采样器"] -.-> SDK
+    Research["外部实验或采样器"] -.-> Session
     Web["人类工作台与管理后台"] --> API["FastAPI"]
     API --> DB[("PostgreSQL")]
     API --> Queue["Redis Streams"]
@@ -82,6 +82,10 @@ flowchart TB
 
     subgraph Package["lightningarena"]
         SDK --> Runner["EpisodeRunner"]
+        Session["Session 分步采样"] --> Runner
+        SDK --> Data["编程数据与发布版本"]
+        Data --> Public
+        Data --> Export["授权的 SFT 导出"]
         SDK -->|"直接交互"| Env["Environment"]
         Runner --> Agent["Agent 与模型客户端"]
         Runner -->|"Action / Observation"| Env

@@ -4,6 +4,8 @@
 程序使用 Python 3.11+，判题依赖本地 Docker 和 `lightningarena-judge:latest`。安装步骤见[中文 README](../../README.zh-CN.md)。
 [开发进度](../CODEX_PROGRESS.md)列出了实测条件。演示策略预先写好了答案，不能用来估计模型解题能力。
 
+V0.2 延续以下执行路径，新增[编程数据与训练导出](programming-data.md)、[分步会话](session-and-inference.md)和[配对评测](../guide-comparison.md)。参见 [V0.2 验收范围](../roadmap/v0.2.md)。
+
 ## 先跑一遍，再跟代码
 
 ```bash
@@ -144,4 +146,4 @@ async def sample(task, choose):
 
 默认额外检查在本机按任务种子生成，换机器后若缺少原种子，只能声称做了新的评测。需要改变规则时给 `reevaluate` 显式传入新版评测器，保留原结果。真实私有基准应单独维护评测材料与访问权限。样例能够验证两个明确契约，尚不能代表任意 Python 项目或大型仓库的修复能力。
 
-LightningArena 输出可核查的交互和结果。LightningMind 后续负责采样、训练和参数更新，LightningLab 负责研究假设、实验选择和分析。V0.1 没有实现训练算法、分布式调度或自主研究系统。继续阅读[六项架构决策](../decisions/README.md)和[验收矩阵](../roadmap/v0.1.md)。
+LightningArena 输出可核查的交互和结果。LightningMind 后续负责采样、训练和参数更新，LightningLab 负责研究假设、实验选择和分析。V0.1 没有实现训练算法、分布式调度或自主研究系统。继续阅读[架构决策](../decisions/README.md)和[V0.1 验收矩阵](../roadmap/v0.1.md)。

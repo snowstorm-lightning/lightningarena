@@ -2,7 +2,7 @@
 
 [架构总览](overview.md) · [术语](terminology.md) · [架构决策](../decisions/README.md) · [实施路线](../roadmap/v0.1.md)
 
-本文约定 V0.1 的行为边界。[源码学习指南](learning.md)说明两类调用链及实现限制。
+本文记录 V0.1 的行为边界及 V0.2 新增入口。[源码学习指南](learning.md)说明两类调用链及实现限制。
 当前能执行的命令见[项目 README](../../README.zh-CN.md)和[现有 CLI](../../lightningarena/cli.py)。
 
 ## 从三个调用者倒推接口
@@ -18,12 +18,14 @@
 ## 模块依赖
 
 单个 Git 仓库、单个 Python `pyproject.toml`、单个 `lightningarena` 发行包。
-以下为 V0.1 模块与职责。
+以下为主要模块与职责。
 
 ```text
 lightningarena/
   core.py           公开数据类型、动作与结果、预算约定
   tasks.py          算法与仓库任务定义、接口选择、公开视图
+  data/             V0.2 数据来源、样本、关系、发布、SFT 导出及配对评测
+  repository.py     V0.2 人工审核的仓库快照与独立验收
   datasets/examples/  随 wheel 分发的公开清单、样例和仓库快照
   artifacts.py      不可变制品引用与本地存储
   environments.py   交互状态、动作校验与终止
@@ -35,6 +37,7 @@ lightningarena/
   evaluation/       可信验收、判定、奖励策略
   trajectories.py   事件记录、回放与重执行
   execution.py      单次尝试的生命周期
+  session.py        V0.2 在模型调用处暂停并接收外部采样回复
   experiments.py    组合运行和结果汇总
   cli.py            命令解析与对象装配
   sdk.py            同步和异步调用
@@ -44,7 +47,7 @@ frontend/           人类工作台与管理界面，继续使用平台 API
 ```
 
 - 核心类型只表达数据和行为约定。任务加载、模型、Docker 和文件存储实现通过构造参数或入口装配。核心不读取平台 `.env`，也不在导入时连接任何服务。
-- 依赖从 `backend` 适配器指向 SDK。SDK 业务模块不导入 `backend`、FastAPI、SQLAlchemy、Redis 或数据库驱动。现有管理命令作为兼容入口，仅选中时才加载平台代码。
+- SDK 核心不依赖平台服务、FastAPI、SQLAlchemy、Redis 或数据库驱动。CLI 仅在选择已有管理命令或[内置 OJ 种子来源](../guide-oj.md)时按需加载对应平台适配器。
 - 包目录使用 `model_clients/`。现有 [.gitignore](../../.gitignore) 中的 `models/` 会同时忽略同名代码目录。平台的 `backend.models` 继续表示 ORM 模型。
 - 平台依赖位于 `platform` 可选组，开发安装选择 `dev`，容器显式安装平台依赖。前端沿用 npm 和现有锁文件。
 - 对象装配由具体调用者负责。SDK 用户能传入自己的 Agent 和模型客户端。V0.1 只信任调用者安装的 Python 组件，模型生成的程序及任务代码只在隔离运行时执行。
@@ -69,7 +72,7 @@ result = await arena.run_async(task, agent, budget=budget)
 | `await env.close()` | 释放本次求解的资源，重复关闭安全。初始化中断也需清理已取得的资源 |
 | `await evaluator.evaluate(candidate)` | 可信评测端校验版本和摘要，建立并回收新的运行环境，返回结构化判定。奖励按独立策略计算 |
 
-外部采样器可以代替内置 Agent 选择动作。以下伪代码展示默认主动提交路径。
+只需接管模型推理时，使用 [Session](session-and-inference.md) 复用上述逻辑。需要自行选择每个动作时，可直接驱动环境。以下伪代码展示默认主动提交路径。
 调用者负责自己的模型调用和用量记录，环境仍强制执行动作、权限与运行上限。
 私有评测定义只由可信验收端持有，采样策略只能得到允许公开的信息。
 
@@ -115,6 +118,7 @@ if candidate is not None:
 | `arena tasks list`、`arena run` | 列举公开任务、运行单个 Episode |
 | `arena experiment run` | 按给定配置运行有限并发的对照实验 |
 | `arena replay`、`arena evaluate` | 分别查看交互证据与独立重新验收。动作重执行必须显式选择，仍需 Docker |
+| `arena data` | [导入、验证、发布与导出](programming-data.md)，[来源关系](../guide-lineage.md)、[仓库审核](../guide-repository.md)及[配对评测](../guide-comparison.md) |
 
 SDK 和 CLI 对同一配置应得到语义一致的候选和结果，允许 ID、时间和实测消耗不同。
 无需在 V0.1 新增平台数据库表、Agent Web 页面、分布式任务调度或后训练接口服务。

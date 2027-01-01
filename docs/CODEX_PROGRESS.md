@@ -1,8 +1,21 @@
 # LightningArena 开发进度
 
-更新于 2027-01-01 · [当前交接](CODEX_HANDOFF.md) · [设计总览](architecture/overview.md) · [实施路线](roadmap/v0.1.md)
+更新于 2027-01-01 · [当前交接](CODEX_HANDOFF.md) · [设计总览](architecture/overview.md) · [实施路线](roadmap/v0.2.md)
 
 ## 当前检查点
+
+**V0.2 已完成 Arena 侧的独立验证。** `refactor/v0.2` 从 `refactor/v0.1` 的 `442f095` 分出。代码和协议入口见[源码地图](roadmap/v0.2.md)、[数据管理](guide-data.md)和[Mind 重构交接](../contracts/README.md)。尚无真实训练、M0/M1 权重对照或 Lab 自动编排结果。
+
+| 证据 | 2027-01-01 本地验证 |
+| --- | --- |
+| 自动检查 | 锁文件和 Ruff 通过。默认 pytest 552 项通过、34 项跳过。启用 Docker 和数据扩展后 586 项通过，4 条 FastAPI 弃用警告。出题质量门禁 6/6。前端构建通过，15 个文件共 81 项测试通过，保留前端数据更新和分块提示 |
+| 安装与隔离 | 仓库外安装 0.2.0 最小 wheel，无 FastAPI、SQLAlchemy、Redis、PyArrow，CLI 可列任务并导入 108 条 OJ 函数记录。两个 Compose 示例配置校验通过。判题容器残留 0。默认平台保持停止，原 FastOJ 与 LightningArena 的 PostgreSQL 和 Redis 四个数据卷均保留 |
+| 真实来源 | HF 和 ModelScope 的固定 MBPP full/train 分片分别以缓存、离线、流式读取，各 374 条，内容摘要一致。CLI 从三个读取路径各取前 6 条，合并发布 6 条，去重 12 条，5 条参考解通过，1 条不可自动验收。GitHub 固定提交读取 HumanEval。EvalPlus 的 HumanEvalPlus-Mini 仅试读 164 条 |
+| 真实 Docker 参考解 | [版本和覆盖率](guide-algorithms.md)。OJ 函数 108/108、MBPP 297/374、HumanEval 102/164 可转换并通过，合计 507 份参考解、1,829 次检查。其余 139 条未按通过或失败计分。OJ 的 108 个 stdio 视图缺少原生参考程序。上述数据未用于模型训练 |
+| 仓库与竞赛 | 小型离线 Python 仓库已在 Docker 对照基准、参考补丁与回归行为。GitHub PR 接口使用模拟 HTTP，未开展批量仓库抓取。CodeContests 转换使用合成记录。未做全量 CodeNet 导入 |
+| 模拟联调 | [独立演练](../contracts/preflight.py)真实发布和导出，隔离的标准库读取器按严格策略接收 1 条。另一道保留题用预设回复测得 WA → AC。JSON 请求与回复由模拟采样器驱动，真实沙箱验收 AC。未调用真实模型、未更新权重 |
+
+## V0.1 历史基线
 
 **阶段 0–5 实现和本地验收已完成。** 见[源码学习指南](architecture/learning.md)和下方实测边界。
 `refactor/v0.1` 从 `lightningarena-before-refactor`（`055c5cb`）分出，`master` 保留重命名后的可用版本。
@@ -20,7 +33,7 @@
 ## 三项目协作设计 · 2027-01-01
 
 - 已记录[项目边界和首轮验收](architecture/lightning-integration.md)、[数据表示、关系和离线训练协议](architecture/programming-data.md)、[双驱动会话与推理信息分层](architecture/session-and-inference.md)。背景和取舍见[决策 007–009](decisions/README.md)。
-- 本轮只更新文档。新增接口、跨仓数据交换、模型微调和 Lab 自动编排均待实现与验证。下一轮先讨论首个单轮训练实验的数据来源和对照设计。
+- `442f095` 仅记录讨论结果。后续的 Arena 侧实现及协议验收见上方 V0.2 检查点。
 - 本次本地复核通过 Ruff、前端构建、15 个前端测试文件共 81 项测试。默认 pytest 通过 353 项、跳过 23 项，4 条弃用警告。本轮未启用 Docker 集成测试。下方为 V0.1 历史验收记录。
 
 ## 阶段 5 · 2026-12-31

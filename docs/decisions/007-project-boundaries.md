@@ -2,6 +2,8 @@
 
 [决策索引](README.md) · 2027-01-01 · 已采纳，待联调 · [三项目协作](../architecture/lightning-integration.md)
 
+V0.2 的 Arena 端范围与真实联调所需的证据见 [ADR 010](010-data-baseline.md)。
+
 ## 背景
 
 同一次通过验收的修复，既可以按正确性计分，也可以在控制正确性的前提下研究 Token 成本。研究策略会变，已经发生的执行事实应能复核。

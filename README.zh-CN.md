@@ -10,13 +10,30 @@ LightningArena 是 Lightning 系列的自主编程智能体训练与评测平台
 Docker 沙箱判题和 AI 辅助讲解。管理员可以使用多智能体协作出题，并通过确定性
 校验和质量评估审核草稿。
 
-**V0.1 独立 SDK 和 CLI** 支持 Two Sum 双接口和小型 Python 仓库修复。
-两者共用 Agent 循环，冻结候选后独立验收，保留可回放的交互记录。
-共享判题已可脱离平台服务运行。[三项目协作设计](docs/architecture/lightning-integration.md)已确定由 LightningMind 负责模型训练、LightningLab 负责实验设计与分析，跨项目联调尚未完成。
+**V0.2 独立 SDK 和 CLI** 支持编程数据集导入、版本发布、纯代码生成、多轮仓库修复、独立评测和 SFT 导出。
+内置 Agent 与外部采样器共用执行循环。冻结候选后按固定基线在新的 Docker 环境验收。
+LightningMind 的实际训练和 LightningLab 的自动编排仍待联调。
 
 [文档导航](docs/README.md)区分现有产品与[目标架构](docs/architecture/overview.md)、
 [决策记录](docs/decisions/README.md)和[实施验收路线](docs/roadmap/v0.1.md)。
 当前 `arena benchmark` 检查出题质量门禁。
+
+## 在 Mind 接入前验证数据和采样协议
+
+已有本地判题镜像时，在仓库根目录运行以下命令。预演使用合成任务和模拟回复，实际执行 Docker 判题。
+每次在 `.arena/preflight/` 下新建私有目录。交给训练端的仅是其中经授权导出的 `sft/`。
+
+```bash
+uv run arena data --help
+uv run python contracts/preflight.py
+```
+
+Mind 重构可直接参考[跨仓协议、离线样例与任务说明](contracts/README.md)。试读样例无需 Docker 或 Arena SDK。
+
+[V0.2 验收路线](docs/roadmap/v0.2.md) · [数据管理 CLI](docs/guide-data.md) · [Mind 接入](docs/guide-mind.md) · [外部采样](docs/guide-session.md) · [模型对照](docs/guide-comparison.md)
+
+Parquet 读写按需使用 `uv run --extra data arena data …`。公开数据源支持 Hugging Face、ModelScope 和 GitHub。
+只读 OJ 导入使用内置种子，不读取数据库中的用户提交。缓存与正式发布目录分离，首版无需云端存储。
 
 ## 运行一次编程任务
 
@@ -761,7 +778,7 @@ frontend/
     main.tsx
 tests/          后端测试
 deploy/         生产反向代理配置示例
-docs/           当前产品导览、V0.1 架构、决策和验收路线
+docs/           产品导览、SDK 架构、数据与采样协议、决策和验收路线
 specs/          历史 OJ 需求与实现计划
 ```
 

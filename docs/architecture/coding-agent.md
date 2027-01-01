@@ -2,7 +2,7 @@
 
 实现见[策略](../../lightningarena/agents.py)和[运行控制](../../lightningarena/execution.py)。本页用一次仓库修复说明决策、执行和验收之间的关系。术语见[领域术语表](terminology.md)，文件、容器和工具权限见[交互环境](environment.md)。
 
-下一阶段将允许 Mind 调度采样并复用这些决策逻辑，设计见[会话与推理](session-and-inference.md)。
+V0.2 已支持外部采样器在本地复用同一套决策逻辑。实现见[会话与推理](session-and-inference.md)，示例见[分步与批量采样指南](../guide-session.md)。Mind 真实训练采样仍待联调。
 
 ## 从现有出题流程到解题 Agent
 
@@ -116,6 +116,7 @@ Agent 留存计划更新，只把 `action` 交给环境。计划只写目标和�
 | `ScriptedAgent` | 直接提供固定动作，检查环境、冻结和重放 |
 | `CodingAgent` + `MockModelClient` | 返回预设模型响应，覆盖解析错误、重试、规划和上下文裁剪 |
 | `SingleShotAgent` | 一次模型生成候选，由固定逻辑逐步写入和提交，不允许模型根据测试反馈修复 |
+| [RawCodeAgent](../../lightningarena/agents.py#L227) | 单轮 Python 算法基线，模型直接生成源码。与 SFT 共用公开提示，写入与提交由 Arena 完成 |
 | `CodingAgent` + 真实模型 | 评估多轮工具调用与修复的收益和成本 |
 
 先在固定任务、模型、预算上只替换上下文策略，再单独切换规划。报告独立验收成功率、调用次数、Token、耗时及失败归因。对比单次生成与多轮修复时同时列出预算差异。确定性模拟结果和真实模型实验分开报告。完整场景见[实施与验收路线](../roadmap/v0.1.md)。

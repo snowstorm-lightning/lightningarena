@@ -4,15 +4,18 @@
 
 ## 从哪里继续
 
-**V0.1 已实现并通过本地回归。** 入口见[中文源码指南](architecture/learning.md)、[实测边界](CODEX_PROGRESS.md)和[验收标准](roadmap/v0.1.md)。本分支尚未合并或部署。保留本地数据卷、私有资料和评测种子。
+**V0.2 已完成 Arena 侧的独立验收。** 从[验收路线和源码地图](roadmap/v0.2.md)与[实测记录](CODEX_PROGRESS.md)开始。V0.1 的任务、工具、执行与隔离见[中文源码学习指南](architecture/learning.md)。本分支尚未合并或部署。保留本地数据卷、私有资料和评测种子。
 
-**下一步是讨论首个训练闭环。** 先读[三项目协作](architecture/lightning-integration.md)、[编程数据与溯源](architecture/programming-data.md)、[会话与推理](architecture/session-and-inference.md)和[决策 007–009](decisions/README.md)。已确认先单轮 SFT，再多轮修复。先选定首批数据、分组、模型与预算，明确哪些环节由人编排。当前没有跨项目训练结果，文档中的 `Session.start/advance` 和 `TrainingRecord` 仍是设计草案。
+**下一步在 LightningMind 工作区完成训练消费端。** [可直接转交的说明、样例和任务提示](../contracts/README.md)不依赖 Arena 内部模块。先对接[离线 SFT 1.0](guide-mind.md)，再完成[同条件评测](guide-comparison.md)和[外部采样](guide-session.md)。保留自研模型路线，首轮优先选择开源模型。真实训练仍需确定获准使用的数据版本、基础模型、模板、保留集和预算。Lab 未接入前由人编排。
+
+在 Arena 侧用 `uv run python contracts/preflight.py` 重跑模拟联调。只交付经过审核的 `sft/` 导出副本。来源缓存、私有数据集、评测材料和整个运行目录均不外发。协议演进参考[三项目协作](architecture/lightning-integration.md)、[编程数据与溯源](architecture/programming-data.md)、[会话与推理](architecture/session-and-inference.md)和[决策 007–010](decisions/README.md)。
 
 | 引用 | 作用 |
 | --- | --- |
 | `fastoj-final` · `f707c20` | 原 FastOJ 最后版本 |
 | `lightningarena-before-refactor` · `055c5cb` | 完成改名的代码和历史文档，保留在 `master` 基线 |
-| `refactor/v0.1` | 分阶段开发、测试、提交和推送的分支 |
+| `refactor/v0.1` | SDK、CLI 和共享判题，三项目边界讨论归档于 `442f095` |
+| `refactor/v0.2` | 数据、采样、对照评测和独立协议验收 |
 
 Git 标签不包含本地配置、数据卷或忽略文件。在 WSL 工作目录中保护原有个人资料。
 完整[旧交接记录](https://github.com/snowstorm-lightning/lightningarena/blob/lightningarena-before-refactor/docs/CODEX_HANDOFF.md)
@@ -20,9 +23,9 @@ Git 标签不包含本地配置、数据卷或忽略文件。在 WSL 工作目�
 
 ## 开发启动清单
 
-1. 读 [AGENTS.md](../AGENTS.md)、[决策记录](decisions/README.md)和[路线图](roadmap/v0.1.md)。先检查 `git status -sb`、当前分支和标签。保留他人改动。
+1. 读 [AGENTS.md](../AGENTS.md)、[决策记录](decisions/README.md)和[路线图](roadmap/v0.2.md)。先检查 `git status -sb`、当前分支和标签。保留他人改动。
 2. 在使用已有环境前按[迁移指南](MIGRATION.md)检查 Docker Desktop、实际卷挂载、备份及端口。上次本地迁移保留了旧卷，新环境使用独立卷。不要假定现场仍与记录一致。不要启动第二个实例写入同一卷，也不要以重跑种子的方式检查数据。
-3. 无需启动平台即可用 `uv run arena tasks list` 检查 SDK。先确认判题镜像，再跑 `uv run arena run stats --agent mock` 和 `ARENA_TEST_DOCKER=1 uv run pytest`。保留运行目录和独立私有材料。
+3. 无需启动平台即可用 `uv run arena tasks list` 检查 SDK。先确认判题镜像，再跑 `uv run arena run stats --agent mock` 和 `ARENA_TEST_DOCKER=1 uv run --extra data pytest`。保留运行目录和独立私有材料。
 4. 旧 OJ 回归参照[验收手册](ACCEPTANCE_HARNESS.md)，只在测试副本中执行写操作。管理员、草稿与 AI 链路的验证方式见[进度表](CODEX_PROGRESS.md)。
 5. 如接入真实模型，先确认端点和数据外发范围。发布生产与手动触发部署需单独授权。
 
