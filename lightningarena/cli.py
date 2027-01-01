@@ -27,24 +27,31 @@ def _management(parser, command, arguments):
     return run(arguments, prog=f"arena {command}")
 
 
-def _parser():
+def _parser(*, data_commands=False):
     parser = argparse.ArgumentParser(
         prog="arena", description="LightningArena coding tasks and OJ management"
     )
     parser.add_argument("--version", action="version", version=f"LightningArena {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
+    if data_commands:
+        from lightningarena.data.cli import add_parser
+
+        add_parser(sub)
+    else:
+        sub.add_parser("data", help="Import, verify, release and measure programming data")
     for command in ("benchmark", "report", "create-admin"):
         sub.add_parser(command, help="Platform management command")
     tasks = sub.add_parser("tasks", help="Discover packaged tasks")
     tasks.add_argument("operation", choices=["list"])
     episode = sub.add_parser("run", help="Solve and grade a packaged task in Docker")
-    episode.add_argument("task", choices=("two-sum", "stats"))
+    episode.add_argument("task", help="two-sum, stats or a dataset example ID with --release")
+    episode.add_argument("--release", type=Path, help="Versioned local dataset")
     episode.add_argument("--interface", choices=("function", "stdio"))
     episode.add_argument(
         "--agent",
-        choices=("scripted", "mock", "single", "coding"),
+        choices=("scripted", "mock", "single", "coding", "code"),
         default="scripted",
-        help="single uses a mock model, coding requires an explicit API endpoint",
+        help="single uses a mock model, coding and code require an explicit API endpoint",
     )
     episode.add_argument("--model")
     episode.add_argument(
@@ -80,7 +87,7 @@ def _tasks():
 
 
 def _execute(args):
-    from lightningarena.agents import CodingAgent
+    from lightningarena.agents import CodingAgent, RawCodeAgent
     from lightningarena.examples import example_agent
     from lightningarena.experiments import Experiment
     from lightningarena.model_clients import OpenAICompatibleClient
@@ -136,11 +143,29 @@ def _execute(args):
         )
         print(canonical(result))
         return int(result["overall"]["valid"] != result["overall"]["attempts"])
-    task = load_task(args.task, args.interface)
-    if args.agent == "coding":
+    evaluator = None
+    if args.release:
+        from lightningarena.data.dataset import Dataset
+
+        dataset = Dataset(args.release)
+        if dataset.ref.kind != "dataset" or args.interface or args.agent not in ("coding", "code"):
+            raise ValueError(
+                "Supply a dataset release and --agent coding or code, without --interface"
+            )
+        item = dataset.get(args.task)
+        if "external_model" not in item.allowed_uses:
+            raise ValueError("External model not authorized")
+        task, evaluator = item.task(), item.evaluator()
+    else:
+        if args.task not in ("two-sum", "stats"):
+            raise ValueError("Unknown packaged task")
+        task = load_task(args.task, args.interface)
+    if args.agent in ("coding", "code"):
         if not args.model or not args.base_url:
-            raise ValueError("coding requires --model and --base-url")
-        agent = CodingAgent(
+            raise ValueError("External models require --model and --base-url")
+        if args.agent == "code" and task.kind != "algorithm":
+            raise ValueError("Raw code generation requires an algorithm task")
+        agent = (CodingAgent if args.agent == "coding" else RawCodeAgent)(
             OpenAICompatibleClient(
                 args.base_url, args.model, api_key=os.getenv("ARENA_MODEL_API_KEY")
             )
@@ -149,18 +174,27 @@ def _execute(args):
         if args.model or args.base_url:
             raise ValueError("External model options require --agent coding")
         agent = example_agent(task, args.agent)
-    result = run(task, agent, budget=budget, output=args.output, private_dir=args.private_dir)
+    result = run(
+        task,
+        agent,
+        budget=budget,
+        output=args.output,
+        private_dir=args.private_dir,
+        evaluator=evaluator,
+    )
     print(canonical({**result.summary(), "directory": str(args.output / result.episode_id)}))
     return int(result.reward != 1)
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = _parser()
     argv = sys.argv[1:] if argv is None else argv
+    parser = _parser(data_commands=bool(argv and argv[0] == "data"))
     if argv and argv[0] in {"benchmark", "report", "create-admin"}:
         return _management(parser, argv[0], argv[1:])
     args = parser.parse_args(argv)
     try:
+        if args.command == "data":
+            return args.handler(args)
         return _execute(args)
     except (ValueError, OSError, InfrastructureError) as exc:
         parser.error(str(exc))

@@ -38,8 +38,8 @@ def _literal(node):
     raise ValueError("Not a literal")
 
 
-def _case(text):
-    match _parse(text):
+def _case(test):
+    match [test] if isinstance(test, ast.Assert) else _parse(test):
         case [
             ast.Assert(
                 test=ast.Compare(
@@ -55,6 +55,39 @@ def _case(text):
             return name, values, {"input": stdin, "output": output}
         case _:
             raise ValueError("Unsupported assertion")
+
+
+def _contract(source, tests, *, entry_point=None, alias=None):
+    """Convert one complete suite. HumanEval calls the entry point via an alias."""
+    if not 0 < len(tests) <= 256:
+        raise ValueError("Unsupported suite size")
+    cases = [_case(test) for test in tests]
+    name = entry_point or cases[0][0]
+    functions = [f for f in _parse(source) if isinstance(f, ast.FunctionDef) and f.name == name]
+    if len(functions) != 1 or not name.isascii():
+        raise ValueError("Missing or ambiguous entry point")
+    args = functions[0].args
+    params = [arg.arg for arg in args.posonlyargs + args.args]
+    if (
+        args.kwonlyargs
+        or args.vararg
+        or args.kwarg
+        or any(not p.isascii() or p in {"self", "cls"} for p in params)
+    ):
+        raise ValueError("Unsupported parameters")
+    distinct = {}
+    for function, values, case in cases:
+        if function != (alias or name) or len(values) != len(params):
+            raise ValueError("Inconsistent call")
+        # The OJ adapter also accepts named calls and {"args": [...]}.
+        # Reject ambiguous single-dict arguments rather than unpacking them.
+        if len(values) == 1 and isinstance(values[0], dict):
+            if params[0] in values[0] or "args" in values[0]:
+                raise ValueError("Ambiguous dictionary parameter")
+        previous = distinct.setdefault(case["input"], case)
+        if previous != case:
+            raise ValueError("Inconsistent expectations")
+    return f"def {name}({', '.join(params)})", list(distinct.values())
 
 
 def normalize(row: dict) -> dict:
@@ -96,37 +129,10 @@ def normalize(row: dict) -> dict:
     ):
         return record
     try:
-        cases = [_case(test) for test in tests + challenge]
-        name = cases[0][0]
-        functions = [f for f in _parse(source) if isinstance(f, ast.FunctionDef) and f.name == name]
-        if len(functions) != 1 or not name.isascii():
-            return record
-        args = functions[0].args
-        params = [arg.arg for arg in args.posonlyargs + args.args]
-        if (
-            args.kwonlyargs
-            or args.vararg
-            or args.kwarg
-            or any(not p.isascii() or p in {"self", "cls"} for p in params)
-        ):
-            return record
-        distinct = {}
-        for function, values, case in cases:
-            if function != name or len(values) != len(params):
-                return record
-            # The OJ adapter also accepts named calls and {"args": [...]}.
-            # Reject ambiguous single-dict arguments rather than unpacking them.
-            if len(values) == 1 and isinstance(values[0], dict):
-                if params[0] in values[0] or "args" in values[0]:
-                    return record
-            previous = distinct.setdefault(case["input"], case)
-            if previous != case:
-                return record
+        signature, samples = _contract(source, tests + challenge)
     except (ValueError, SyntaxError, OverflowError, RecursionError):
         return record
 
-    signature = f"def {name}({', '.join(params)})"
-    samples = list(distinct.values())
     record.update(
         signature=signature,
         starter=signature + ":\n    pass\n",
