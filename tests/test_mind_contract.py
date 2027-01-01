@@ -63,6 +63,22 @@ def test_independent_reference_reader(tmp_path, row):
     assert not result.stderr
 
 
+def test_verified_preflight_export_is_consumable_without_arena(tmp_path):
+    fixture = CONTRACTS / "examples/sft-v1-verified"
+    result = subprocess.run(
+        [sys.executable, "-I", "-S", CONTRACTS / "read_sft.py", fixture],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert json.loads(result.stdout) == {"schema_version": "1.0", "rows": 1, "verified_only": True}
+    (row,) = iter_records(fixture)
+    assert set(row) == {"id", "context", "target"}
+    assert [m["role"] for m in row["context"]] == ["system", "user"]
+    assert row["target"]["kind"] == "code"
+
+
 @pytest.mark.parametrize(
     "changes",
     [

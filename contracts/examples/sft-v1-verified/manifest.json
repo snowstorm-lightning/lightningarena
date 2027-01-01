@@ -1,0 +1,1 @@
+{"dataset":{"digest":"da7cf0e3eecf3f011f32f5cf2052dc2b5ed6d6ad52fb8414ec5a2891879e7430","id":"preflight","kind":"dataset","project":"arena","version":"v1"},"files":[{"path":"train-00000.jsonl","rows":1,"sha256":"6a1c1a4342cd1d89d100d08956b969f1a392949cc99ed79c29a3f6848cf5a62f"}],"purpose":"sft","rows":1,"schema_version":"1.0","split":"train","verified_only":true}

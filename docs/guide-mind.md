@@ -6,15 +6,18 @@
 
 ## 在独立环境试读
 
-从仓库根目录运行。示例只有一条合成的 Python 解答，没有独立评测，因而需要显式允许未验证数据。命令只读文件，输出协议版本、条数与验证策略，不执行解答。
+从仓库根目录运行。读 JSONL 只用 Python 标准库，无需启动 Docker 或导入 Arena。两个样例都是自有合成题。命令只读文件，输出协议版本、条数与验证策略，不执行解答。
 
 ```bash
+uv run python -I -S contracts/read_sft.py contracts/examples/sft-v1-verified
 uv run python -I -S contracts/read_sft.py contracts/examples/sft-v1 --allow-unverified
 ```
 
-预期输出为 `{"schema_version": "1.0", "rows": 1, "verified_only": false}`。去掉 `--allow-unverified` 应拒绝该示例。首轮真实训练优先使用 `verified_only=true` 的导出目录，使用默认严格策略。
+第一条从[经过 Docker 验收的快照](../contracts/examples/sft-v1-verified/manifest.json)读出一条记录，`verified_only=true`。第二条读取未验收样例，`verified_only=false`，去掉 `--allow-unverified` 应拒绝。首轮真实训练保持默认严格策略。
 
-Mind 可将 [read_sft.py](../contracts/read_sft.py)、[清单 Schema](../contracts/manifest.v1.schema.json)、[记录 Schema](../contracts/training-record.v1.schema.json) 和[示例目录](../contracts/examples/sft-v1) 放入独立的适配器测试中，保留相应的 Arena 提交号。JSONL 消费器只需 Python 3.11+ 标准库。Parquet 额外需要 PyArrow，读取时不要使用禁用第三方包加载的 `-S`。
+要从原始合成数据重新生成严格样例，在有判题镜像的 Arena 目录运行 `uv run python contracts/preflight.py`。该[演练](../contracts/preflight.py)还会在另一道保留题上比较两份预设回复，并用外部采样接口驱动一次独立判题。预期 `origin=mock`、`trained=false`、`external_verdict=ac`。每次生成新的独立检查输入，摘要会变。交给 Mind 时只取输出目录的 `sft/`，请勿复制整个工作目录。
+
+Mind 可将 [read_sft.py](../contracts/read_sft.py)、[清单 Schema](../contracts/manifest.v1.schema.json)、[记录 Schema](../contracts/training-record.v1.schema.json) 和[两组示例](../contracts/examples) 放入独立的适配器测试中，保留相应的 Arena 提交号。JSONL 消费器只需 Python 3.11+ 标准库。Parquet 额外需要 PyArrow，读取时不要使用禁用第三方包加载的 `-S`。
 
 ## 文件与字段
 
