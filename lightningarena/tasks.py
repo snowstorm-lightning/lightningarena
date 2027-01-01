@@ -78,6 +78,10 @@ class Task:
     tools: tuple[str, ...] = TOOLS
     parts: tuple[ContentPart, ...] = ()
 
+    def __post_init__(self):
+        if any(case.is_hidden for case in self.samples):
+            raise InvalidTaskError("Private checks cannot appear in public task samples")
+
     @property
     def fingerprint(self):
         return digest(asdict(self))

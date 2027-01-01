@@ -1,4 +1,4 @@
-"""Trusted controller for the two example contracts. Never send expected answers to Docker."""
+"""Evaluate frozen candidates against controller-held cases in fresh containers."""
 
 import asyncio
 import json
@@ -9,7 +9,7 @@ import secrets
 from dataclasses import dataclass
 from pathlib import Path
 
-from lightningarena.core import InvalidTaskError, digest
+from lightningarena.core import InfrastructureError, InvalidTaskError, digest
 from lightningarena.evaluation.algorithm import Case, outputs_match
 from lightningarena.evaluation.function_mode import wrap_function_submission
 from lightningarena.runtime.async_docker import Runtime
@@ -99,6 +99,56 @@ def run_mean(session, files, stdin, timeout):
     return {"status": status, "output": result.output}
 
 
+def algorithm_program(task, code):
+    """Use the same Python entry point for public feedback and independent checks."""
+    if task.interface == "stdio":
+        return code
+    if task.interface == "function":
+        try:
+            return wrap_function_submission(
+                code,
+                "python",
+                task.id,
+                task.signature,
+                json_result=bool(task.signature and "->" not in task.signature),
+            )
+        except ValueError:
+            raise InvalidTaskError("Missing or invalid function signature") from None
+    raise InvalidTaskError("Expected function or stdio")
+
+
+def _same_json(left, right):
+    # Python equality alone considers True equal to 1, even in nested lists.
+    if isinstance(left, bool) or isinstance(right, bool):
+        return left is right
+    if isinstance(left, list) and isinstance(right, list):
+        return len(left) == len(right) and all(
+            _same_json(a, b) for a, b in zip(left, right, strict=True)
+        )
+    if isinstance(left, dict) and isinstance(right, dict):
+        return left.keys() == right.keys() and all(_same_json(left[k], right[k]) for k in left)
+    return left == right
+
+
+def algorithm_matches(task, actual, expected):
+    """Compare JSON values or OJ text, retaining the strict Two Sum index contract."""
+    try:
+        if task.id == "two-sum":
+            value = json.loads(actual)
+            return (
+                isinstance(value, list)
+                and all(isinstance(index, int) and not isinstance(index, bool) for index in value)
+                and outputs_match(actual, expected)
+            )
+        try:
+            left, right = json.loads(actual), json.loads(expected)
+        except ValueError:
+            return outputs_match(actual, expected)
+        return _same_json(left, right)
+    except (ValueError, OverflowError, RecursionError):
+        return False
+
+
 class Evaluator:
     def __init__(
         self,
@@ -125,12 +175,12 @@ class Evaluator:
         self.checks_digest = digest([(c.input, c.output) for c in self._cases])
 
     async def evaluate(self, candidate):
-        files = candidate.restore(self.task)
-        code = files.get("solution.py")
-        if self.task.interface == "function":
-            code = wrap_function_submission(code, "python", self.task.id, self.task.signature)
         verdict = "ac"
         try:
+            files = candidate.restore(self.task)
+            code = files.get("solution.py")
+            if self.task.kind == "algorithm":
+                code = algorithm_program(self.task, code)
             async with asyncio.timeout(self.seconds):
                 for case in self._cases:
                     if self.task.interface:
@@ -140,6 +190,8 @@ class Evaluator:
                     else:
                         result = await self.runtime.once(run_mean, files, case.input, self.time_ms)
                     status = result["status"]
+                    if status == "se":
+                        raise InfrastructureError("Judge service failed")
                     if status == "ac" and not self._matches(
                         result["output"].strip(), case.output.strip()
                     ):
@@ -151,14 +203,10 @@ class Evaluator:
             await self.runtime.close()
 
     def _matches(self, actual, expected):
+        if self.task.interface:
+            return algorithm_matches(self.task, actual, expected)
         try:
             value = json.loads(actual)
-            if self.task.interface:
-                if not isinstance(value, list) or not all(
-                    isinstance(x, int) and not isinstance(x, bool) for x in value
-                ):
-                    return False
-                return outputs_match(actual, expected)
             return (
                 isinstance(value, float | int)
                 and not isinstance(value, bool)

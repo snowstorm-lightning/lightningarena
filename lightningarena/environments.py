@@ -5,8 +5,7 @@ import time
 import uuid
 
 from lightningarena.core import Action, Budget, InfrastructureError, Observation, StepResult
-from lightningarena.evaluation.algorithm import outputs_match
-from lightningarena.evaluation.function_mode import wrap_function_submission
+from lightningarena.evaluation.independent import algorithm_matches, algorithm_program
 from lightningarena.runtime.async_docker import Runtime
 from lightningarena.runtime.docker import execute_program
 from lightningarena.tools import check_action
@@ -88,9 +87,9 @@ class Environment:
                 await self.runtime.stop()
                 await self.runtime.start()
             return self._observation(ok, text)
-        code = files["solution.py"]
-        if self.task.interface == "function":
-            code = wrap_function_submission(code, "python", self.task.id, self.task.signature)
+        if not self.task.samples:
+            return self._observation(False, "No public tests available")
+        code = algorithm_program(self.task, files["solution.py"])
         lines, passed = [], True
         for case in self.task.samples:
             result = await self.runtime.once(
@@ -98,7 +97,7 @@ class Environment:
             )
             status = result["status"]
             actual = result["output"].strip()
-            if status == "ac" and not outputs_match(actual, case.output.strip()):
+            if status == "ac" and not algorithm_matches(self.task, actual, case.output.strip()):
                 status = "wa"
             passed &= status == "ac"
             lines.append(f"{status}: input={case.input!r} expected={case.output!r} got={actual!r}")

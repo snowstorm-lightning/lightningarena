@@ -1651,10 +1651,17 @@ func arenaFloatMatrix(values [][]float64) string {
 """
 
 
-def _wrap_dynamic_python(code: str, function_signature: str) -> str:
+def _wrap_dynamic_python(code: str, function_signature: str, *, json_result: bool = False) -> str:
     function_name = _function_name_from_signature(function_signature)
     parameter_specs = repr(_parameter_specs_from_signature(function_signature))
     return_annotation = repr(_parse_function_signature(function_signature).return_type)
+    # Imported unannotated Python tasks need the actual JSON value. The legacy
+    # OJ continues to use its annotation-based output convention by default.
+    output = (
+        "json.dumps(result, allow_nan=False)"
+        if json_result
+        else f"_arena_format_result(result, {return_annotation})"
+    )
     return f"""{code.rstrip()}
 
 if __name__ == "__main__":
@@ -1766,7 +1773,7 @@ if __name__ == "__main__":
     if not callable(func):
         raise NameError("Expected function {function_name}")
     result = func(*args)
-    print(_arena_format_result(result, {return_annotation}))
+    print({output})
 """
 
 
@@ -4183,6 +4190,8 @@ def wrap_function_submission(
     language: str,
     problem_slug: str,
     function_signature: str | None = None,
+    *,
+    json_result: bool = False,
 ) -> str:
     """Wrap a user function body in a stdin/stdout harness for judge execution."""
     node_profile = NODE_FUNCTION_PROFILES.get(problem_slug)
@@ -4203,7 +4212,7 @@ def wrap_function_submission(
     signature = function_signature or FUNCTION_SIGNATURES.get(problem_slug)
     if signature:
         if language == "python":
-            return _wrap_dynamic_python(code, signature)
+            return _wrap_dynamic_python(code, signature, json_result=json_result)
         if language in {"javascript", "typescript"}:
             return _wrap_dynamic_js(code, signature, typescript=language == "typescript")
         if language == "cpp":
